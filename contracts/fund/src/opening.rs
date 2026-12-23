@@ -16,7 +16,9 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         return Err(Error::BadTerms);
     }
     let outsiders = [&terms.desk, &e.current_contract_address()];
-    let clash = outsiders.iter().any(|who| people::role_of(&roles, who).is_some());
+    let clash = outsiders
+        .iter()
+        .any(|who| people::role_of(&roles, who).is_some());
     if clash || !people::are_distinct(&roles) {
         return Err(Error::RolesNotDistinct);
     }
@@ -50,7 +52,15 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     store::put(e, &Key::Roles, &roles);
     store::save(e, &Key::Period(1), &dealing::new_period(e, 1));
     let fund = e.current_contract_address();
-    store::record(e, &mut book, &fund, "fund_opened", 1, None, Some(terms.name));
+    store::record(
+        e,
+        &mut book,
+        &fund,
+        "fund_opened",
+        1,
+        None,
+        Some(terms.name),
+    );
     Ok(())
 }
 

@@ -12,7 +12,11 @@ fn ask_screen_decide() {
     w.fund.recommend(&w.roles.agent, &ada, &w.print(9), &lists);
 
     let file = w.fund.wallet(&ada).unwrap();
-    assert_eq!(file.standing, Standing::Unknown, "the agent decides nothing");
+    assert_eq!(
+        file.standing,
+        Standing::Unknown,
+        "the agent decides nothing"
+    );
     assert_eq!(file.lists, lists);
 
     let until = w.now() + 30 * DAY;
@@ -51,7 +55,9 @@ fn a_role_needs_its_own_signature() {
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     w.e.set_auths(&[]);
     // Naming the officer without the officer's signature gets nowhere.
-    let attempt = w.fund.try_decide(&w.roles.officer, &ada, &true, &(w.now() + 1));
+    let attempt = w
+        .fund
+        .try_decide(&w.roles.officer, &ada, &true, &(w.now() + 1));
     assert!(attempt.is_err());
     assert!(w.fund.try_close_period(&w.roles.administrator).is_err());
     assert!(w.fund.try_approve_nav(&w.roles.reviewer).is_err());
@@ -79,7 +85,10 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
     let ada = w.stranger(100);
     let officer = &w.roles.officer;
     let until = w.now() + DAY;
-    refused!(w.fund.try_decide(officer, &ada, &true, &until), NothingAsked);
+    refused!(
+        w.fund.try_decide(officer, &ada, &true, &until),
+        NothingAsked
+    );
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     refused!(w.fund.try_decide(officer, &ada, &true, &until), NotScreened);
     refused!(
@@ -88,8 +97,7 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
         ReasonMissing
     );
     let why = w.text("Agent offline, checked by hand");
-    w.fund
-        .decide_unscreened(officer, &ada, &true, &until, &why);
+    w.fund.decide_unscreened(officer, &ada, &true, &until, &why);
     let last = w.fund.trail(&w.book().steps).get_unchecked(0);
     assert_eq!(last.note, Some(why));
     assert_eq!(last.wallet, Some(ada));
@@ -178,10 +186,7 @@ fn role_holders_cannot_invest() {
         desk,
         fund,
     ] {
-        refused!(
-            w.fund.try_ask_screening(who, &name),
-            RoleHolderCannotInvest
-        );
+        refused!(w.fund.try_ask_screening(who, &name), RoleHolderCannotInvest);
     }
 }
 
@@ -219,10 +224,7 @@ fn a_frozen_wallet_can_do_nothing_until_unfrozen() {
     let order = w.fund.redeem(&ada, &UNIT);
     w.price_period();
     let officer = &w.roles.officer;
-    refused!(
-        w.fund.try_freeze(officer, &ada, &w.text("")),
-        ReasonMissing
-    );
+    refused!(w.fund.try_freeze(officer, &ada, &w.text("")), ReasonMissing);
     w.fund.freeze(officer, &ada, &w.text("New list entry"));
 
     let name = w.text("Ada Example");

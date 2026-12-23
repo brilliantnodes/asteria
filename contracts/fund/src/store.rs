@@ -17,7 +17,7 @@ pub enum Key {
     Roles,
     Book,
     FeedDecimals,
-    KeyChange,
+    NewKey,
     // One entry each.
     Wallet(Address),
     WalletOrder(Address, u32),

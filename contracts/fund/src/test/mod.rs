@@ -227,7 +227,8 @@ impl World {
         let agent = &self.roles.agent;
         self.fund.recommend(agent, &wallet, &self.print(9), &lists);
         let until = self.now() + 365 * DAY;
-        self.fund.decide(&self.roles.officer, &wallet, &true, &until);
+        self.fund
+            .decide(&self.roles.officer, &wallet, &true, &until);
         wallet
     }
 

@@ -75,10 +75,7 @@ fn a_proposal_can_be_declined_or_withdrawn() {
             PaymentFinished
         );
     }
-    refused!(
-        w.fund.try_approve_payment(&r.reviewer, &9),
-        PaymentNotFound
-    );
+    refused!(w.fund.try_approve_payment(&r.reviewer, &9), PaymentNotFound);
     assert_eq!(w.book().cash, 1_000 * UNIT);
 }
 
@@ -100,7 +97,8 @@ fn money_goes_only_where_the_terms_say() {
         );
     }
     refused!(
-        w.fund.try_propose_payment(manager, &Purpose::Fee, &0, &memo),
+        w.fund
+            .try_propose_payment(manager, &Purpose::Fee, &0, &memo),
         BadAmount
     );
 }
@@ -230,7 +228,10 @@ fn a_dishonest_desk_gets_nothing() {
 
     // It returns 2% less gold than the feed says the money is worth.
     bad.cheat(&(UNIT / 10 * 98 / 100), &(350 * UNIT));
-    refused!(w.fund.try_approve_payment(reviewer, &number), UnfairExchange);
+    refused!(
+        w.fund.try_approve_payment(reviewer, &number),
+        UnfairExchange
+    );
     assert_eq!(w.dollar.balance(&w.fund.address), 1_000 * UNIT);
 
     bad.cheat(&(UNIT / 10), &(350 * UNIT));

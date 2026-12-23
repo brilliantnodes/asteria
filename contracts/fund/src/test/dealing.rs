@@ -93,10 +93,7 @@ fn anyone_may_close_a_period_whose_time_is_up() {
     assert_eq!(w.fund.close_period(&passer_by), 1);
     w.pass(PERIOD);
     // One period at a time: the first still has no NAV.
-    refused!(
-        w.fund.try_close_period(&passer_by),
-        EarlierPeriodNotPriced
-    );
+    refused!(w.fund.try_close_period(&passer_by), EarlierPeriodNotPriced);
     refused!(
         w.fund.try_close_period(&w.roles.administrator),
         EarlierPeriodNotPriced
@@ -224,7 +221,9 @@ fn a_stalled_fund_gives_orders_back() {
     refused!(w.fund.try_reclaim(&ben, &buy), OrderFinished);
 
     // The NAV can still come later, and deals only what is left.
-    let nav = w.fund.propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
+    let nav = w
+        .fund
+        .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
     w.fund.approve_nav(&w.roles.reviewer);
     assert_eq!(nav.shares, w.book().shares);
     refused!(w.fund.try_collect(&buy), OrderFinished);

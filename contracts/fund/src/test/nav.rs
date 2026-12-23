@@ -140,8 +140,7 @@ fn a_live_feed_that_disagrees_blocks_even_three_signatures() {
     let w = ready();
     let r = &w.roles;
     w.feed.break_down(&true);
-    w.fund
-        .propose_nav(&r.administrator, &prices(&w, GOLD * 2));
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD * 2));
     w.fund.confirm_without_feed(&r.officer);
     w.feed.break_down(&false);
     refused!(w.fund.try_approve_nav(&r.reviewer), PriceOutsideTolerance);

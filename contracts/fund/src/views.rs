@@ -39,8 +39,7 @@ pub fn note(e: &Env, number: u32) -> Result<ContractNote, Error> {
     let order = store::order(e, number)?;
     let period = store::period(e, order.period);
     let nav = store::nav(e, order.period);
-    let dealt = nav.is_some()
-        && matches!(order.status, OrderStatus::Live | OrderStatus::Settled);
+    let dealt = nav.is_some() && matches!(order.status, OrderStatus::Live | OrderStatus::Settled);
     let due = if dealt {
         dealing::earned(e, &order, &period)
     } else {

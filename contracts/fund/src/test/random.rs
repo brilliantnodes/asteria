@@ -75,7 +75,9 @@ impl Game {
     fn turn(&mut self) {
         let r = self.w.roles.clone();
         let book = self.w.book();
-        let order = 1 + self.dice.roll(book.orders as u64 + 1) as u32;
+        // Half the time one of the latest orders, which more can still happen to.
+        let recent = self.dice.roll(2) * book.orders.saturating_sub(6) as u64;
+        let order = (1 + recent + self.dice.roll(book.orders as u64 + 1 - recent)) as u32;
         let payment = 1 + self.dice.roll(book.payments as u64 + 1) as u32;
         let investor = self.dice.pick(&self.investors).clone();
         let amount = self.amount();
@@ -113,8 +115,7 @@ impl Game {
                     ok(fund.try_freeze(&officer, &investor, &memo))
                 } else {
                     let held = self.investors.clone();
-                    held.iter()
-                        .any(|who| ok(fund.try_unfreeze(&officer, who)))
+                    held.iter().any(|who| ok(fund.try_unfreeze(&officer, who)))
                 }
             }
             _ => {
@@ -153,7 +154,12 @@ impl Game {
         let outside: i128 = self.investors.iter().map(|who| w.share.balance(who)).sum();
         let inside = w.share.balance(&w.fund.address);
         assert_eq!(outside + inside, book.shares, "shares differ");
+    }
 
+    /// Reads every order, so it runs only after the calls that change what is owed.
+    fn check_owed(&self) {
+        let w = &self.w;
+        let book = w.book();
         let mut to_collect = 0;
         for number in 1..=book.orders {
             let note = w.fund.note(&number);
@@ -172,21 +178,33 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
 
 fn play(seed: u64) {
     let mut game = Game::new(seed);
-    for _ in 0..1_000 {
+    for _ in 0..2_500 {
         let before = game.dollars();
         let made = game.done[9];
+        let before_collecting = game.done[4];
         let taken_back = game.done[2] + game.done[3] + game.done[4];
+        let priced = game.done[7];
         game.turn();
         game.check();
+        if game.done[7] > priced || game.done[4] > before_collecting {
+            game.check_owed();
+        }
 
         // Who has more dollars than before, and was that allowed?
         let after = game.dollars();
-        let richer: List<_> = (0..after.len()).filter(|i| after[*i] > before[*i]).collect();
+        let richer: List<_> = (0..after.len())
+            .filter(|i| after[*i] > before[*i])
+            .collect();
         let countersigned = game.done[9] > made;
         let own_money = game.done[2] + game.done[3] + game.done[4] > taken_back;
         for i in richer {
             let is_investor = (5..10).contains(&i);
-            assert!(if is_investor { own_money } else { countersigned });
+            let allowed = if is_investor {
+                own_money
+            } else {
+                countersigned
+            };
+            assert!(allowed, "person {i} was paid");
         }
     }
     assert!(game.done.iter().all(|n| *n > 0), "unused: {:?}", game.done);

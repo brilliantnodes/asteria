@@ -19,3 +19,7 @@ debug-assertions = false
 panic = "abort"
 codegen-units = 1
 lto = true
+
+# The random tests make thousands of calls, so the libraries under them are optimised.
+[profile.dev.package."*"]
+opt-level = 2

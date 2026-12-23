@@ -120,12 +120,7 @@ impl Fund {
     }
 
     /// Stops a wallet from receiving, sending or collecting. The reason is public.
-    pub fn freeze(
-        e: Env,
-        officer: Address,
-        wallet: Address,
-        reason: String,
-    ) -> Result<(), Error> {
+    pub fn freeze(e: Env, officer: Address, wallet: Address, reason: String) -> Result<(), Error> {
         people::freeze(&e, &officer, &wallet, reason)
     }
 
@@ -194,12 +189,7 @@ impl Fund {
 
     // ---- Replacing a lost key: two role holders, a notice period, and the new key ----
 
-    pub fn propose_key(
-        e: Env,
-        caller: Address,
-        role: Role,
-        new_key: Address,
-    ) -> Result<(), Error> {
+    pub fn propose_key(e: Env, caller: Address, role: Role, new_key: Address) -> Result<(), Error> {
         people::propose_key(&e, &caller, role, new_key)
     }
 

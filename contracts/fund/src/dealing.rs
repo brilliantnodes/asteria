@@ -44,11 +44,7 @@ pub fn subscribe(e: &Env, investor: &Address, amount: i128) -> Result<u32, Error
     book.waiting += amount;
     let kind = OrderKind::Subscribe;
     let number = place(e, book, period, investor, file, kind, amount);
-    TokenClient::new(e, &terms.currency).transfer(
-        investor,
-        e.current_contract_address(),
-        &amount,
-    );
+    TokenClient::new(e, &terms.currency).transfer(investor, e.current_contract_address(), &amount);
     Ok(number)
 }
 
@@ -95,11 +91,7 @@ fn place(
     };
     store::save(e, &Key::Order(number), &order);
     store::save(e, &Key::Period(period.number), &period);
-    store::save(
-        e,
-        &Key::WalletOrder(investor.clone(), file.orders),
-        &number,
-    );
+    store::save(e, &Key::WalletOrder(investor.clone(), file.orders), &number);
     store::save(e, &Key::Wallet(investor.clone()), &file);
     let what = match kind {
         OrderKind::Subscribe => "subscribed",

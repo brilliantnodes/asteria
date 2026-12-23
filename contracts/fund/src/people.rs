@@ -297,7 +297,7 @@ pub fn propose_key(e: &Env, caller: &Address, role: Role, new_key: Address) -> R
         proposed_by: caller.clone(),
         effective_at: 0,
     };
-    store::put(e, &Key::KeyChange, &change);
+    store::put(e, &Key::NewKey, &change);
     note(e, caller, "key_proposed", role as u32, Some(&new_key), None);
     Ok(())
 }
@@ -310,7 +310,7 @@ pub fn approve_key(e: &Env, caller: &Address) -> Result<(), Error> {
         return Err(Error::KeyChangeWaiting);
     }
     change.effective_at = e.ledger().timestamp() + store::terms(e).key_notice;
-    store::put(e, &Key::KeyChange, &change);
+    store::put(e, &Key::NewKey, &change);
     note(e, caller, "key_approved", change.role as u32, None, None);
     Ok(())
 }
@@ -324,7 +324,7 @@ pub fn object_key(e: &Env, caller: &Address) -> Result<(), Error> {
     if *caller != present && *caller != change.proposed_by {
         return Err(Error::NotARoleHolder);
     }
-    e.storage().instance().remove(&Key::KeyChange);
+    e.storage().instance().remove(&Key::NewKey);
     note(e, caller, "key_stopped", change.role as u32, None, None);
     Ok(())
 }
@@ -350,14 +350,14 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
     };
     *seat = change.new_key.clone();
     store::put(e, &Key::Roles, &roles);
-    e.storage().instance().remove(&Key::KeyChange);
+    e.storage().instance().remove(&Key::NewKey);
     let role = change.role as u32;
     note(e, &change.new_key, "key_replaced", role, None, None);
     Ok(())
 }
 
 fn key_change(e: &Env) -> Result<KeyChange, Error> {
-    let waiting = e.storage().instance().get(&Key::KeyChange);
+    let waiting = e.storage().instance().get(&Key::NewKey);
     waiting.ok_or(Error::NoKeyChange)
 }
 

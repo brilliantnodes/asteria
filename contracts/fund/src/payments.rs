@@ -68,7 +68,15 @@ pub fn withdraw(e: &Env, caller: &Address, number: u32) -> Result<(), Error> {
     people::only(e, caller, Role::Manager)?;
     let payment = waiting(e, number)?;
     let mut book = store::book(e);
-    finish(e, &mut book, caller, number, payment, PaymentStatus::Withdrawn, None);
+    finish(
+        e,
+        &mut book,
+        caller,
+        number,
+        payment,
+        PaymentStatus::Withdrawn,
+        None,
+    );
     Ok(())
 }
 
@@ -118,8 +126,7 @@ pub fn approve(e: &Env, caller: &Address, number: u32) -> Result<Payment, Error>
 }
 
 fn waiting(e: &Env, number: u32) -> Result<Payment, Error> {
-    let payment: Payment =
-        store::load(e, &Key::Payment(number)).ok_or(Error::PaymentNotFound)?;
+    let payment: Payment = store::load(e, &Key::Payment(number)).ok_or(Error::PaymentNotFound)?;
     if payment.status != PaymentStatus::Proposed {
         return Err(Error::PaymentFinished);
     }
@@ -175,7 +182,12 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
         return Err(Error::UnfairExchange);
     }
     let mut whole = book.cash;
-    for (i, units) in book.units.iter().enumerate().filter(|(_, units)| *units > 0) {
+    for (i, units) in book
+        .units
+        .iter()
+        .enumerate()
+        .filter(|(_, units)| *units > 0)
+    {
         whole += mul_div(e, units, price_of(e, terms, i as u32)?, scale);
     }
     if mul_div(e, held, price, scale) > part(e, whole, terms.max_holding_bps) {

@@ -64,7 +64,9 @@ impl Registry {
         let own = e.storage().instance();
         let number = own.get::<_, u32>(&Key::Count).unwrap() + 1;
         let code: BytesN<32> = own.get(&Key::FundCode).unwrap();
-        let salt = e.crypto().sha256(&Bytes::from_array(&e, &number.to_be_bytes()));
+        let salt = e
+            .crypto()
+            .sha256(&Bytes::from_array(&e, &number.to_be_bytes()));
         let deployer = e.deployer().with_current_contract(salt);
 
         let listing = Listing {
@@ -82,7 +84,9 @@ impl Registry {
         own.extend_ttl(RENEW_BELOW, KEEP_FOR);
         let key = Key::Fund(number);
         e.storage().persistent().set(&key, &listing);
-        e.storage().persistent().extend_ttl(&key, RENEW_BELOW, KEEP_FOR);
+        e.storage()
+            .persistent()
+            .extend_ttl(&key, RENEW_BELOW, KEEP_FOR);
         let fund = listing.fund.clone();
         FundOpened { number, listing }.publish(&e);
         fund

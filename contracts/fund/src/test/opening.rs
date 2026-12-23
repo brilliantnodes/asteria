@@ -39,9 +39,8 @@ fn one_person_cannot_hold_two_roles() {
 fn a_share_asset_that_anyone_could_hold_is_refused() {
     let share_with = |flag: Option<IssuerFlags>| {
         opens(move |p| {
-            let asset = p
-                .e
-                .register_stellar_asset_contract_v2(Address::generate(&p.e));
+            let asset =
+                p.e.register_stellar_asset_contract_v2(Address::generate(&p.e));
             if let Some(flag) = flag {
                 asset.issuer().set_flag(flag);
             }

@@ -121,7 +121,15 @@ pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
     store::remove(e, &Key::Proposal);
     let mut book = store::book(e);
     let number = proposal.period;
-    store::record(e, &mut book, caller, "nav_rejected", number, None, Some(reason));
+    store::record(
+        e,
+        &mut book,
+        caller,
+        "nav_rejected",
+        number,
+        None,
+        Some(reason),
+    );
     Ok(())
 }
 

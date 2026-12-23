@@ -14,3 +14,4 @@ fund-terms = { path = "../../packages/fund-terms" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+test-feed = { path = "../test-feed" }

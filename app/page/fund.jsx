@@ -114,17 +114,20 @@ function jump(event, id) {
 
 function SeatInvestor({ desk }) {
   const working = desk.busy === "seat";
+  const given = desk.house.currency === "TUSD"; // Circle's dollars have to come from Circle
   return (
     <div class="sign-form">
       <p>Five people run this fund, and you hold all their practice keys. Who puts the money in?</p>
       <p class="choices">
         <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("wallet")}>My own wallet</button>
-        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>
+        {given && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
       </p>
       <p class="small">{working
-        ? "Making the account ready and giving it test dollars…"
+        ? "Making the account ready…"
         : <>Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
-          used to be called Freighter, set to Test Net. Both get 1,000 test dollars, which are worth nothing.</>}</p>
+          used to be called Freighter, set to Test Net. {given
+            ? "Both get 1,000 test dollars, which are worth nothing."
+            : <>This fund takes Circle's test USDC, free at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</>}</>}</p>
       <Answer desk={desk} id="seat" />
     </div>
   );

@@ -192,6 +192,15 @@ export async function readRaw(contract, name, ...args) {
 
 export const isRefusal = rpc.Api.isSimulationError;
 
+/** The hash of the code a contract runs, as the ledger has it. Null if it has no code of its own. */
+export const codeOf = (contract) => ask(() => node.getContractInstance(contract).then(
+  ({ executable: { type, value } }) => (type === "contractExecutableWasm" ? hex(value.value) : null),
+  (error) => {
+    if (error.code === 404) return null;
+    throw error;
+  },
+));
+
 /** An address's balance of a Stellar asset. Zero if it does not accept the asset yet. */
 export const balanceOf = (asset, address) =>
   readRaw(asset, "balance", new Address(address).toScVal()).then(scValToNative, () => 0n);

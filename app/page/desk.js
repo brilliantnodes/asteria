@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import deployment from "../deployment.json";
 import { LiveContract, Refusal } from "../lib/contract.js";
 import {
-  accountExists, act, balanceOf, fundWithTestXlm, idOf, Operation, personWithKey,
+  accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, Operation, personWithKey,
 } from "../lib/network.js";
 import { readFund } from "../lib/snapshot.js";
 import { roleName } from "./format.js";
@@ -30,7 +30,13 @@ export function useDesk(address) {
   const placesSeen = useRef(0);
 
   const refresh = useCallback(async (investor) => {
-    contract.current ??= await LiveContract.at(address, deployment.code.fund);
+    if (!contract.current) {
+      // Any contract can answer like a fund. Only this code keeps the rules this page describes.
+      if (await codeOf(address) !== deployment.code.fund) {
+        throw new Error("The contract at this address is not a fund with the code this page knows.");
+      }
+      contract.current = await LiveContract.at(address, deployment.code.fund);
+    }
     const seen = await readFund(contract.current, investor?.address);
     setView(seen);
     return seen;
@@ -48,9 +54,7 @@ export function useDesk(address) {
       }
       const seen = await refresh(kept?.house.people.investor);
       placesSeen.current = seen.book.steps;
-    })().catch((error) => setProblem(/MissingValue/.test(error.message)
-      ? "There is no fund at this address on the test network."
-      : error.message));
+    })().catch((error) => setProblem(error.message));
   }, [address]);
 
   useEffect(() => {

@@ -1,13 +1,24 @@
-// Compares the contracts you built with the code that runs on the test network. A contract's
-// code is known there by its SHA-256, so equal hashes mean equal code.
+// Compares the contracts you built with the code that the test network runs. It reads that
+// code from the ledger itself, not from this repository.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readBuilds } from "./lib/builds.js";
+import { ask, node } from "./lib/network.js";
 
-const { code } = JSON.parse(readFileSync(new URL("./deployment.json", import.meta.url)));
-for (const [name, bytes] of Object.entries(readBuilds())) {
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  const same = hash === code[name];
-  console.log(`${same ? "same     " : "DIFFERENT"}  ${name.padEnd(13)}  ${hash}`);
+const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
+const { code, registry, desk, witness, recommendOnly } = read("./deployment.json");
+const running = { fund: read("./page/example.json").fund, registry, desk, witness, recommendOnly };
+
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+// Every officer has an agent account of their own, so its code is looked up by hash.
+const onLedger = (name) => ask(() => (running[name]
+  ? node.getContractWasmByContractId(running[name])
+  : node.getContractWasmByHash(code[name], "hex")));
+
+await Promise.all(Object.entries(readBuilds()).map(async ([name, bytes]) => {
+  const [built, live] = [sha256(bytes), sha256(await onLedger(name))];
+  const same = built === live;
   if (!same) process.exitCode = 1;
-}
+  console.log(`${same ? "same     " : "DIFFERENT"}  ${name.padEnd(13)}  ${built}`
+    + (same ? "" : `\n${" ".repeat(26)}${live}  on the ledger`));
+}));

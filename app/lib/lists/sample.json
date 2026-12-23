@@ -1,0 +1,21 @@
+[
+  {
+    "name": "OFAC",
+    "title": "Sample of a US Treasury list",
+    "sample": true,
+    "entries": [
+      { "name": "Orlan Vexley", "aliases": ["O. Vexley", "Orlan the Quiet"] },
+      { "name": "Marisette Dunmoor", "aliases": [] },
+      { "name": "Pallas Harrowgate Shipping", "aliases": ["PHS Lines"] }
+    ]
+  },
+  {
+    "name": "UN",
+    "title": "Sample of a UN Security Council list",
+    "sample": true,
+    "entries": [
+      { "name": "Tobren Askaluk", "aliases": ["Tobran Askalook"] },
+      { "name": "Orlan Vexley", "aliases": [] }
+    ]
+  }
+]

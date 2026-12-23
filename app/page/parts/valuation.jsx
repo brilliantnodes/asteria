@@ -1,0 +1,106 @@
+import { useEffect, useState } from "preact/hooks";
+import { feedPrice } from "../../lib/network.js";
+import { dollars, feedDollars, units, when } from "../format.js";
+import { Answer, Signed, SignLine } from "./signature.jsx";
+
+export function Valuation({ desk, view }) {
+  const { house } = desk;
+  const { sheet, book, waitingNav, terms } = view;
+  if (waitingNav) return <WaitingNav desk={desk} view={view} />;
+  if (sheet.to_price > 0) return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} />;
+  return (
+    <>
+      <SignLine desk={desk} id="close" role="administrator" verb={`Close period ${book.open_period}`}
+        act={(person) => house.attempt(person, "close_period", { caller: person.address })}>
+        <p>Orders are taken all through a period and dealt together, at one price that nobody
+          knows yet. Closing period {book.open_period} opens period {book.open_period + 1} at once.</p>
+      </SignLine>
+      <Answer desk={desk} id="approve-nav" />
+    </>
+  );
+}
+
+function Proposal({ desk, terms, book, period }) {
+  const { house, deployment } = desk;
+  const [feed, setFeed] = useState(null);
+  const [off, setOff] = useState(0);
+  useEffect(() => {
+    Promise.all(terms.assets.map(({ symbol }) => feedPrice(terms.feed, symbol))).then(setFeed);
+  }, [period]);
+  if (!feed) return <p>Reading the live prices from Reflector…</p>;
+  const prices = feed.map(({ price }) => (price * BigInt(1000 + off * 10)) / 1000n);
+  const far = Math.abs(off) > terms.tolerance_bps / 100;
+  const holds = book.units.some((held) => held > 0n);
+  return (
+    <SignLine desk={desk} id="propose-nav" role="administrator" verb="Propose this NAV"
+      act={(person) => house.attempt(person, "propose_nav", { administrator: person.address, prices })}>
+      <p>Period {period} is closed and needs its price. The administrator says what the assets are
+        worth, and the fund compares that with Reflector's live prices.</p>
+      <table>
+        <thead><tr><th>Asset</th><th>Held</th><th class="n">Reflector says</th><th class="n">Administrator says</th></tr></thead>
+        <tbody>
+          {deployment.assets.map((asset, i) => (
+            <tr key={asset.symbol}>
+              <td>{asset.name}</td><td>{units(book.units[i])}</td>
+              <td class="n">{feedDollars(feed[i].price)}</td>
+              <td class={`n ${far && holds ? "off" : ""}`}>{feedDollars(prices[i])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label class="field">Bend the prices by {off > 0 ? "+" : ""}{off}%
+        <input type="range" min="-5" max="5" step="1" value={off}
+          onInput={(e) => setOff(Number(e.currentTarget.value))} />
+        <small>{holds
+          ? `More than ${terms.tolerance_bps / 100}% away from the feed is refused, whoever signs.`
+          : "The fund holds no assets yet, so prices change nothing this time."}</small>
+      </label>
+    </SignLine>
+  );
+}
+
+function WaitingNav({ desk, view }) {
+  const { house, people } = desk;
+  const { waitingNav: nav, roles } = view;
+  return (
+    <>
+      <NavTable nav={nav} />
+      <Signed role="administrator" address={roles.administrator} note={`proposed ${when(nav.proposed_at)}`} />
+      {nav.feed_silent && !nav.officer_confirmed && (
+        <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
+          act={(person) => house.attempt(person, "confirm_without_feed", { officer: person.address, nav: nav.nav })}>
+          <p>The price feed was silent, so this NAV needs a third signature.</p>
+        </SignLine>
+      )}
+      <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"
+        act={(person) => house.attempt(person, "approve_nav", { reviewer: person.address, nav: nav.nav })}>
+        <p>The second key. The reviewer signs exactly {dollars(nav.nav)} dollars, and every order of
+          period {nav.period} is dealt in the same transaction.</p>
+      </SignLine>
+      <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
+        desk.run("reject", "reviewer", () => house.attempt(people.reviewer, "reject_nav",
+          { reviewer: people.reviewer.address, reason: "Please check the prices again" }))}>
+        Send it back as the reviewer
+      </button>
+      <Answer desk={desk} id="reject" />
+    </>
+  );
+}
+
+export const NavTable = ({ nav }) => (
+  <table>
+    <caption>Net asset value, period {nav.period}</caption>
+    <tbody>
+      <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>
+      {nav.lines.filter((line) => line.units > 0n).map((line) => (
+        <tr key={line.symbol}>
+          <td>{units(line.units)} {line.symbol}</td>
+          <td class="n small">at {feedDollars(line.price)}, feed {line.feed_price > 0n ? feedDollars(line.feed_price) : "silent"}</td>
+          <td class="n">{dollars(line.value)}</td>
+        </tr>
+      ))}
+      <tr><td>Management fee owed</td><td /><td class="n">{dollars(-nav.fees_due)}</td></tr>
+      <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
+    </tbody>
+  </table>
+);

@@ -1,0 +1,124 @@
+import { useState } from "preact/hooks";
+import deployment from "../deployment.json";
+import { openHouse } from "../lib/house.js";
+import { contractPage } from "../lib/network.js";
+import { NAME } from "./brand.js";
+import example from "./example.json";
+import { short } from "./format.js";
+import { OnLedger, Scribble } from "./parts/signature.jsx";
+import { keep, ownFunds } from "./session.js";
+
+const SEATS = [
+  ["Manager", "proposes investments and payments", "pay anyone alone"],
+  ["Administrator", "closes the period and proposes the price", "approve that price"],
+  ["Reviewer", "signs every price and every payment as the second person", "start one"],
+  ["Compliance officer", "decides which wallets may hold shares", "touch money"],
+  ["Screening agent", "checks each request against sanctions lists", "approve anybody"],
+];
+
+export function Home() {
+  return (
+    <main class="home">
+      <div class="opening">
+        <div>
+          <h1>No one moves the money alone.</h1>
+          <p class="lead">In a small fund, the same person can often set the price, approve it and send the
+            money. Investors find out later. {NAME} is a fund whose rules are a Stellar contract: every
+            price and every payment needs two people, and the ledger refuses anything less.</p>
+          <OpenFund />
+        </div>
+        <Example />
+      </div>
+
+      <section aria-labelledby="seats-title">
+        <h2 id="seats-title">Take every seat</h2>
+        <p>Your practice fund comes with the keys of all five people. Sign from the right seat and it
+          works. Sign from the wrong one and the refusal is written to the ledger, with its reason.</p>
+        <table class="seats">
+          <thead><tr><th>Seat</th><th>Does</th><th>Can never</th></tr></thead>
+          <tbody>{SEATS.map(([seat, does, never]) => <tr key={seat}><th scope="row">{seat}</th><td>{does}</td><td>{never}</td></tr>)}</tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="check-title">
+        <h2 id="check-title">Check it yourself</h2>
+        <dl class="checks">
+          <div><dt>Registry that opens the funds</dt><dd><a href={contractPage(deployment.registry)} target="_blank" rel="noreferrer">{short(deployment.registry)}</a>, with no owner</dd></div>
+          <div><dt>Code every fund runs</dt><dd><code>{deployment.code.fund}</code></dd></div>
+          <div><dt>Live prices</dt><dd><a href={contractPage(deployment.feed)} target="_blank" rel="noreferrer">Reflector</a>, gold and euro</dd></div>
+        </dl>
+        <p class="small">Everything here runs on a test network with money that is worth nothing. It is not an
+          offer to invest. The sanctions lists are samples with made-up names. {NAME} has no link to Asteria
+          Investment Managers, Asteria Vision Fund or any other firm with that name.</p>
+      </section>
+    </main>
+  );
+}
+
+/** A payment from a real run, with the refused signature between the two good ones. */
+const Example = () => (
+  <figure class="slip example">
+    <figcaption>{example.payment}</figcaption>
+    <div class="sign-line signed">
+      <span class="sign-role">Manager</span><span class="ink"><Scribble address={example.manager.address} /></span>
+      <OnLedger hash={example.manager.proposed}>proposed</OnLedger>
+    </div>
+    <div class="sign-line crossed">
+      <span class="sign-role">Reviewer</span><span class="ink"><Scribble address={example.manager.address} /></span>
+      <OnLedger hash={example.manager.refused}>refused</OnLedger>
+    </div>
+    <div class="stamp"><strong>Refused</strong><p>The manager signed for the reviewer. The ledger kept the attempt.</p></div>
+    <div class="sign-line signed">
+      <span class="sign-role">Reviewer</span><span class="ink"><Scribble address={example.reviewer.address} /></span>
+      <OnLedger hash={example.reviewer.paid}>paid</OnLedger>
+    </div>
+    <p class="small">From a <a href={`#/fund/${example.fund}`}>fund that already ran</a>. Each link opens the transaction.</p>
+  </figure>
+);
+
+function OpenFund() {
+  const [currency, setCurrency] = useState("TUSD");
+  const [steps, setSteps] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const mine = ownFunds();
+  const open = async (event) => {
+    event.preventDefault();
+    setProblem(null);
+    setSteps([]);
+    try {
+      const house = await openHouse(deployment, {
+        name: "Lantern Practice Fund",
+        currency,
+        report: (text, hash) => setSteps((before) => [...before, { text, hash }]),
+      });
+      keep(house);
+      location.hash = `#/fund/${house.fund.address}`;
+    } catch (error) {
+      setProblem(error.message);
+      setSteps(null);
+    }
+  };
+  if (steps) {
+    return (
+      <div class="opening-steps" role="status">
+        <p><b>Opening your fund.</b> This takes about half a minute.</p>
+        <ol>{steps.map(({ text, hash }) => <li key={text}>{text} <OnLedger hash={hash} /></li>)}</ol>
+      </div>
+    );
+  }
+  return (
+    <form class="open-fund" onSubmit={open}>
+      <button type="submit" class="big">Open a practice fund</button>
+      <label class="field">Investors pay in
+        <select value={currency} onChange={(e) => setCurrency(e.currentTarget.value)}>
+          <option value="TUSD">Test dollars, given to you</option>
+          <option value="USDC">Circle's test USDC, from your own wallet</option>
+        </select>
+        {currency === "USDC" && <small>Get some first at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</small>}
+      </label>
+      <p class="small">No wallet or sign-up needed. The practice keys are made in this tab and gone when you close it.</p>
+      {mine.length > 0 && <p class="small">Opened in this tab: {mine.map((fund) => <a key={fund} href={`#/fund/${fund}`}>{short(fund)}</a>)}</p>}
+      {problem && <p class="problem" role="alert">{problem}</p>}
+    </form>
+  );
+}

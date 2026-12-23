@@ -91,7 +91,10 @@ pub fn plan() -> Plan {
             (euro.clone(), euro_symbol.clone()),
         ],
     );
-    let desk = e.register(TestDesk, (feed.clone(), currency.clone(), sells, 10u32));
+    let desk = e.register(
+        TestDesk,
+        (feed.clone(), vec![&e, currency.clone()], sells, 10u32),
+    );
     for token in [&currency, &gold, &euro] {
         StellarAssetClient::new(&e, token).mint(&desk, &(1_000_000 * UNIT));
     }

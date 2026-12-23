@@ -1,0 +1,113 @@
+import { contractPage } from "../../lib/network.js";
+import { dollars, sharePrice, short, units, when } from "../format.js";
+import { OnLedger } from "./signature.jsx";
+
+export function Factsheet({ view, deployment }) {
+  const { sheet, book, reserves, navs, terms } = view;
+  const latest = navs.at(-1);
+  const names = ["Dollars", ...deployment.assets.map(({ name }) => name)];
+  // Between two NAVs the fund's assets are shown at the prices of the latest one.
+  const worth = latest ? book.units.map((held, i) => (held * (latest.lines[i].price || 0n)) / 10n ** 14n) : [];
+  const parts = [book.cash, ...worth];
+  const all = parts.reduce((sum, part) => sum + part, 0n);
+  return (
+    <section class="factsheet" aria-labelledby="factsheet-title">
+      <h2 id="factsheet-title">Factsheet</h2>
+      <p class="price"><span>{sharePrice(sheet.share_price)}</span> dollars a share</p>
+      <p class="small">{latest?.approved_at ? `Period ${latest.period}, approved ${when(latest.approved_at)}` : "The first price, set in the terms"}</p>
+      <dl>
+        <div><dt>Net assets</dt><dd>{dollars(book.net_assets)}</dd></div>
+        <div><dt>Shares in issue</dt><dd>{units(book.shares)}</dd></div>
+        <div><dt>Open period</dt><dd>{book.open_period}</dd></div>
+      </dl>
+
+      {navs.length > 2 && <PriceLine navs={navs} />}
+
+      <h3>Held by the contract</h3>
+      <table>
+        <thead><tr><th>Asset</th><th class="n">Its books</th><th class="n">The ledger</th></tr></thead>
+        <tbody>
+          {reserves.map((line, i) => (
+            <tr key={line.token}>
+              <td>{names[i]}</td>
+              <td class="n">{units(line.in_books)}</td>
+              <td class={`n ${line.in_contract < line.in_books ? "off" : ""}`}>{units(line.in_contract)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {all > 0n && (
+        <div class="mix" role="img" aria-label={parts.map((part, i) => `${names[i]} ${Number((part * 100n) / all)}%`).join(", ")}>
+          {parts.map((part, i) => part > 0n && <span key={names[i]} class={`mix-${i}`} style={{ flexGrow: Number(part) }}>{names[i]}</span>)}
+        </div>
+      )}
+      {(book.waiting > 0n || book.owed > 0n) && (
+        <p class="small">Of the dollars, {dollars(book.waiting)} wait for a price and {dollars(book.owed)} are
+          set aside for investors to collect. The manager can touch neither.</p>
+      )}
+
+      <h3>Rules in the terms</h3>
+      <ul class="rules">
+        <li>Prices within {terms.tolerance_bps / 100}% of Reflector</li>
+        <li>One NAV pays out {terms.gate_bps / 100}% of the fund at most. After {terms.gate_max_wait} periods of waiting, only the cash in the fund sets the limit</li>
+        <li>No asset above {terms.max_holding_bps / 100}% of the fund when it is bought</li>
+        <li>Expenses and trading losses together under {terms.cost_cap_bps / 100}% a period</li>
+      </ul>
+    </section>
+  );
+}
+
+function PriceLine({ navs }) {
+  const prices = navs.map((nav) => Number(nav.share_price));
+  const [low, high] = [Math.min(...prices), Math.max(...prices)];
+  // The chart is never less than 2% high, so that a tiny change does not look like a fall.
+  const span = Math.max(high - low, high * 0.02);
+  const bottom = (high + low - span) / 2;
+  const at = (price, i) => [6 + (i * 268) / (prices.length - 1), 54 - ((price - bottom) * 44) / span];
+  const points = prices.map(at);
+  const last = points.at(-1);
+  return (
+    <figure class="price-line">
+      <svg viewBox="0 0 280 62" role="img" aria-label={`Share price over ${prices.length} periods, from ${sharePrice(prices[0])} to ${sharePrice(prices.at(-1))}`}>
+        <polyline points={points.map((point) => point.join(",")).join(" ")} />
+        <circle cx={last[0]} cy={last[1]} r="3.5" />
+      </svg>
+      <figcaption>Price of a share, periods {navs[0].period} to {navs.at(-1).period}</figcaption>
+    </figure>
+  );
+}
+
+/** Every step from the contract, with the refusals of this visit in between. */
+export function Record({ desk, view, nameOf, stepName }) {
+  const { steps, sealMatches, book } = view;
+  const hashes = new Map(desk.log.filter((entry) => !entry.refusal).map((entry) => [entry.place, entry.hash]));
+  const lines = [
+    ...steps.map((step) => ({
+      at: Number(step.at), key: `s${step.place}`, place: step.place,
+      who: nameOf(step.who), text: stepName(step.what), note: step.note, hash: hashes.get(step.place),
+    })),
+    ...desk.log.filter((entry) => entry.refusal).map((entry, i) => ({
+      at: entry.at, key: `r${i}`, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
+    })),
+  ].sort((a, b) => b.at - a.at || (b.place ?? 0) - (a.place ?? 0));
+  return (
+    <section class="record" aria-labelledby="record-title">
+      <h2 id="record-title">The record</h2>
+      <p class={sealMatches ? "seal" : "seal broken"}>
+        {sealMatches
+          ? `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
+          : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them.`}
+      </p>
+      <ol>
+        {lines.map((line) => (
+          <li key={line.key} class={line.refused ? "was-refused" : ""}>
+            <time>{when(line.at)}</time>
+            <span><b>{line.who}</b> {line.refused ? "was refused. " : ""}{line.text}{line.note ? `: ${line.note}` : ""}</span>
+            <OnLedger hash={line.hash}>ledger</OnLedger>
+          </li>
+        ))}
+      </ol>
+      <p class="small"><a href={contractPage(desk.address)} target="_blank" rel="noreferrer">{short(desk.address)} on the explorer</a></p>
+    </section>
+  );
+}

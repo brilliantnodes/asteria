@@ -1,0 +1,181 @@
+/* Paper forms, ink signatures, red stamps. Blue is only ever a signature or a link to one,
+   and red only ever a refusal. */
+:root {
+  --desk: #e4eaec;
+  --paper: #fbfcfc;
+  --ink: #13212b;
+  --faded: #4c5f6b;
+  --rule: #bccad0;
+  --signature: #1d3fbb;
+  --refusal: #b3261e;
+  --refusal-wash: #fbeceb;
+  --gold: #d9bd6a;
+  --cash: #c9d8d2;
+  --euro: #a9bfdc;
+  font: 400 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--desk);
+  color-scheme: light;
+  font-variant-numeric: lining-nums;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, h4 { line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.2rem, 5.2vw, 4rem); font-weight: 640; font-stretch: 112%; letter-spacing: -0.022em; }
+h2 { font-size: 1.5rem; font-weight: 640; font-stretch: 108%; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; font-weight: 640; margin-top: 1.5rem; }
+h4 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0.6rem 0; max-width: 62ch; text-wrap: pretty; }
+a { color: var(--signature); text-underline-offset: 0.18em; }
+code { font: 0.85em ui-monospace, "Cascadia Mono", Menlo, monospace; overflow-wrap: anywhere; }
+.small, small { font-size: 0.875rem; color: var(--faded); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 3px solid var(--signature); outline-offset: 2px; }
+
+button, input, select { font: inherit; color: inherit; }
+button {
+  min-height: 2.75rem; padding: 0.4rem 1.1rem; font-weight: 600; cursor: pointer;
+  color: var(--paper); background: var(--ink); border: 1px solid var(--ink); border-radius: 4px;
+}
+button:hover:enabled { background: #2a3f4d; }
+/* Filled buttons belong to the next step. Everywhere else they are outlines. */
+button.quiet, .sheet:not(.is-next) button:not(.as-link) { color: var(--ink); background: transparent; border-color: #7f929d; }
+button.quiet:hover:enabled, .sheet:not(.is-next) button:not(.as-link):hover:enabled { background: transparent; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+button.wrong-seat, button.wrong-seat:hover:enabled { background: var(--refusal); border-color: var(--refusal); }
+.sheet:not(.is-next) button.wrong-seat:not(.as-link) { color: var(--refusal); border-color: var(--refusal); }
+button.big { font-size: 1.2rem; padding: 0.8rem 1.6rem; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.as-link { all: unset; color: var(--signature); text-decoration: underline; cursor: pointer; }
+button.as-link:focus-visible { outline: 3px solid var(--signature); }
+input, select { min-height: 2.75rem; padding: 0.35rem 0.6rem; background: #fff; border: 1px solid #7f929d; border-radius: 4px; max-width: 100%; }
+input[type="range"] { width: 100%; padding: 0; accent-color: var(--ink); }
+.field { display: grid; gap: 0.3rem; font-weight: 600; align-content: start; }
+.field small { font-weight: 400; }
+.with-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; }
+.with-unit input { width: 8.5rem; font-variant-numeric: tabular-nums; }
+
+table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 640; padding-bottom: 0.3rem; }
+th, td { text-align: left; padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+thead th { font-weight: 500; font-size: 0.875rem; color: var(--faded); }
+.n { text-align: right; padding-right: 0; }
+td.n + td.n, th.n + th.n { padding-left: 0.75rem; }
+.total > * { font-weight: 680; border-bottom: 3px double var(--ink); }
+.off { color: var(--refusal); font-weight: 650; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+.actions button { min-height: 2.25rem; padding: 0.2rem 0.7rem; font-size: 0.9rem; }
+dl { margin: 0.75rem 0; }
+dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.masthead, footer, main { width: min(100% - 2rem, 78rem); margin-inline: auto; }
+.masthead { display: flex; justify-content: space-between; align-items: baseline; padding: 1.1rem 0; }
+.name { font-size: 1.35rem; font-weight: 720; font-stretch: 118%; color: var(--ink); text-decoration: none; }
+.testnet { font-size: 0.875rem; color: var(--faded); }
+footer { padding: 3rem 0 2rem; color: var(--faded); }
+.message { padding: 4rem 0; }
+
+/* Signature lines */
+.sign-form { margin: 1rem 0; }
+.sign-form + .sign-form, .sign-form + .quiet { margin-top: 1.25rem; }
+.sign-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.75rem; }
+.sign-role { flex: 0 0 9.5rem; font-weight: 600; padding-bottom: 0.25rem; }
+.ink { flex: 1 1 8rem; height: 2.5rem; border-bottom: 1.5px solid var(--ink); display: flex; align-items: flex-end; overflow: hidden; }
+.writing { color: var(--faded); font-size: 0.9rem; padding-bottom: 0.25rem; }
+.sign-note, .ledger-link { font-size: 0.875rem; padding-bottom: 0.25rem; }
+.sign-as { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.scribble { height: 100%; width: 9.4rem; max-width: 100%; }
+.scribble path { fill: none; stroke: var(--signature); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; animation: write 0.8s ease-out; }
+@keyframes write { from { stroke-dashoffset: 1; } }
+.crossed .scribble { opacity: 0.45; }
+.hint { font-size: 0.9rem; color: var(--faded); }
+.problem { color: var(--refusal); font-weight: 550; }
+.done { font-weight: 550; }
+.stamp { display: flex; gap: 1rem; align-items: center; margin: 0.9rem 0; padding: 0.5rem 1rem 0.5rem 0.75rem; background: var(--refusal-wash); }
+.stamp strong {
+  color: var(--refusal); border: 2.5px solid; border-radius: 3px; padding: 0.15rem 0.6rem; font-weight: 750;
+  font-stretch: 115%; rotate: -4deg; animation: stamp 0.18s ease-in;
+}
+@keyframes stamp { from { scale: 1.5; opacity: 0; } }
+.stamp p { margin: 0; }
+.stamp .code { color: var(--faded); font-size: 0.875rem; }
+.slip { background: var(--paper); border: 1px solid var(--rule); padding: 1.1rem 1.25rem; margin: 1rem 0; }
+
+/* Start page */
+.opening { display: grid; gap: 3rem; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; padding: 2.5rem 0 4.5rem; }
+.lead { font-size: 1.2rem; margin: 1.4rem 0 1.8rem; max-width: 52ch; }
+.open-fund { display: grid; gap: 0.9rem; justify-items: start; }
+.opening-steps li { margin: 0.3rem 0; }
+.example { margin: 0; padding: 1.75rem; box-shadow: 0 1.2rem 2.5rem -1.6rem rgb(19 33 43 / 0.45); }
+.example figcaption { font-size: 1.35rem; font-weight: 640; line-height: 1.2; }
+.example .sign-role { flex-basis: 6rem; }
+.home > section { padding: 2.5rem 0; border-top: 1px solid var(--rule); }
+.seats th[scope="row"] { font-weight: 640; }
+.checks { max-width: 56rem; }
+.checks > div { flex-wrap: wrap; }
+
+/* A fund */
+.fund { display: grid; gap: 1.5rem 2rem; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); align-items: start; }
+.fund-head { grid-column: 1 / -1; padding-top: 0.75rem; }
+.fund-head h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+.next {
+  position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.2rem 2rem;
+  justify-content: space-between; align-items: baseline; padding: 0.8rem 0; font-size: 1.15rem;
+  background: var(--desk); border-bottom: 1px solid var(--rule);
+}
+.next > span + span { font-size: 0.95rem; }
+.sheet, .factsheet, .record { background: var(--paper); border: 1px solid var(--rule); padding: clamp(1rem, 3vw, 1.75rem); }
+.work, .side { display: grid; gap: 1.25rem; min-width: 0; }
+.work > *, .side > * { min-width: 0; }
+.sheet { scroll-margin-top: 5rem; }
+.sheet.is-next { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.about { color: var(--faded); margin-top: 0.3rem; }
+.two { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.two > .sign-form { margin: 0; }
+.two .sign-line { align-items: flex-start; }
+.two .ink { display: none; }
+.two .sign-role { display: none; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.private { border-left: 6px solid var(--rule); padding: 0.1rem 0 0.1rem 1rem; margin: 1rem 0; }
+.price { margin: 0.5rem 0 0; }
+.price span { font-size: 3rem; font-weight: 660; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.price-line { margin: 1rem 0 0; }
+.price-line polyline { fill: none; stroke: var(--ink); stroke-width: 2; }
+.price-line circle { fill: var(--ink); }
+.price-line figcaption { font-size: 0.875rem; color: var(--faded); }
+.mix { display: flex; gap: 2px; font-size: 0.875rem; }
+.mix span { flex-basis: 0; min-width: 3.4rem; padding: 0.3rem 0.5rem; }
+.mix-0 { background: var(--cash); } .mix-1 { background: var(--gold); } .mix-2 { background: var(--euro); }
+.rules { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+.rules li { margin: 0.25rem 0; }
+.record ol { list-style: none; padding: 0; margin: 1rem 0; max-height: 34rem; overflow-y: auto; }
+.record li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); font-size: 0.95rem; }
+.record time { grid-column: 1 / -1; font-size: 0.8rem; color: var(--faded); }
+.was-refused { color: var(--refusal); }
+.seal { font-weight: 550; }
+.seal.broken { color: var(--refusal); }
+
+.paper { width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
+.paper::backdrop { background: rgb(19 33 43 / 0.55); }
+.paper-actions { display: flex; gap: 0.6rem; margin-top: 1.5rem; }
+
+@media (max-width: 60rem) {
+  .opening, .fund { grid-template-columns: minmax(0, 1fr); }
+  .opening { padding-top: 1rem; gap: 2rem; }
+}
+@media (max-width: 34rem) {
+  .sign-as { width: 100%; }
+  .sign-as select { flex: 1; }
+  .actions { justify-content: flex-start; }
+  .seats thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .seats tr { display: block; padding: 0.7rem 0; border-bottom: 1px solid var(--rule); }
+  .seats tr > * { display: block; border: 0; padding: 0; }
+  .seats td:last-child::before { content: "Can never "; font-weight: 600; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media print {
+  body * { visibility: hidden; }
+  .paper, .paper * { visibility: visible; }
+  .paper { position: absolute; inset: 0 auto auto 0; border: 0; }
+  .no-print { display: none; }
+}

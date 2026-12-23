@@ -1,0 +1,95 @@
+// Signature lines, the heart of the page. Everything that needs a person has a line, and
+// the visitor may sign it from any seat. The wrong seat gets a real refusal.
+import { useState } from "preact/hooks";
+import { transactionPage } from "../../lib/network.js";
+import { SEATS } from "../../lib/house.js";
+import { roleName, short } from "../format.js";
+
+/** A signature drawn from an address: the same person always signs the same way. */
+export function Scribble({ address }) {
+  const heights = [...address.slice(2, 13)].map((c) => (c.charCodeAt(0) * 7) % 24);
+  const path = heights.reduce(
+    (drawn, height, i) => `${drawn} S${i * 12 + 4} ${30 - height} ${i * 12 + 12} ${8 + height * 0.8}`,
+    "M2 20",
+  );
+  return (
+    <svg class="scribble" viewBox="0 0 150 34" aria-hidden="true">
+      <path d={path} pathLength="1" />
+    </svg>
+  );
+}
+
+export const OnLedger = ({ hash, children = "on the ledger" }) => hash && (
+  <a class="ledger-link" href={transactionPage(hash)} target="_blank" rel="noreferrer">{children}</a>
+);
+
+/** What the fund answered to a signature it did not accept. */
+export const Stamp = ({ refusal }) => (
+  <div class="stamp" role="status">
+    <strong>Refused</strong>
+    <p>
+      {refusal.why}{" "}
+      {refusal.code ? <span class="code">{refusal.reason} #{refusal.code}</span> : null}{" "}
+      <OnLedger hash={refusal.hash}>See the refusal on the ledger</OnLedger>
+    </p>
+  </div>
+);
+
+/** A line that is already signed. */
+export const Signed = ({ role, address, note }) => (
+  <div class="sign-line signed">
+    <span class="sign-role">{roleName(role)}</span>
+    <span class="ink"><Scribble address={address} /></span>
+    <span class="sign-note">{note ?? short(address)}</span>
+  </div>
+);
+
+/**
+ * A line waiting for a signature. `act` gets the person who signs and makes the call.
+ * The right seat is chosen at first, and the visitor can put anybody else in it.
+ */
+export function SignLine({ desk, role, verb, act, id, disabled, children }) {
+  const [seat, setSeat] = useState(role);
+  const { people, busy, run } = desk;
+  const working = busy === id;
+  const seats = [...SEATS, "investor"].filter((name) => people[name]);
+  const signer = people[seat] ?? people[role];
+  const submit = (event) => {
+    event.preventDefault();
+    run(id, seat, () => act(signer));
+  };
+  return (
+    <form class="sign-form" onSubmit={submit}>
+      {children}
+      <div class="sign-line">
+        <label class="sign-role" for={`${id}-seat`}>{roleName(role)}</label>
+        <span class="ink empty">{working ? <span class="writing">Waiting for the ledger…</span> : null}</span>
+        <span class="sign-as">
+          <select id={`${id}-seat`} value={seat} onChange={(e) => setSeat(e.currentTarget.value)}
+            title="Who signs" aria-label={`Who signs as ${roleName(role)}`}>
+            {seats.map((name) => (
+              <option key={name} value={name}>
+                {name === "investor" && people.investor.wallet ? "You, with your wallet" : roleName(name)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" disabled={disabled || Boolean(busy)}
+            class={seat === role ? "" : "wrong-seat"}>{verb}</button>
+        </span>
+      </div>
+      {seat !== role && !working
+        ? <p class="hint">The {roleName(seat).toLowerCase()} should not be able to do this. Try it.</p>
+        : null}
+      <Answer desk={desk} id={id} />
+    </form>
+  );
+}
+
+/** What came of the last try on this line. */
+export function Answer({ desk, id }) {
+  const answer = desk.answers[id];
+  if (!answer) return null;
+  if (answer.refusal) return <Stamp refusal={answer.refusal} />;
+  if (answer.error) return <p class="problem" role="alert">{answer.error}</p>;
+  return <p class="done" role="status">{answer.text ?? "Signed."} <OnLedger hash={answer.hash} /></p>;
+}

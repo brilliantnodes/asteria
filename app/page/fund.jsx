@@ -1,0 +1,118 @@
+import { useState } from "preact/hooks";
+import { contractPage } from "../lib/network.js";
+import { useDesk } from "./desk.js";
+import { inSentence, roleName, short, stepName } from "./format.js";
+import { WALLET_PAGE } from "./wallet.js";
+import { Dealing } from "./parts/dealing.jsx";
+import { Factsheet, Record } from "./parts/factsheet.jsx";
+import { nextStep } from "./parts/next.js";
+import { ContractNote, StatementPaper } from "./parts/papers.jsx";
+import { Payments } from "./parts/payments.jsx";
+import { Safety } from "./parts/safety.jsx";
+import { Screening } from "./parts/screening.jsx";
+import { Answer, OnLedger } from "./parts/signature.jsx";
+import { NavTable, Valuation } from "./parts/valuation.jsx";
+
+const SECTIONS = {
+  screening: { title: "Screening", about: "Only wallets that a person approved can hold a share.", Part: Screening },
+  dealing: { title: "Dealing", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
+  valuation: { title: "Pricing", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
+  payments: { title: "Payments", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
+  safety: { title: "Try to break it", about: "What happens when somebody goes around the fund, or a key has to go.", Part: Safety },
+};
+
+export function Fund({ address }) {
+  const desk = useDesk(address);
+  const { view, house, problem, people } = desk;
+  const [paper, setPaper] = useState(null);
+  if (problem) return <main class="message"><h1>This fund cannot be read</h1><p>{problem}</p><p><a href="#/">Back to the start</a></p></main>;
+  if (!view) return <main class="message"><p role="status">Reading the fund from the ledger…</p></main>;
+
+  const fund = { name: view.sheet.name, address };
+  const next = house && nextStep(desk, view);
+  const seats = [...Object.entries(view.roles), ...(people.investor ? [["investor", people.investor.address]] : [])];
+  const nameOf = (who) => {
+    const seat = seats.find(([, holder]) => holder === who);
+    if (seat) return roleName(seat[0]);
+    return who === address ? "The fund" : short(who);
+  };
+
+  return (
+    <main class="fund">
+      <header class="fund-head">
+        <p class="small"><a href={contractPage(address)} target="_blank" rel="noreferrer">{short(address)}</a> on Stellar's test network</p>
+        <h1>{fund.name}</h1>
+        {!next && <p>You are reading this fund. To sign in it, <a href="#/">open one of your own</a>.</p>}
+      </header>
+      {next && (
+        <div class="next" role="status">
+          <span><b>Next:</b> {next.who} <a href={`#${next.section}`} onClick={(e) => jump(e, next.section)}>{next.what}</a>.</span>
+          <Latest desk={desk} steps={view.steps} />
+        </div>
+      )}
+
+      <div class="work">
+        {house
+          ? Object.entries(SECTIONS).map(([id, { title, about, Part }]) => (
+            <section key={id} id={id} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
+              <h2 id={`${id}-title`}>{title}</h2>
+              <p class="about">{about}</p>
+              {people.investor || id === "valuation" || id === "payments"
+                ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
+                : id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>}
+              {id === "dealing" && desk.statement && (
+                <button type="button" class="quiet" onClick={() => setPaper({ statement: desk.statement })}>Statement</button>
+              )}
+            </section>
+          ))
+          : view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} /></section>)}
+      </div>
+
+      <div class="side">
+        <Factsheet view={view} deployment={desk.deployment} />
+        <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
+      </div>
+
+      {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
+      {paper?.statement && <StatementPaper statement={paper.statement} fund={fund} close={() => setPaper(null)} />}
+    </main>
+  );
+}
+
+/** What just happened, for when the line that was signed is no longer there. */
+function Latest({ desk, steps }) {
+  if (desk.busy) return <span class="writing">Waiting for the ledger…</span>;
+  const last = desk.log.at(-1);
+  if (!last) return null;
+  const step = steps.find(({ place }) => place === last.place);
+  return (
+    <span class={last.refusal ? "was-refused" : ""}>
+      {last.who}: {last.refusal ? "refused" : inSentence(last.did ?? stepName(step?.what))} <OnLedger hash={last.hash}>ledger</OnLedger>
+    </span>
+  );
+}
+
+/** The address bar holds the fund, so a jump within the page is done by hand. */
+function jump(event, id) {
+  event.preventDefault();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById(id).scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+}
+
+function SeatInvestor({ desk }) {
+  const working = desk.busy === "seat";
+  return (
+    <div class="sign-form">
+      <p>Five people run this fund, and you hold all their practice keys. Who puts the money in?</p>
+      <p class="choices">
+        <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("wallet")}>My own wallet</button>
+        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>
+      </p>
+      <p class="small">{working
+        ? "Making the account ready and giving it test dollars…"
+        : <>Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
+          used to be called Freighter, set to Test Net. Both get 1,000 test dollars, which are worth nothing.</>}</p>
+      <Answer desk={desk} id="seat" />
+    </div>
+  );
+}

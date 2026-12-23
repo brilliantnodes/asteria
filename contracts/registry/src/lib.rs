@@ -3,10 +3,14 @@
 //! Every fund is its own contract with its own money, terms and people, made from one
 //! uploaded copy of the code. The registry holds no money and has no power over a fund
 //! after opening it. Nobody owns the registry, and the code it opens funds from is fixed.
+//!
+//! Stellar fixes what a transaction may touch, and how many bytes it may write, before it
+//! runs. So neither depends here on how many funds came before: people who open funds at the
+//! same moment must not make each other fail.
 #![no_std]
 use soroban_sdk::{
-    contract, contractevent, contractimpl, contracttype, token::StellarAssetClient, Address, Bytes,
-    BytesN, ContractExecutable, Env, String, Vec,
+    contract, contractevent, contractimpl, contracttype, token::StellarAssetClient, xdr::ToXdr,
+    Address, BytesN, ContractExecutable, Env, String, Vec,
 };
 
 use fund_terms::{Roles, Terms};
@@ -14,14 +18,15 @@ use fund_terms::{Roles, Terms};
 const DAY: u32 = 17_280; // ledgers, at five seconds each
 const KEEP_FOR: u32 = 120 * DAY;
 const RENEW_BELOW: u32 = 100 * DAY;
-/// Most funds one read returns.
-const PAGE: u32 = 20;
+/// How many of the newest funds are kept at hand. Every fund stays findable by its address.
+const NEWEST: u32 = 20;
 
 #[contracttype]
 enum Key {
     FundCode,
     Count,
-    Fund(u32),
+    Newest,
+    Fund(Address),
 }
 
 #[contracttype]
@@ -38,7 +43,7 @@ pub struct Listing {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FundOpened {
     #[topic]
-    pub number: u32,
+    pub fund: Address,
     pub listing: Listing,
 }
 
@@ -52,6 +57,13 @@ impl Registry {
         let own = e.storage().instance();
         own.set(&Key::FundCode, &fund_code);
         own.set(&Key::Count, &0u32);
+        // Full from the start, so that the list never changes size. The registry is no fund,
+        // so its own address stands for an empty place.
+        let empty = e.current_contract_address();
+        own.set(
+            &Key::Newest,
+            &Vec::from_iter(&e, (0..NEWEST).map(|_| empty.clone())),
+        );
     }
 
     /// Opens a fund. The issuer of the share asset signs once: this hands the asset to the
@@ -59,14 +71,13 @@ impl Registry {
     ///
     /// The issuer should lock its account for good straight afterwards. Until it does, it
     /// can still create shares outside the fund's rules, and no contract can see that.
+    ///
+    /// The fund's address follows from its share asset, so it is known before opening.
     pub fn open_fund(e: Env, issuer: Address, terms: Terms, roles: Roles) -> Address {
         issuer.require_auth();
         let own = e.storage().instance();
-        let number = own.get::<_, u32>(&Key::Count).unwrap() + 1;
         let code: BytesN<32> = own.get(&Key::FundCode).unwrap();
-        let salt = e
-            .crypto()
-            .sha256(&Bytes::from_array(&e, &number.to_be_bytes()));
+        let salt = e.crypto().sha256(&terms.share.clone().to_xdr(&e));
         let deployer = e.deployer().with_current_contract(salt);
 
         let listing = Listing {
@@ -80,15 +91,23 @@ impl Registry {
         StellarAssetClient::new(&e, &terms.share).set_admin(&listing.fund);
         deployer.deploy_contract(ContractExecutable::Wasm(code), (terms, roles));
 
-        own.set(&Key::Count, &number);
-        own.extend_ttl(RENEW_BELOW, KEEP_FOR);
-        let key = Key::Fund(number);
-        e.storage().persistent().set(&key, &listing);
-        e.storage()
-            .persistent()
-            .extend_ttl(&key, RENEW_BELOW, KEEP_FOR);
         let fund = listing.fund.clone();
-        FundOpened { number, listing }.publish(&e);
+        let mut newest: Vec<Address> = own.get(&Key::Newest).unwrap();
+        newest.push_front(fund.clone());
+        newest.pop_back();
+        own.set(&Key::Newest, &newest);
+        own.set(&Key::Count, &(Self::count(e.clone()) + 1));
+        own.extend_ttl(RENEW_BELOW, KEEP_FOR);
+
+        let key = Key::Fund(fund.clone());
+        let kept = e.storage().persistent();
+        kept.set(&key, &listing);
+        kept.extend_ttl(&key, RENEW_BELOW, KEEP_FOR);
+        FundOpened {
+            fund: fund.clone(),
+            listing,
+        }
+        .publish(&e);
         fund
     }
 
@@ -101,13 +120,19 @@ impl Registry {
         e.storage().instance().get(&Key::FundCode).unwrap()
     }
 
-    /// The funds from number `first` on, up to twenty.
-    pub fn funds(e: Env, first: u32) -> Vec<Listing> {
-        let first = first.max(1);
-        let last = Self::count(e.clone()).min(first.saturating_add(PAGE - 1));
+    /// What is known about a fund, or nothing if this registry did not open it.
+    pub fn listing(e: Env, fund: Address) -> Option<Listing> {
+        e.storage().persistent().get(&Key::Fund(fund))
+    }
+
+    /// The twenty newest funds, the newest first.
+    pub fn newest(e: Env) -> Vec<Listing> {
+        let funds: Vec<Address> = e.storage().instance().get(&Key::Newest).unwrap();
         Vec::from_iter(
             &e,
-            (first..=last).filter_map(|n| e.storage().persistent().get(&Key::Fund(n))),
+            funds
+                .iter()
+                .filter_map(|fund| Self::listing(e.clone(), fund)),
         )
     }
 }

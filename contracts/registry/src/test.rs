@@ -7,7 +7,7 @@ use soroban_sdk::{
     testutils::{
         Address as _, EnvTestConfig, IssuerFlags, MockAuth, MockAuthInvoke, StellarAssetContract,
     },
-    vec, IntoVal, Symbol, Val,
+    vec, Bytes, IntoVal, Symbol, Val,
 };
 
 use super::*;
@@ -110,8 +110,10 @@ fn opens_many_funds_from_one_copy_of_the_code() {
         opened.push((fund, issuer, terms));
     }
     assert_eq!(o.registry.count(), 3);
-    let funds = o.registry.funds(&1);
-    for (listing, (fund, issuer, terms)) in funds.iter().zip(&opened) {
+    let newest = o.registry.newest();
+    assert_eq!(newest.len(), 3);
+    for (listing, (fund, issuer, terms)) in newest.iter().zip(opened.iter().rev()) {
+        assert_eq!(o.registry.listing(fund), Some(listing.clone()));
         assert_eq!(listing.fund, *fund);
         assert_eq!(listing.opened_by, *issuer);
         assert_eq!(listing.name, terms.name);
@@ -122,8 +124,59 @@ fn opens_many_funds_from_one_copy_of_the_code() {
         let admin = StellarAssetClient::new(&o.e, &terms.share).admin();
         assert_eq!(admin, *fund);
     }
-    assert_eq!(o.registry.funds(&3).len(), 1);
-    assert_eq!(o.registry.funds(&4).len(), 0);
+    let stranger = Address::generate(&o.e);
+    assert_eq!(o.registry.listing(&stranger), None);
+}
+
+/// The bytes a transaction may write are fixed beforehand too, so an opening must not make the
+/// next one write more.
+#[test]
+fn opening_writes_the_same_number_of_bytes_every_time() {
+    let o = office();
+    let mut written = std::vec![];
+    for _ in 0..3 {
+        let (share, issuer) = o.share();
+        let terms = o.terms("Same Size", &share.address());
+        o.registry.open_fund(&issuer, &terms, &o.roles());
+        written.push(o.e.cost_estimate().resources().write_bytes);
+    }
+    assert!(written[0] > 0);
+    assert_eq!(written, [written[0]; 3]);
+}
+
+/// A transaction may only touch what it named beforehand. If a fund's address depended on the
+/// funds before it, two people opening at the same moment would make one of them fail.
+#[test]
+fn a_fund_gets_the_same_address_whoever_opens_first() {
+    let address_after = |others: u32| {
+        let o = office();
+        let (share, issuer) = o.share();
+        for _ in 0..others {
+            let (share, issuer) = o.share();
+            let terms = o.terms("Quicker Fund", &share.address());
+            o.registry.open_fund(&issuer, &terms, &o.roles());
+        }
+        let terms = o.terms("Our Fund", &share.address());
+        let fund = o.registry.open_fund(&issuer, &terms, &o.roles());
+        std::format!("{:?} {:?} {fund:?}", o.registry.address, share.address())
+    };
+    assert_eq!(address_after(0), address_after(1));
+}
+
+#[test]
+fn keeps_the_twenty_newest_at_hand_and_every_fund_findable() {
+    let o = office();
+    let mut opened = std::vec![];
+    for _ in 0..22 {
+        let (share, issuer) = o.share();
+        let terms = o.terms("One Of Many", &share.address());
+        opened.push(o.registry.open_fund(&issuer, &terms, &o.roles()));
+    }
+    assert_eq!(o.registry.count(), 22);
+    let newest = o.registry.newest();
+    assert_eq!(newest.len(), 20);
+    assert_eq!(newest.first_unchecked().fund, opened[21]);
+    assert!(o.registry.listing(&opened[0]).is_some());
 }
 
 #[test]

@@ -1,13 +1,17 @@
 //! A stand-in for a broker, for test money only.
 //!
-//! It exchanges a dollar token for test assets at the price feed's price, less a small
-//! spread, and pays from its own stock. A real fund would name a real venue here. The
-//! fund does not trust the desk: it signs for one exact transfer, measures what arrives,
-//! and undoes everything if that is worth too little.
+//! It exchanges dollar tokens for test assets at the price feed's price, less a small
+//! spread. It is in charge of the test tokens, so it creates what it sells, and it gives
+//! test dollars to anyone who asks. Nobody holds a key to it.
+//!
+//! A real fund would name a real venue here. The fund does not trust the desk: it signs for
+//! one exact transfer, measures what arrives, and undoes everything if that is worth too
+//! little.
 #![no_std]
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, token::TokenClient,
-    Address, Env, Map, Symbol,
+    contract, contractclient, contracterror, contractimpl, contracttype,
+    token::{StellarAssetClient, TokenClient},
+    Address, Env, Map, Symbol, Vec,
 };
 
 #[contracttype]
@@ -38,40 +42,51 @@ pub enum Error {
     NotSoldHere = 1,
     NoPrice = 2,
     BadAmount = 3,
-    /// The desk does not have enough of what was asked for.
+    /// The desk has too little of a token that it cannot create itself.
     OutOfStock = 4,
 }
 
 #[contracttype]
 enum Key {
     Feed,
-    Dollar,
+    Dollars,
     Assets,
     SpreadBps,
 }
+
+const UNIT: i128 = 10_000_000;
+/// Test dollars handed out at a time.
+const GIFT: i128 = 1_000 * UNIT;
 
 #[contract]
 pub struct TestDesk;
 
 #[contractimpl]
 impl TestDesk {
-    /// `assets` maps each token the desk sells to the symbol the feed knows it by.
+    /// `dollars` are the tokens it takes as one dollar each, its own test dollar first.
+    /// `assets` maps each token it sells to the symbol the feed knows it by.
     pub fn __constructor(
         e: Env,
         feed: Address,
-        dollar: Address,
+        dollars: Vec<Address>,
         assets: Map<Address, Symbol>,
         spread_bps: u32,
     ) {
         let own = e.storage().instance();
         own.set(&Key::Feed, &feed);
-        own.set(&Key::Dollar, &dollar);
+        own.set(&Key::Dollars, &dollars);
         own.set(&Key::Assets, &assets);
         own.set(&Key::SpreadBps, &spread_bps);
     }
 
-    /// Takes `amount` of `give` from `account` and sends back `take`. One of the two must
-    /// be the dollar. Returns the amount sent back.
+    /// Gives a wallet a thousand test dollars. The wallet has to accept the token first.
+    pub fn give_test_dollars(e: Env, to: Address) {
+        let dollars: Vec<Address> = e.storage().instance().get(&Key::Dollars).unwrap();
+        StellarAssetClient::new(&e, &dollars.first_unchecked()).mint(&to, &GIFT);
+    }
+
+    /// Takes `amount` of `give` from `account` and sends back `take`. Exactly one of the two
+    /// must be a dollar. Returns the amount sent back.
     pub fn exchange(
         e: Env,
         account: Address,
@@ -85,14 +100,14 @@ impl TestDesk {
         }
         let own = e.storage().instance();
         own.extend_ttl(17_280, 30 * 17_280);
-        let dollar: Address = own.get(&Key::Dollar).unwrap();
+        let dollars: Vec<Address> = own.get(&Key::Dollars).unwrap();
         let spread: u32 = own.get(&Key::SpreadBps).unwrap();
         let after_spread = |amount: i128| amount - amount * spread as i128 / 10_000;
 
-        let sent = if give == dollar {
+        let sent = if dollars.contains(&give) {
             let (price, scale) = price_of(&e, &take)?;
             after_spread(amount) * scale / price
-        } else if take == dollar {
+        } else if dollars.contains(&take) {
             let (price, scale) = price_of(&e, &give)?;
             after_spread(amount * price / scale)
         } else {
@@ -101,8 +116,13 @@ impl TestDesk {
 
         let desk = e.current_contract_address();
         let stock = TokenClient::new(&e, &take);
-        if stock.balance(&desk) < sent {
-            return Err(Error::OutOfStock);
+        let missing = sent - stock.balance(&desk);
+        if missing > 0 {
+            let own_token = StellarAssetClient::new(&e, &take);
+            if own_token.admin() != desk {
+                return Err(Error::OutOfStock);
+            }
+            own_token.mint(&desk, &missing);
         }
         TokenClient::new(&e, &give).transfer(&account, &desk, &amount);
         stock.transfer(&desk, &account, &sent);

@@ -284,7 +284,10 @@ fn the_largest_nav_fits_in_one_transaction() {
         sells.set(asset.token, asset.symbol);
     }
     let currency = plan.terms.currency.clone();
-    let desk = e.register(TestDesk, (plan.terms.feed.clone(), currency, sells, 0u32));
+    let desk = e.register(
+        TestDesk,
+        (plan.terms.feed.clone(), vec![&e, currency], sells, 0u32),
+    );
     for asset in plan.terms.assets.iter() {
         StellarAssetClient::new(&e, &asset.token).mint(&desk, &(1_000 * UNIT));
     }

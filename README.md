@@ -137,7 +137,7 @@ which the fund's books must still equal what it holds.
 - It counts one dollar token as one US dollar.
 - Names given for screening are public. Use a reference, not a legal name.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
-  key can object, so a stolen key can delay its own replacement. It still cannot move money alone.
+  key can object, so a stolen key can block its own replacement. It still cannot move money alone.
 - The web page's wallet button is written for Varial (formerly Freighter). It has been tested with a
   stand-in for the wallet, not yet with the real extension.
 

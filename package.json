@@ -11,6 +11,7 @@
     "page": "vite app/page --open",
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",
+    "lists": "node app/update-lists.js",
     "deploy": "node app/deploy.js"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
+    "fast-xml-parser": "5.12.1",
     "vite": "8.4.5"
   },
   "overrides": {

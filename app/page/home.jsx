@@ -48,7 +48,7 @@ export function Home() {
           <div><dt>Live prices</dt><dd><a href={contractPage(deployment.feed)} target="_blank" rel="noreferrer">Reflector</a>, gold and euro</dd></div>
         </dl>
         <p class="small">Everything here runs on a test network with money that is worth nothing. It is not an
-          offer to invest. The sanctions lists are samples with made-up names. {NAME} has no link to Asteria
+          offer to invest. {NAME} has no link to Asteria
           Investment Managers, Asteria Vision Fund or any other firm with that name.</p>
       </section>
     </main>

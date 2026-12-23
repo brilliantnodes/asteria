@@ -29,28 +29,60 @@ const likeness = (a, b) => 1 - distance(a, b) / Math.max(a.length, b.length);
 
 /**
  * How alike two names are, from 0 to 1. Each word of the shorter name is paired with the
- * closest word of the longer one, so a missing middle name does not hide a match.
+ * closest word of the longer one, so a missing middle name does not hide a match. No word is
+ * used twice: "Wang Fang" is not close to every other Wang.
  */
-export function similarity(one, other) {
-  const [short, long] = [wordsOf(one), wordsOf(other)].sort((a, b) => a.length - b.length);
+export const similarity = (one, other) => alike(wordsOf(one), wordsOf(other));
+
+function alike(one, other) {
+  const [short, long] = one.length <= other.length ? [one, other] : [other, one];
   if (short.length === 0) return 0;
-  const best = short.map((word) => Math.max(...long.map((candidate) => likeness(word, candidate))));
-  const total = best.reduce((sum, score) => sum + score, 0) / short.length;
+  const free = [...long];
+  let total = 0;
+  for (const word of short) {
+    let [best, place] = [0, 0];
+    free.forEach((candidate, i) => {
+      // Words of different length are never closer than this, so most need no comparing.
+      const atMost = Math.min(word.length, candidate.length) / Math.max(word.length, candidate.length);
+      const score = atMost > best ? likeness(word, candidate) : 0;
+      if (score > best) [best, place] = [score, i];
+    });
+    total += best;
+    free.splice(place, 1);
+  }
   // One matching word out of several is a common first name, not a match.
-  return short.length === 1 && long.length > 1 ? total * 0.8 : total;
+  return (total / short.length) * (short.length === 1 && long.length > 1 ? 0.8 : 1);
 }
 
 const CLOSE = 0.85;
 
+/** Every name an entry is known by, split into words once and then remembered. */
+const prepared = new WeakMap();
+function namesOf(entry) {
+  if (!prepared.has(entry)) {
+    prepared.set(entry, [entry.name, ...(entry.aliases ?? [])].map((known) => ({ known, words: wordsOf(known) })));
+  }
+  return prepared.get(entry);
+}
+
 /** Checks a name and a wallet against every list. */
 export function screen({ name, wallet }, lists) {
+  const asked = wordsOf(name);
   const findings = lists.flatMap((list) => list.entries.flatMap((entry) => {
-    if (entry.wallets?.includes(wallet)) {
-      return [{ list: list.name, entry: entry.name, score: 1, by: "wallet" }];
-    }
-    const score = Math.max(...[entry.name, ...(entry.aliases ?? [])]
-      .map((known) => similarity(name, known)));
-    return score >= CLOSE ? [{ list: list.name, entry: entry.name, score, by: "name" }] : [];
+    const found = { list: list.name, entry: entry.name };
+    if (entry.wallets?.includes(wallet)) return [{ ...found, score: 1, by: "wallet" }];
+    const [best] = namesOf(entry)
+      .map(({ known, words }) => ({ known, score: alike(asked, words) }))
+      .sort((a, b) => b.score - a.score);
+    return best.score >= CLOSE ? [{ ...found, ...best, by: "name" }] : [];
   })).sort((a, b) => b.score - a.score);
-  return { name, wallet, findings, recommendation: findings.length > 0 ? "refuse" : "approve" };
+  return {
+    name,
+    wallet,
+    lists: lists.map((list) => ({
+      name: list.name, published: list.published, entries: list.entries.length,
+    })),
+    findings,
+    recommendation: findings.length > 0 ? "refuse" : "approve",
+  };
 }

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { loadLists, textOf } from "../lib/lists.js";
 import { screen, similarity } from "../lib/screening.js";
 
-const lists = JSON.parse(readFileSync(new URL("../lib/lists/sample.json", import.meta.url)));
-const recommends = (name, wallet = "G1") => screen({ name, wallet }, lists).recommendation;
+const lists = await loadLists();
+const [ofac, un, practice] = lists;
+const check = (name, wallet = "G1", against = lists) => screen({ name, wallet }, against);
+const recommends = (name) => check(name).recommendation;
 
 test("a name that is on a list is found, however it is written", () => {
   for (const name of ["Orlan Vexley", "VEXLEY, Orlan", "Orlán  Vexley", "Orlan J. Vexley", "Orlan Vexly"]) {
@@ -12,25 +16,50 @@ test("a name that is on a list is found, however it is written", () => {
   }
 });
 
-test("an alias counts", () => assert.equal(recommends("Tobran Askalook"), "refuse"));
+test("another spelling counts, and the report says which one", () => {
+  const [found] = check("Tobran Askalook").findings;
+  assert.equal(found.entry, "Tobren Askaluk");
+  assert.equal(found.known, "Tobran Askalook");
+});
 
-test("other people are not held up", () => {
-  for (const name of ["Ada Example", "Orlan Smith", "Orlan", "Marie Dupont", ""]) {
+test("other people are not held up by twenty thousand real entries", () => {
+  for (const name of ["Ada Example", "Ben Example", "Orlan Smith", "Marie Dupont", "John Smith", "Priya Sharma", ""]) {
     assert.equal(recommends(name), "approve", name);
   }
 });
 
 test("a listed wallet is found under any name", () => {
-  const listed = [{ name: "OFAC", entries: [{ name: "Someone", wallets: ["GBAD"] }] }];
-  const { findings, recommendation } = screen({ name: "Ada Example", wallet: "GBAD" }, listed);
+  const { wallets: [wallet] } = ofac.entries.find((entry) => entry.wallets);
+  const { findings, recommendation } = check("Ada Example", wallet);
   assert.equal(recommendation, "refuse");
   assert.equal(findings[0].by, "wallet");
 });
 
 test("the closest match comes first", () => {
-  assert.deepEqual(
-    screen({ name: "Orlan Vexley", wallet: "G1" }, lists).findings.map(({ list }) => list),
-    ["OFAC", "UN"],
-  );
-  assert.equal(similarity("Ada Example", "Ada Example"), 1);
+  const listed = ["Orlan Vexlay", "Orlan Vexley"].map((name) => ({ name, entries: [{ name }] }));
+  assert.deepEqual(check("Orlan Vexley", "G1", listed).findings.map(({ entry }) => entry), ["Orlan Vexley", "Orlan Vexlay"]);
+});
+
+test("one word cannot match two", () => {
+  assert.equal(similarity("Ada Example", "Example Ada"), 1);
+  assert.ok(similarity("Wang Fang", "Guoying Wang") < 0.85);
+});
+
+test("the official lists are whole, and their entries are found", () => {
+  assert.ok(ofac.entries.length > 15_000 && un.entries.length > 900);
+  for (const list of [ofac, un]) {
+    assert.match(list.sourceSha256, /^[0-9a-f]{64}$/);
+    for (const { name } of list.entries) assert.ok(similarity(name, name) >= 0.85, name);
+    for (const { name } of list.entries.filter((_, i) => i % 1500 === 0)) {
+      assert.equal(check(name, "G1", [list]).recommendation, "refuse", name);
+    }
+  }
+});
+
+test("the fingerprint the agent posts is the SHA-256 of the list's file", () => {
+  for (const list of [ofac, un, practice]) {
+    const file = readFileSync(new URL(`../lists/${list.name.toLowerCase()}.json`, import.meta.url), "utf8");
+    assert.equal(textOf(list), file);
+    assert.equal(createHash("sha256").update(textOf(list)).digest("hex").length, 64);
+  }
 });

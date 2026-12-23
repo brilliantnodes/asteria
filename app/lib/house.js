@@ -3,6 +3,7 @@
 // caller's to keep or forget.
 import { callAsAgent } from "./agent.js";
 import { LiveContract } from "./contract.js";
+import { textOf } from "./lists.js";
 import {
   act, Asset, fingerprint, fundWithTestXlm, idOf, node, Operation, personWithKey, UNIT,
 } from "./network.js";
@@ -126,9 +127,11 @@ export class House {
     return desk.call(sender, "give_test_dollars", { to: who.address });
   }
 
-  /** The agent publishes the fingerprint of a sanctions list. Returns the list's number. */
-  postList(name, text, entries) {
-    return this.asAgent("post_list", { name, entries, fingerprint: fingerprint(text) });
+  /** The agent publishes the fingerprint and size of a sanctions list. Returns its number. */
+  postList(list) {
+    return this.asAgent("post_list", {
+      name: list.name, entries: list.entries.length, fingerprint: fingerprint(textOf(list)),
+    });
   }
 
   /** The agent records that it screened a wallet. `file` is its private report. */

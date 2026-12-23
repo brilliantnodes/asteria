@@ -4,9 +4,11 @@
 import { readFileSync } from "node:fs";
 import { isComplete, readHistory } from "./lib/history.js";
 import { openHouse } from "./lib/house.js";
+import { loadLists, sizeOf } from "./lib/lists.js";
 import {
   act, feedPrice, Operation, contractPage, refusedPayment, transactionPage, UNIT,
 } from "./lib/network.js";
+import { screen } from "./lib/screening.js";
 
 const deployment = JSON.parse(readFileSync(new URL("./deployment.json", import.meta.url)));
 const started = Date.now();
@@ -51,24 +53,29 @@ await Promise.all([Ada, Ben].map(async (who) => {
   await does(`${who.name} asks to be screened`, who, "ask_screening",
     { investor: who.address, name: `${who.name} Example` });
 }));
-const lists = [];
-for (const name of ["OFAC", "UN"]) {
-  const posted = await house.postList(name, `sample ${name} list`, 1000);
-  lists.push(posted.value);
-  ok(`the agent posts the fingerprint of its ${name} list (a sample in this demo)`, posted.hash);
+// The demo's third list, of made-up names, is only for the web page.
+const lists = (await loadLists()).filter(({ source }) => source);
+const posted = [];
+for (const list of lists) {
+  const { value, hash } = await house.postList(list);
+  posted.push(value);
+  ok(`the agent posts the fingerprint of the ${list.name} list of ${list.published}`, hash);
 }
-const screen = async (who) => ok(`the agent records that it screened ${who.name}`,
-  (await house.recordScreening(who, 1, `private file on ${who.address}`, lists)).hash);
+const check = async (who) => {
+  const report = screen({ name: `${who.name} Example`, wallet: who.address }, lists);
+  const { hash } = await house.recordScreening(who, 1, JSON.stringify(report), posted);
+  ok(`the agent checks ${who.name} against ${sizeOf(lists)} entries: it recommends to ${report.recommendation}`, hash);
+};
 const decision = (signer, wallet) => ({
   officer: signer.address, wallet: wallet.address, request: 1, approve: true,
   valid_until: BigInt(Math.floor(Date.now() / 1000) + 30 * 86_400),
 });
-await screen(Ada);
+await check(Ada);
 await cannot("the agent's own key tries to approve Ada", agent, "decide", decision(agent, Ada));
 await cannot("Ada invests before the officer decided", Ada, "subscribe",
   { investor: Ada.address, amount: 100n * UNIT });
 await cannot("the officer approves Ben, whom nobody screened", officer, "decide", decision(officer, Ben));
-await screen(Ben);
+await check(Ben);
 for (const who of [Ada, Ben]) {
   await does(`the officer approves ${who.name}`, officer, "decide", decision(officer, who));
 }
@@ -144,7 +151,7 @@ await cannotSend("Ben sends his shares to Ada while frozen", Ben, Ada);
 await does("the officer lifts the freeze", officer, "unfreeze",
   { officer: officer.address, wallet: Ben.address });
 ok("the officer switches the agent off", (await house.dismissAgent()).hash);
-await house.recordScreening(Ben, 1, "again", lists).then(
+await house.recordScreening(Ben, 1, "again", posted).then(
   () => { throw new Error("The agent still works."); },
   () => refused("the agent screens Ben again", "Its key no longer opens the agent account."),
 );

@@ -48,6 +48,9 @@ Sign from the right seat and it works. Sign from the wrong seat and the ledger r
 | Compliance officer | decides which wallets may hold shares | touch money |
 | Screening agent | checks each request against sanctions lists | approve anybody |
 
+- **Screening against the official lists.** The agent compares each name and wallet with the OFAC and
+  UN sanctions lists, more than 20,000 entries. It finds other spellings and missing middle names. The
+  ledger keeps the fingerprint of each list and of the agent's report, never the finding itself.
 - **One price for everyone.** Orders collect during a period and are dealt together, at a price
   nobody knows when they order.
 - **A gate on the way out.** One price pays out at most 10% of the fund. The rest waits its turn,
@@ -83,23 +86,24 @@ These numbers are the demo fund's own terms. Each fund sets its own when it open
 | Witness, which helps the demo record refused calls | [`CC7POYFMEO6PFBUSPC7IU6QNFFQRJYTYTGNKWNF6XGLFNXICWGXVUB25`](https://stellar.expert/explorer/testnet/contract/CC7POYFMEO6PFBUSPC7IU6QNFFQRJYTYTGNKWNF6XGLFNXICWGXVUB25) |
 | Reflector price feed (not ours) | [`CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
 
-A complete demo run is in [`CBLVVQIXKECWBMCZOWBKGTPR5MJOHCSJQXYXAERVA2AP53B4ZGLPZII2`](https://stellar.expert/explorer/testnet/contract/CBLVVQIXKECWBMCZOWBKGTPR5MJOHCSJQXYXAERVA2AP53B4ZGLPZII2). Its main moments:
+A complete demo run is in [`CC2S34Y7GPA3VOXM4OOKCVKFYKFARQYZ6RHNZA7RHZTJKQBE2FBXHPXO`](https://stellar.expert/explorer/testnet/contract/CC2S34Y7GPA3VOXM4OOKCVKFYKFARQYZ6RHNZA7RHZTJKQBE2FBXHPXO). Its main moments:
 
 | What happened | Transaction |
 | --- | --- |
-| The registry opens the fund | [`6875d1d5…`](https://stellar.expert/explorer/testnet/tx/6875d1d54d9485364c1b5b6f81ee35fdfe73341fa8e9f3b98db83ded2ff5ca86) |
-| **Refused:** the agent's key tries to approve an investor | [`64cfdbd6…`](https://stellar.expert/explorer/testnet/tx/64cfdbd6d035a52aaf8327375468bda6e41f9ba943a16cb8dd12699f19898714) |
-| The officer approves the investor | [`b2fd9e0c…`](https://stellar.expert/explorer/testnet/tx/b2fd9e0ca3b463d19b50a6afa8bb4fd884c7017300b5168a76759eaae8b826f3) |
-| **Refused by Stellar itself:** shares sent to a stranger | [`23b43ad2…`](https://stellar.expert/explorer/testnet/tx/23b43ad22fffe12883e6abbad5481ff1c29fda42d9acd7a760e24e5d064aa440) |
-| The manager proposes to buy gold | [`4afbc8a6…`](https://stellar.expert/explorer/testnet/tx/4afbc8a684a446a082dbbbec8caef3e3ac5799ef9b8f3688409e80b9cdfd6fac) |
-| **Refused:** the manager countersigns their own payment | [`3c3d169d…`](https://stellar.expert/explorer/testnet/tx/3c3d169df8b2a82b62feece7121740d9a2c74ce7a6b7a56461bb2d73e7406d31) |
-| The reviewer countersigns, and the gold arrives | [`fb0a4784…`](https://stellar.expert/explorer/testnet/tx/fb0a4784261f9996ce5dcb0bc052774693703e8a20fda44cb2ec06a3993f7df5) |
-| **Refused:** a gold price 5% away from Reflector | [`89fdb35f…`](https://stellar.expert/explorer/testnet/tx/89fdb35fb737deb5d151f4532751c1b2928917e0e3fd27619281e36ff7e4d862) |
-| The reviewer approves the price of period 2 | [`b59a7638…`](https://stellar.expert/explorer/testnet/tx/b59a7638bb0bfc021deac45e3e628467b75030b731375fd9231d1c4d69a1862c) |
+| The registry opens the fund | [`f729a57f…`](https://stellar.expert/explorer/testnet/tx/f729a57f3fcc417b0c87a06a047b75784246b3c38b1003664e4b07c6df3d4675) |
+| **Refused:** the agent's key tries to approve an investor | [`5614432d…`](https://stellar.expert/explorer/testnet/tx/5614432d623f36951479933a966900528995475d79ad5716e27dc1729d81f4d7) |
+| The officer approves the investor | [`a41914d6…`](https://stellar.expert/explorer/testnet/tx/a41914d6d41b5c98229676133b5e02417db2135e748dd4ad21096a0f4009d57a) |
+| **Refused by Stellar itself:** shares sent to a stranger | [`b4336474…`](https://stellar.expert/explorer/testnet/tx/b433647424b93812c4dda7c2da3e1d381a3147fad605e6bd13b9658536b53589) |
+| The manager proposes to buy gold | [`9bc30240…`](https://stellar.expert/explorer/testnet/tx/9bc3024046d2040f8d0832646a5b896c3cbaf963785260bd431f4a992a09ec26) |
+| **Refused:** the manager countersigns their own payment | [`b9488357…`](https://stellar.expert/explorer/testnet/tx/b94883571c6c6c3878c024fa4ccd3d2802051f4ae3feb109e46deb091a1691d6) |
+| The reviewer countersigns, and the gold arrives | [`1b17677e…`](https://stellar.expert/explorer/testnet/tx/1b17677ed27a26487352d4c137b7e2f0669f5c1257751f582c1120913ad653b1) |
+| **Refused:** a gold price 5% away from Reflector | [`df18fdc0…`](https://stellar.expert/explorer/testnet/tx/df18fdc0de770e28a6e4ab2c5d15a79c726c3848ea3a786e983728e55f2be0d8) |
+| The reviewer approves the price of period 2 | [`14744f88…`](https://stellar.expert/explorer/testnet/tx/14744f8846734e155b2bcd24795d0df819c3e0b63020292942b26b80091c2ae8) |
 
 The hash of the code every fund runs is `84a2a66f694d6d33de9745f4acb631d8ba4213fa83b129dfcb519c9af0c446cb`.
 Build the contracts as described below, and `sha256sum target/wasm32v1-none/release/fund.wasm` gives
 the same hash: the code here is the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
+In the same way, `sha256sum app/lists/ofac.json` gives the fingerprint that the agent posts for that list.
 All addresses and hashes are in [`app/deployment.json`](app/deployment.json).
 
 ## Build and test the contracts
@@ -131,11 +135,17 @@ which the fund's books must still equal what it holds.
 | `packages/fund-terms` | the terms and roles that the fund and the registry share |
 | `app/demo.js`, `app/lib` | the demo, and the code it shares with the web page |
 | `app/page` | the web page |
+| `app/lists`, `app/update-lists.js` | the sanctions lists, and how they are fetched |
 
 ## What it does not do
 
 - It has had no outside audit. Do not use it with real money.
-- The sanctions lists in the demo are short samples with made-up names, not the official lists.
+- The sanctions lists are copies: OFAC of 18 December 2026 and UN of 23 December 2026. `npm run lists`
+  fetches the newest. A third, short list of made-up names lets you see a match on the web page
+  without naming a real person.
+- The name check compares letters. It holds up some people with common names, which is why a person
+  decides, and it can miss a spelling that is very different.
+- OFAC lists crypto wallets, but none on Stellar so far, so today only names can match.
 - It counts one dollar token as one US dollar.
 - Names given for screening are public. Use a reference, not a legal name.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old

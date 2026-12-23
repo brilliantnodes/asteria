@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import samples from "../../lib/lists/sample.json";
+import { loadLists } from "../../lib/lists.js";
 import { screen } from "../../lib/screening.js";
 import { fingerprint, hex } from "../../lib/network.js";
 import { day, short, when } from "../format.js";
@@ -33,7 +33,7 @@ export function Screening({ desk, view }) {
           <label class="field">Name on the request
             <input value={name} maxLength={60} required onInput={(e) => setName(e.currentTarget.value)} />
             <small>This is public. Use a made-up name. Try <button type="button" class="as-link"
-              onClick={() => setName("Orlan Vexley")}>Orlan Vexley</button>, who is on the sample list.</small>
+              onClick={() => setName("Orlan Vexley")}>Orlan Vexley</button>, who is on our list of made-up names.</small>
           </label>
         </SignLine>
       )}
@@ -65,13 +65,13 @@ export function Screening({ desk, view }) {
 function AgentCheck({ desk, file }) {
   const { house, people } = desk;
   const work = async () => {
+    const known = await loadLists();
     const numbers = [...desk.lists];
-    for (const list of samples.slice(numbers.length)) {
-      const text = JSON.stringify(list.entries);
-      numbers.push((await house.postList(list.name, text, list.entries.length)).value);
+    for (const list of known.slice(numbers.length)) {
+      numbers.push((await house.postList(list)).value);
       desk.setLists([...numbers]);
     }
-    const report = screen({ name: file.asked_name, wallet: people.investor.address }, samples);
+    const report = screen({ name: file.asked_name, wallet: people.investor.address }, known);
     const paper = JSON.stringify(report);
     const recorded = await house.recordScreening(people.investor, file.request, paper, numbers);
     desk.setReport(paper);
@@ -80,7 +80,7 @@ function AgentCheck({ desk, file }) {
   return (
     <div class="sign-form">
       <p>{file.asked_name} asked on {when(file.asked_at)}. The agent now compares the name and the
-        wallet with its sanctions lists. Its key opens one door: it can recommend, nothing else.</p>
+        wallet with the official OFAC and UN sanctions lists. Its key opens one door: it can recommend, nothing else.</p>
       <button type="button" disabled={Boolean(desk.busy)}
         onClick={() => desk.run("agent", "agent", work)}>
         {desk.busy === "agent" ? "The agent is checking…" : "Let the agent check"}
@@ -97,16 +97,27 @@ function AgentCheck({ desk, file }) {
   );
 }
 
+const SHOWN = 3;
+const describe = ({ list, entry, known, score, by }) => (
+  <li key={list + entry}>{entry}{known && known !== entry && `, also known as ${known}`}, on the {list} list
+    ({by === "wallet" ? "same wallet" : `${Math.round(score * 100)}% alike`})</li>
+);
+
 function PrivateFile({ desk, file }) {
   if (!desk.report) return null;
-  const { findings, recommendation } = JSON.parse(desk.report);
+  const { findings, lists, recommendation } = JSON.parse(desk.report);
+  const checked = lists.reduce((sum, { entries }) => sum + entries, 0).toLocaleString("en");
   const matches = hex(fingerprint(desk.report)) === hex(file.evidence);
   return (
     <aside class="private">
       <h4>The agent's private file</h4>
       <p>Recommendation: <strong>{recommendation}</strong>. {findings.length === 0
-        ? "No match on any list."
-        : findings.map((found) => `${found.entry} on the ${found.list} list, ${Math.round(found.score * 100)}% alike`).join("; ")}</p>
+        ? `No match in ${checked} entries.`
+        : `${findings.length} close ${findings.length === 1 ? "match" : "matches"} in ${checked} entries.`}</p>
+      {findings.length > 0 && <ul>{findings.slice(0, SHOWN).map(describe)}</ul>}
+      {findings.length > SHOWN && <p>And {findings.length - SHOWN} more.</p>}
+      <p class="small">{lists.filter(({ published }) => published)
+        .map(({ name, published }) => `${name} list of ${published}`).join(", ")}</p>
       <p class="small">Only the officer sees this. The ledger gets the file's fingerprint
         {" "}<code>{short(hex(file.evidence))}</code>{matches ? ", and it matches" : ""}. A public
         finding could warn the person who was checked.</p>

@@ -39,10 +39,13 @@ pub struct Book {
     pub priced: u32,
     /// The oldest period with redemptions still to pay.
     pub queue_from: u32,
-    pub orders: u32,
     pub payments: u32,
     pub lists: u32,
+    /// How many steps the history has.
     pub steps: u32,
+    /// The seal on the history. Each step is hashed together with the seal before it, so
+    /// whoever has all the steps can prove that none is missing or changed.
+    pub seal: BytesN<32>,
 }
 
 #[contracttype]
@@ -75,7 +78,7 @@ pub struct WalletFile {
     pub decided_at: u64,
     /// The wallet cannot subscribe after this time.
     pub valid_until: u64,
-    /// How many orders it has placed.
+    /// How many orders it has placed. Orders are numbered from one for each wallet.
     pub orders: u32,
 }
 
@@ -133,7 +136,6 @@ pub enum OrderStatus {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Order {
-    pub investor: Address,
     pub kind: OrderKind,
     /// Dollars for a subscription, shares for a redemption.
     pub amount: i128,
@@ -226,10 +228,12 @@ pub struct KeyChange {
     pub effective_at: u64,
 }
 
-/// One line of the fund's history.
+/// One line of the fund's history, kept under the name of whoever took the step.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Step {
+    /// Its place in the whole fund's history, counted from one.
+    pub place: u32,
     pub at: u64,
     pub who: Address,
     pub what: Symbol,
@@ -259,6 +263,7 @@ pub struct Factsheet {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContractNote {
+    pub investor: Address,
     pub number: u32,
     pub order: Order,
     /// True once the order's period has an approved NAV.

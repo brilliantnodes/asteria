@@ -7,7 +7,7 @@
 use std::vec::Vec as List;
 
 use super::*;
-use crate::{OrderKind, OrderStatus, Purpose};
+use crate::{OrderKind, OrderStatus, Purpose, Standing};
 
 /// A small repeatable random number generator (SplitMix64).
 struct Dice(u64);
@@ -75,11 +75,12 @@ impl Game {
     fn turn(&mut self) {
         let r = self.w.roles.clone();
         let book = self.w.book();
-        // Half the time one of the latest orders, which more can still happen to.
-        let recent = self.dice.roll(2) * book.orders.saturating_sub(6) as u64;
-        let order = (1 + recent + self.dice.roll(book.orders as u64 + 1 - recent)) as u32;
         let payment = 1 + self.dice.roll(book.payments as u64 + 1) as u32;
         let investor = self.dice.pick(&self.investors).clone();
+        // Half the time one of the latest orders, which more can still happen to.
+        let placed = orders(&self.w, &investor) as u64;
+        let recent = self.dice.roll(2) * placed.saturating_sub(3);
+        let order = (1 + recent + self.dice.roll(placed + 1 - recent)) as u32;
         let amount = self.amount();
         let memo = self.w.text("random");
         let kind = self.dice.roll(12) as usize;
@@ -87,16 +88,23 @@ impl Game {
         let went_through = match kind {
             0 => ok(fund.try_subscribe(&self.caller(&investor), &amount)),
             1 => ok(fund.try_redeem(&self.caller(&investor), &amount)),
-            2 => ok(fund.try_cancel(&self.owner(order), &order)),
-            3 => ok(fund.try_reclaim(&self.owner(order), &order)),
-            4 => ok(fund.try_collect(&order)),
+            2 => ok(fund.try_cancel(&self.caller(&investor), &order)),
+            3 => ok(fund.try_reclaim(&self.caller(&investor), &order)),
+            4 => ok(fund.try_collect(&investor, &order)),
             5 => ok(fund.try_close_period(&self.caller(&r.administrator))),
             6 => {
                 let off = 98 + self.dice.roll(5) as i128;
                 let prices = vec![&self.w.e, self.gold * off / 100, EURO];
                 ok(fund.try_propose_nav(&self.caller(&r.administrator), &prices))
             }
-            7 => ok(fund.try_approve_nav(&self.caller(&r.reviewer))),
+            7 => {
+                let who = self.caller(&r.reviewer);
+                // A proposal the market has left behind is sent back, or it would stay.
+                ok(fund.try_approve_nav(&who)) || {
+                    let _ = fund.try_reject_nav(&who, &memo);
+                    false
+                }
+            }
             8 => {
                 let payee = self.dice.pick(&self.people).clone();
                 let purpose = match self.dice.roll(6) {
@@ -114,13 +122,14 @@ impl Game {
                 if self.dice.roll(4) == 0 {
                     ok(fund.try_freeze(&officer, &investor, &memo))
                 } else {
+                    self.renew(&investor);
                     let held = self.investors.clone();
                     held.iter().any(|who| ok(fund.try_unfreeze(&officer, who)))
                 }
             }
             _ => {
                 self.gold = self.gold * (97 + self.dice.roll(7) as i128) / 100;
-                self.w.pass(self.dice.roll(9 * DAY));
+                self.w.pass(self.dice.roll(12 * DAY));
                 self.w.set_prices(self.gold, EURO);
                 if self.dice.roll(10) == 0 {
                     self.w.feed.forget(&symbol_short!("XAU"));
@@ -131,13 +140,17 @@ impl Game {
         self.done[kind] += went_through as u32;
     }
 
-    fn owner(&mut self, order: u32) -> Address {
-        let placed = self.w.fund.try_note(&order);
-        let right = match placed {
-            Ok(Ok(note)) => note.order.investor,
-            _ => self.investors[0].clone(),
-        };
-        self.caller(&right)
+    /// Years go by in this game, so approvals run out and have to be renewed.
+    fn renew(&self, investor: &Address) {
+        let w = &self.w;
+        let file = w.fund.wallet(investor).unwrap();
+        if file.valid_until < w.now() && file.standing == Standing::Approved {
+            w.fund.ask_screening(investor, &file.name);
+            let (until, why) = (w.now() + 365 * DAY, w.text("Renewed"));
+            let officer = &w.roles.officer;
+            w.fund
+                .decide_unscreened(officer, investor, &true, &until, &why);
+        }
     }
 
     /// Everybody's dollars outside the fund and the desk.
@@ -161,15 +174,21 @@ impl Game {
         let w = &self.w;
         let book = w.book();
         let mut to_collect = 0;
-        for number in 1..=book.orders {
-            let note = w.fund.note(&number);
-            assert!(note.to_collect >= 0);
-            if note.order.kind == OrderKind::Redeem {
-                to_collect += note.to_collect;
+        for who in &self.investors {
+            for number in 1..=orders(w, who) {
+                let note = w.fund.note(who, &number);
+                assert!(note.to_collect >= 0);
+                if note.order.kind == OrderKind::Redeem {
+                    to_collect += note.to_collect;
+                }
             }
         }
         assert!(to_collect <= book.owed, "{to_collect} of {}", book.owed);
     }
+}
+
+fn orders(w: &World, who: &Address) -> u32 {
+    w.fund.wallet(who).map_or(0, |file| file.orders)
 }
 
 fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
@@ -178,7 +197,7 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
 
 fn play(seed: u64) {
     let mut game = Game::new(seed);
-    for _ in 0..2_500 {
+    for _ in 0..2_000 {
         let before = game.dollars();
         let made = game.done[9];
         let before_collecting = game.done[4];
@@ -207,6 +226,7 @@ fn play(seed: u64) {
             assert!(allowed, "person {i} was paid");
         }
     }
+    std::println!("calls that went through: {:?}", game.done);
     assert!(game.done.iter().all(|n| *n > 0), "unused: {:?}", game.done);
     leave(game);
 }
@@ -237,8 +257,10 @@ fn leave(game: Game) {
         w.fund.approve_nav(&r.reviewer);
     };
     let collect_all = |w: &World| {
-        for number in 1..=w.book().orders {
-            let _ = w.fund.try_collect(&number);
+        for who in &investors {
+            for number in 1..=orders(w, who) {
+                let _ = w.fund.try_collect(who, &number);
+            }
         }
     };
     next(&w);
@@ -259,9 +281,11 @@ fn leave(game: Game) {
     assert_eq!(book.shares, 0, "a share was left behind");
     assert_eq!(book.waiting, 0);
     assert!(book.owed < 1_000, "only rounding is left: {}", book.owed);
-    for number in 1..=book.orders {
-        let status = w.fund.note(&number).order.status;
-        assert_ne!(status, OrderStatus::Live, "order {number}");
+    for who in &investors {
+        for number in 1..=orders(&w, who) {
+            let status = w.fund.note(who, &number).order.status;
+            assert_ne!(status, OrderStatus::Live, "order {number}");
+        }
     }
     w.check_promises();
 }

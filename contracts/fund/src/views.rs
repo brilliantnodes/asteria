@@ -35,8 +35,8 @@ fn share_price(e: &Env, terms: &Terms, book: &Book) -> i128 {
     store::nav(e, book.priced).map_or(terms.first_price, |nav| nav.share_price)
 }
 
-pub fn note(e: &Env, number: u32) -> Result<ContractNote, Error> {
-    let order = store::order(e, number)?;
+pub fn note(e: &Env, investor: &Address, number: u32) -> Result<ContractNote, Error> {
+    let order = store::order(e, investor, number)?;
     let period = store::period(e, order.period);
     let nav = store::nav(e, order.period);
     let dealt = nav.is_some() && matches!(order.status, OrderStatus::Live | OrderStatus::Settled);
@@ -52,6 +52,7 @@ pub fn note(e: &Env, number: u32) -> Result<ContractNote, Error> {
         _ => 0,
     };
     Ok(ContractNote {
+        investor: investor.clone(),
         number,
         priced: nav.is_some(),
         share_price: nav.map_or(0, |nav| nav.share_price),
@@ -73,9 +74,8 @@ pub fn statement(e: &Env, wallet: &Address) -> Statement {
     let share_price = share_price(e, &terms, &book);
     let mut notes = Vec::new(e);
     let placed = file.as_ref().map_or(0, |file| file.orders);
-    for i in (placed.saturating_sub(PAGE)..placed).rev() {
-        let number = store::load(e, &Key::WalletOrder(wallet.clone(), i + 1)).unwrap();
-        notes.push_back(note(e, number).unwrap());
+    for number in (placed.saturating_sub(PAGE)..placed).rev() {
+        notes.push_back(note(e, wallet, number + 1).unwrap());
     }
     Statement {
         wallet: wallet.clone(),
@@ -88,12 +88,13 @@ pub fn statement(e: &Env, wallet: &Address) -> Statement {
     }
 }
 
-/// The fund's history, from step `first` on, up to twenty lines.
-pub fn trail(e: &Env, first: u32) -> Vec<Step> {
+/// What one person did, from their own step number `first` on, up to twenty lines.
+pub fn trail(e: &Env, who: &Address, first: u32) -> Vec<Step> {
     let first = first.max(1);
-    let last = store::book(e).steps.min(first.saturating_add(PAGE - 1));
+    let count = store::load(e, &Key::StepsBy(who.clone())).unwrap_or(0u32);
+    let last = count.min(first.saturating_add(PAGE - 1));
     Vec::from_iter(
         e,
-        (first..=last).filter_map(|number| store::load(e, &Key::Step(number))),
+        (first..=last).filter_map(|number| store::load(e, &Key::Step(who.clone(), number))),
     )
 }

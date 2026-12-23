@@ -45,12 +45,14 @@ impl Fund {
         people::ask_screening(&e, &investor, name)
     }
 
-    /// Pays dollars in for the open period. Returns the order number.
+    /// Pays dollars in for the open period. Returns the number of the order,
+    /// counted for each investor.
     pub fn subscribe(e: Env, investor: Address, amount: i128) -> Result<u32, Error> {
         dealing::subscribe(&e, &investor, amount)
     }
 
-    /// Hands shares in for the open period. Returns the order number.
+    /// Hands shares in for the open period. Returns the number of the order,
+    /// counted for each investor.
     pub fn redeem(e: Env, investor: Address, shares: i128) -> Result<u32, Error> {
         dealing::redeem(&e, &investor, shares)
     }
@@ -66,8 +68,8 @@ impl Fund {
     }
 
     /// Sends the investor what an order has earned. Anyone may call this.
-    pub fn collect(e: Env, order: u32) -> Result<i128, Error> {
-        dealing::collect(&e, order)
+    pub fn collect(e: Env, investor: Address, order: u32) -> Result<i128, Error> {
+        dealing::collect(&e, &investor, order)
     }
 
     // ---- The agent, which can only recommend ----
@@ -230,8 +232,8 @@ impl Fund {
     }
 
     /// The contract note for one order.
-    pub fn note(e: Env, order: u32) -> Result<ContractNote, Error> {
-        views::note(&e, order)
+    pub fn note(e: Env, investor: Address, order: u32) -> Result<ContractNote, Error> {
+        views::note(&e, &investor, order)
     }
 
     pub fn statement(e: Env, wallet: Address) -> Statement {
@@ -252,7 +254,8 @@ impl Fund {
         store::load(&e, &store::Key::Payment(number))
     }
 
-    pub fn trail(e: Env, first: u32) -> Vec<Step> {
-        views::trail(&e, first)
+    /// What one person did, from their own step number `first` on.
+    pub fn trail(e: Env, who: Address, first: u32) -> Vec<Step> {
+        views::trail(&e, &who, first)
     }
 }

@@ -9,19 +9,19 @@ fn money_waits_apart_until_the_nav() {
     assert_eq!(w.dollar.balance(&ada), 0);
     let book = w.book();
     assert_eq!((book.cash, book.waiting), (0, 100 * UNIT));
-    refused!(w.fund.try_collect(&order), NothingToCollect);
+    refused!(w.fund.try_collect(&ada, &order), NothingToCollect);
 
     w.price_period();
     let book = w.book();
     assert_eq!((book.cash, book.waiting), (100 * UNIT, 0));
     assert_eq!(book.shares, 10 * UNIT, "ten dollars a share at first");
 
-    let note = w.fund.note(&order);
+    let note = w.fund.note(&ada, &order);
     assert_eq!((note.due, note.to_collect), (10 * UNIT, 10 * UNIT));
-    assert_eq!(w.fund.collect(&order), 10 * UNIT);
+    assert_eq!(w.fund.collect(&ada, &order), 10 * UNIT);
     assert_eq!(w.share.balance(&ada), 10 * UNIT);
-    refused!(w.fund.try_collect(&order), OrderFinished);
-    let note = w.fund.note(&order);
+    refused!(w.fund.try_collect(&ada, &order), OrderFinished);
+    let note = w.fund.note(&ada, &order);
     assert_eq!((note.due, note.to_collect), (10 * UNIT, 0));
 }
 
@@ -34,7 +34,7 @@ fn small_and_nonsense_orders_are_refused() {
     refused!(w.fund.try_redeem(&ada, &0), BadAmount);
     refused!(w.fund.try_redeem(&ada, &-1), BadAmount);
     assert!(w.fund.try_redeem(&ada, &(11 * UNIT)).is_err(), "too many");
-    refused!(w.fund.try_collect(&99), OrderNotFound);
+    refused!(w.fund.try_collect(&ada, &99), OrderNotFound);
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn everyone_in_a_period_deals_at_one_price() {
     let nav = w.fund.approve_nav(&w.roles.reviewer);
     assert!(nav.share_price > 10 * UNIT);
 
-    assert_eq!(w.fund.collect(&early), w.fund.collect(&late));
+    assert_eq!(w.fund.collect(&ben, &early), w.fund.collect(&cyd, &late));
     // Newcomers paid the new price, so the early holder keeps the whole gain.
     let worth = |who| w.fund.statement(who).value;
     assert!(worth(&ada) > 1_078 * UNIT && worth(&ada) <= nav.nav);
@@ -70,16 +70,19 @@ fn an_order_can_be_cancelled_only_while_its_period_is_open() {
     assert_eq!(w.share.balance(&ada), 8 * UNIT);
     w.fund.cancel(&ada, &sell);
     assert_eq!(w.share.balance(&ada), 10 * UNIT);
-    assert_eq!(w.fund.note(&sell).order.status, OrderStatus::Cancelled);
+    assert_eq!(
+        w.fund.note(&ada, &sell).order.status,
+        OrderStatus::Cancelled
+    );
     refused!(w.fund.try_cancel(&ada, &sell), OrderFinished);
 
     let ben = w.investor(50);
     let buy = w.fund.subscribe(&ben, &(50 * UNIT));
-    refused!(w.fund.try_cancel(&ada, &buy), NotYourOrder);
+    refused!(w.fund.try_cancel(&ada, &9), OrderNotFound);
     w.close();
     refused!(w.fund.try_cancel(&ben, &buy), PeriodClosed);
     let next = w.fund.redeem(&ada, &UNIT);
-    assert_eq!(w.fund.note(&next).order.period, 3, "never shut out");
+    assert_eq!(w.fund.note(&ada, &next).order.period, 3, "never shut out");
 }
 
 #[test]
@@ -107,7 +110,7 @@ fn anyone_may_collect_but_only_the_investor_is_paid() {
     let order = w.fund.subscribe(&ada, &(100 * UNIT));
     w.price_period();
     w.e.set_auths(&[]);
-    w.fund.collect(&order); // signed by nobody
+    w.fund.collect(&ada, &order); // signed by nobody
     assert_eq!(w.share.balance(&ada), 10 * UNIT);
 }
 
@@ -119,29 +122,32 @@ fn the_gate_holds_back_and_pays_the_oldest_first() {
     let first = w.fund.redeem(&ada, &(50 * UNIT));
     let nav = w.price_period();
     let gate = nav.nav / 10;
-    let paid = w.fund.note(&first).due;
+    let paid = w.fund.note(&ada, &first).due;
     assert!(paid <= gate && paid > gate - 100, "{paid} of {gate}");
 
     // Ben asks later, so Ada's request comes first at the next NAV.
     let second = w.fund.redeem(&ben, &(50 * UNIT));
     let nav = w.price_period();
-    assert_eq!(w.fund.note(&second).due, 0);
-    refused!(w.fund.try_collect(&second), NothingToCollect);
-    let more = w.fund.note(&first).due - paid;
+    assert_eq!(w.fund.note(&ben, &second).due, 0);
+    refused!(w.fund.try_collect(&ben, &second), NothingToCollect);
+    let more = w.fund.note(&ada, &first).due - paid;
     assert!(more <= nav.nav / 10 && more > nav.nav / 10 - 100);
 
     // Ada collects twice, and never more than she is due.
     let before = w.dollar.balance(&ada);
-    let got = w.fund.collect(&first);
+    let got = w.fund.collect(&ada, &first);
     assert_eq!(got, paid + more);
-    refused!(w.fund.try_collect(&first), NothingToCollect);
+    refused!(w.fund.try_collect(&ada, &first), NothingToCollect);
     w.price_period();
-    let got = got + w.fund.collect(&first);
+    let got = got + w.fund.collect(&ada, &first);
     assert_eq!(w.dollar.balance(&ada) - before, got);
-    assert_eq!(w.fund.note(&first).still_waiting, 0);
-    assert_eq!(w.fund.note(&first).order.status, OrderStatus::Settled);
+    assert_eq!(w.fund.note(&ada, &first).still_waiting, 0);
+    assert_eq!(w.fund.note(&ada, &first).order.status, OrderStatus::Settled);
     assert!(got <= 500 * UNIT && got > 499 * UNIT);
-    assert!(w.fund.note(&second).due > 0, "what is left goes to Ben");
+    assert!(
+        w.fund.note(&ben, &second).due > 0,
+        "what is left goes to Ben"
+    );
     w.check_promises();
 }
 
@@ -155,11 +161,11 @@ fn after_twelve_periods_the_gate_no_longer_applies() {
     let order = w.fund.redeem(&ada, &(100 * UNIT));
     for _ in 0..12 {
         w.price_period();
-        assert!(w.fund.note(&order).still_waiting > 98 * UNIT);
+        assert!(w.fund.note(&ada, &order).still_waiting > 98 * UNIT);
     }
     w.price_period();
-    assert_eq!(w.fund.note(&order).still_waiting, 0);
-    assert!(w.fund.collect(&order) > 999 * UNIT);
+    assert_eq!(w.fund.note(&ada, &order).still_waiting, 0);
+    assert!(w.fund.collect(&ada, &order) > 999 * UNIT);
     assert_eq!(w.book().shares, 0);
     w.check_promises();
 }
@@ -174,7 +180,7 @@ fn a_redemption_is_never_paid_with_money_the_fund_does_not_have() {
     w.pay(Purpose::Buy(0), 900 * UNIT);
     let order = w.fund.redeem(&ada, &(100 * UNIT));
     w.price_period();
-    let note = w.fund.note(&order);
+    let note = w.fund.note(&ada, &order);
     assert!(note.due <= 100 * UNIT && note.due > 99 * UNIT);
     assert!(note.still_waiting > 89 * UNIT);
     w.check_promises();
@@ -182,8 +188,8 @@ fn a_redemption_is_never_paid_with_money_the_fund_does_not_have() {
     // The manager sells the gold and everyone is paid.
     w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0));
     w.price_period();
-    assert_eq!(w.fund.note(&order).still_waiting, 0);
-    w.fund.collect(&order);
+    assert_eq!(w.fund.note(&ada, &order).still_waiting, 0);
+    w.fund.collect(&ada, &order);
     w.check_promises();
 }
 
@@ -195,7 +201,7 @@ fn a_fund_that_was_emptied_starts_again_at_the_first_price() {
     let ada = w.holder(1_000);
     let out = w.fund.redeem(&ada, &(100 * UNIT));
     w.price_period();
-    w.fund.collect(&out);
+    w.fund.collect(&ada, &out);
     assert_eq!(w.book().shares, 0);
     let ben = w.holder(500);
     assert_eq!(w.share.balance(&ben), 50 * UNIT);
@@ -213,7 +219,6 @@ fn a_stalled_fund_gives_orders_back() {
     w.pass(7 * DAY - 1);
     refused!(w.fund.try_reclaim(&ben, &buy), NotStalled);
     w.pass(1);
-    refused!(w.fund.try_reclaim(&ada, &buy), NotYourOrder);
     w.fund.reclaim(&ben, &buy);
     w.fund.reclaim(&ada, &sell);
     assert_eq!(w.dollar.balance(&ben), 50 * UNIT);
@@ -226,7 +231,7 @@ fn a_stalled_fund_gives_orders_back() {
         .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
     w.fund.approve_nav(&w.roles.reviewer);
     assert_eq!(nav.shares, w.book().shares);
-    refused!(w.fund.try_collect(&buy), OrderFinished);
+    refused!(w.fund.try_collect(&ben, &buy), OrderFinished);
     w.check_promises();
 }
 
@@ -253,7 +258,10 @@ fn rounding_leaves_no_share_behind() {
     });
     w.price_period();
     let before = w.share.balance(&w.fund.address);
-    let got: i128 = people.iter().map(|(_, order)| w.fund.collect(order)).sum();
+    let got: i128 = people
+        .iter()
+        .map(|(who, order)| w.fund.collect(who, order))
+        .sum();
     assert_eq!(got, before);
     assert_eq!(w.share.balance(&w.fund.address), 0);
 }

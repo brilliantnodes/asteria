@@ -1,6 +1,6 @@
 //! Opening a fund: checking the terms, and testing that the share asset really does
 //! refuse wallets nobody approved.
-use soroban_sdk::{token::StellarAssetClient, Env, Vec};
+use soroban_sdk::{token::StellarAssetClient, BytesN, Env, Vec};
 
 use crate::dealing;
 use crate::errors::Error;
@@ -41,10 +41,10 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         open_period: 1,
         priced: 0,
         queue_from: 1,
-        orders: 0,
         payments: 0,
         lists: 0,
         steps: 0,
+        seal: BytesN::from_array(e, &[0; 32]),
     };
     let decimals = FeedClient::new(e, &terms.feed).decimals();
     store::put(e, &Key::FeedDecimals, &decimals);

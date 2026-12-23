@@ -77,11 +77,9 @@ fn place(
     kind: OrderKind,
     amount: i128,
 ) -> u32 {
-    book.orders += 1;
     file.orders += 1;
-    let number = book.orders;
+    let number = file.orders;
     let order = Order {
-        investor: investor.clone(),
         kind,
         amount,
         period: period.number,
@@ -89,9 +87,8 @@ fn place(
         status: OrderStatus::Live,
         collected: 0,
     };
-    store::save(e, &Key::Order(number), &order);
+    store::save(e, &Key::Order(investor.clone(), number), &order);
     store::save(e, &Key::Period(period.number), &period);
-    store::save(e, &Key::WalletOrder(investor.clone(), file.orders), &number);
     store::save(e, &Key::Wallet(investor.clone()), &file);
     let what = match kind {
         OrderKind::Subscribe => "subscribed",
@@ -102,40 +99,43 @@ fn place(
 }
 
 /// Takes an order back while its period is still open.
-pub fn cancel(e: &Env, caller: &Address, number: u32) -> Result<(), Error> {
-    let order = own_order(e, caller, number)?;
+pub fn cancel(e: &Env, investor: &Address, number: u32) -> Result<(), Error> {
+    let order = own_order(e, investor, number)?;
     if order.period != store::book(e).open_period {
         return Err(Error::PeriodClosed);
     }
-    hand_back(e, number, order, OrderStatus::Cancelled)
+    hand_back(e, investor, number, order, OrderStatus::Cancelled)
 }
 
 /// Takes an order back when its period closed long ago and still has no NAV.
-pub fn reclaim(e: &Env, caller: &Address, number: u32) -> Result<(), Error> {
-    let order = own_order(e, caller, number)?;
+pub fn reclaim(e: &Env, investor: &Address, number: u32) -> Result<(), Error> {
+    let order = own_order(e, investor, number)?;
     let period = store::period(e, order.period);
     let unpriced = period.closed_at > 0 && order.period > store::book(e).priced;
     let stalled_at = period.closed_at + store::terms(e).stall;
     if !unpriced || e.ledger().timestamp() < stalled_at {
         return Err(Error::NotStalled);
     }
-    hand_back(e, number, order, OrderStatus::Reclaimed)
+    hand_back(e, investor, number, order, OrderStatus::Reclaimed)
 }
 
-fn own_order(e: &Env, caller: &Address, number: u32) -> Result<Order, Error> {
-    caller.require_auth();
-    let order = store::order(e, number)?;
-    if order.investor != *caller {
-        return Err(Error::NotYourOrder);
-    }
+fn own_order(e: &Env, investor: &Address, number: u32) -> Result<Order, Error> {
+    investor.require_auth();
+    people::approved(e, investor)?;
+    let order = store::order(e, investor, number)?;
     if order.status != OrderStatus::Live {
         return Err(Error::OrderFinished);
     }
-    people::approved(e, caller)?;
     Ok(order)
 }
 
-fn hand_back(e: &Env, number: u32, mut order: Order, status: OrderStatus) -> Result<(), Error> {
+fn hand_back(
+    e: &Env,
+    investor: &Address,
+    number: u32,
+    mut order: Order,
+    status: OrderStatus,
+) -> Result<(), Error> {
     let terms = store::terms(e);
     let mut book = store::book(e);
     let mut period = store::period(e, order.period);
@@ -152,14 +152,13 @@ fn hand_back(e: &Env, number: u32, mut order: Order, status: OrderStatus) -> Res
         }
     };
     order.status = status;
-    store::save(e, &Key::Order(number), &order);
+    store::save(e, &Key::Order(investor.clone(), number), &order);
     store::save(e, &Key::Period(period.number), &period);
     let what = if status == OrderStatus::Cancelled {
         "order_cancelled"
     } else {
         "order_reclaimed"
     };
-    let investor = &order.investor;
     store::record(e, &mut book, investor, what, number, Some(investor), None);
     pay_out(e, &token, investor, order.amount);
     Ok(())
@@ -191,12 +190,12 @@ pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
 
 /// Sends an investor what their order has earned so far. Anyone may call this, because
 /// it can only pay the investor who placed the order.
-pub fn collect(e: &Env, number: u32) -> Result<i128, Error> {
-    let mut order = store::order(e, number)?;
+pub fn collect(e: &Env, investor: &Address, number: u32) -> Result<i128, Error> {
+    let mut order = store::order(e, investor, number)?;
     if order.status != OrderStatus::Live {
         return Err(Error::OrderFinished);
     }
-    people::approved(e, &order.investor)?;
+    people::approved(e, investor)?;
     let mut book = store::book(e);
     let mut period = store::period(e, order.period);
     if period.number > book.priced {
@@ -225,8 +224,7 @@ pub fn collect(e: &Env, number: u32) -> Result<i128, Error> {
         }
     };
     order.collected += amount;
-    store::save(e, &Key::Order(number), &order);
-    let investor = &order.investor;
+    store::save(e, &Key::Order(investor.clone(), number), &order);
     store::record(e, &mut book, investor, what, number, Some(investor), None);
     pay_out(e, &token, investor, amount);
     Ok(amount)

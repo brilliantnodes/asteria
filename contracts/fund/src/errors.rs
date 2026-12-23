@@ -11,8 +11,7 @@ pub enum Error {
     NotReviewer = 3,
     NotOfficer = 4,
     NotAgent = 5,
-    NotYourOrder = 6,
-    NotARoleHolder = 7,
+    NotARoleHolder = 6,
 
     // Opening the fund
     BadTerms = 10,

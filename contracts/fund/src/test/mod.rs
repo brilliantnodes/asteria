@@ -249,7 +249,7 @@ impl World {
         let wallet = self.investor(dollars);
         let order = self.fund.subscribe(&wallet, &(dollars * UNIT));
         self.price_period();
-        self.fund.collect(&order);
+        self.fund.collect(&wallet, &order);
         wallet
     }
 

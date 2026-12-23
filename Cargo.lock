@@ -2230,6 +2230,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "witness"
+version = "1.0.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "zerocopy"
 version = "0.8.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"

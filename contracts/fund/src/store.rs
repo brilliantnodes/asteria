@@ -1,6 +1,12 @@
-//! Where everything is kept. Records that grow with use each have their own entry,
-//! so no call ever loads a list of investors.
-use soroban_sdk::{contracttype, Address, Env, IntoVal, String, Symbol, TryFromVal, Val};
+//! Where everything is kept.
+//!
+//! Records that grow with use each have their own entry, so no call ever loads a list of
+//! investors. A transaction names its entries before it is sent, so orders and history are
+//! numbered for each person, not for the whole fund: with one shared counter, two investors
+//! acting in the same few seconds would aim at the same entry and one of them would fail.
+use soroban_sdk::{
+    contracttype, xdr::ToXdr, Address, Env, IntoVal, String, Symbol, TryFromVal, Val,
+};
 
 use crate::errors::Error;
 use crate::events::Recorded;
@@ -20,15 +26,15 @@ pub enum Key {
     NewKey,
     // One entry each.
     Wallet(Address),
-    WalletOrder(Address, u32),
-    Order(u32),
+    Order(Address, u32),
     Period(u32),
     Proposal,
     Nav(u32),
     Payment(u32),
     List(u32),
     LatestList(Symbol),
-    Step(u32),
+    StepsBy(Address),
+    Step(Address, u32),
 }
 
 pub fn terms(e: &Env) -> Terms {
@@ -77,8 +83,8 @@ pub fn wallet(e: &Env, wallet: &Address) -> Option<WalletFile> {
     load(e, &Key::Wallet(wallet.clone()))
 }
 
-pub fn order(e: &Env, number: u32) -> Result<Order, Error> {
-    load(e, &Key::Order(number)).ok_or(Error::OrderNotFound)
+pub fn order(e: &Env, investor: &Address, number: u32) -> Result<Order, Error> {
+    load(e, &Key::Order(investor.clone(), number)).ok_or(Error::OrderNotFound)
 }
 
 /// Periods are written when they open, so any number up to the open one exists.
@@ -105,7 +111,9 @@ pub fn record(
     wallet: Option<&Address>,
     note: Option<String>,
 ) {
+    book.steps += 1;
     let step = Step {
+        place: book.steps,
         at: e.ledger().timestamp(),
         who: who.clone(),
         what: Symbol::new(e, what),
@@ -113,8 +121,13 @@ pub fn record(
         wallet: wallet.cloned(),
         note,
     };
-    book.steps += 1;
-    save(e, &Key::Step(book.steps), &step);
+    let count = Key::StepsBy(who.clone());
+    let own = load(e, &count).unwrap_or(0u32) + 1;
+    save(e, &count, &own);
+    save(e, &Key::Step(who.clone(), own), &step);
+    let mut sealed = book.seal.clone().to_bytes();
+    sealed.append(&step.clone().to_xdr(e));
+    book.seal = e.crypto().sha256(&sealed).to_bytes();
     put(e, &Key::Book, book);
     Recorded {
         what: step.what.clone(),

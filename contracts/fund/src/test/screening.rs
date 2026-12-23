@@ -1,7 +1,7 @@
-use soroban_sdk::{symbol_short, token::StellarAssetClient, vec, IntoVal};
+use soroban_sdk::{symbol_short, token::StellarAssetClient, vec, xdr::ToXdr, Bytes, Symbol};
 
 use super::*;
-use crate::{refused, Standing};
+use crate::{refused, Standing, Step};
 
 #[test]
 fn ask_screen_decide() {
@@ -98,7 +98,7 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
     );
     let why = w.text("Agent offline, checked by hand");
     w.fund.decide_unscreened(officer, &ada, &true, &until, &why);
-    let last = w.fund.trail(&w.book().steps).get_unchecked(0);
+    let last = w.fund.trail(officer, &1).get_unchecked(0);
     assert_eq!(last.note, Some(why));
     assert_eq!(last.wallet, Some(ada));
 }
@@ -210,7 +210,7 @@ fn an_approval_has_an_end() {
     w.pass(41 * DAY);
     refused!(w.fund.try_subscribe(&ada, &(20 * UNIT)), ApprovalExpired);
     // She can still collect, leave, and ask again.
-    w.fund.collect(&order);
+    w.fund.collect(&ada, &order);
     w.fund.redeem(&ada, &UNIT);
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Approved);
@@ -228,14 +228,14 @@ fn a_frozen_wallet_can_do_nothing_until_unfrozen() {
     w.fund.freeze(officer, &ada, &w.text("New list entry"));
 
     let name = w.text("Ada Example");
-    refused!(w.fund.try_collect(&order), WalletFrozen);
+    refused!(w.fund.try_collect(&ada, &order), WalletFrozen);
     refused!(w.fund.try_subscribe(&ada, &(20 * UNIT)), WalletFrozen);
     refused!(w.fund.try_redeem(&ada, &UNIT), WalletFrozen);
     refused!(w.fund.try_ask_screening(&ada, &name), WalletFrozen);
     assert!(w.share.try_transfer(&ada, &ben, &UNIT).is_err());
 
     w.fund.unfreeze(officer, &ada);
-    w.fund.collect(&order);
+    w.fund.collect(&ada, &order);
     w.share.transfer(&ada, &ben, &UNIT);
     refused!(w.fund.try_unfreeze(officer, &ada), WalletNotApproved);
 }
@@ -244,13 +244,51 @@ fn a_frozen_wallet_can_do_nothing_until_unfrozen() {
 fn the_history_names_who_did_what() {
     let w = World::new();
     let ada = w.investor(100);
-    let trail = w.fund.trail(&2);
-    let names = |i| trail.get_unchecked(i).what;
-    assert_eq!(names(0), "screening_asked".into_val(&w.e));
-    assert_eq!(names(1), "list_posted".into_val(&w.e));
-    assert_eq!(names(3), "screened".into_val(&w.e));
-    assert_eq!(names(4), "wallet_approved".into_val(&w.e));
-    assert_eq!(trail.get_unchecked(4).who, w.roles.officer);
-    assert_eq!(trail.get_unchecked(4).wallet, Some(ada));
-    assert_eq!(w.fund.trail(&99).len(), 0);
+    let did = |who| w.fund.trail(who, &1);
+    let named = |s: &str| Symbol::new(&w.e, s);
+    assert_eq!(did(&ada).get_unchecked(0).what, named("screening_asked"));
+    let agent = did(&w.roles.agent);
+    assert_eq!(agent.get_unchecked(0).what, named("list_posted"));
+    assert_eq!(agent.get_unchecked(2).what, named("screened"));
+    let decided = did(&w.roles.officer).get_unchecked(0);
+    assert_eq!(decided.what, named("wallet_approved"));
+    assert_eq!(decided.wallet, Some(ada));
+    assert_eq!(w.fund.trail(&w.roles.agent, &4).len(), 0);
+    assert_eq!(w.fund.trail(&w.roles.manager, &1).len(), 0);
+}
+
+#[test]
+fn the_seal_proves_that_the_history_is_complete() {
+    let w = World::new();
+    let ada = w.holder(100);
+    w.fund.redeem(&ada, &UNIT);
+
+    // Collect everybody's steps, put them in order, and work the seal out again.
+    let r = &w.roles;
+    let everyone = [
+        &w.fund.address,
+        &r.administrator,
+        &r.reviewer,
+        &r.officer,
+        &r.agent,
+        &ada,
+    ];
+    let mut steps: std::vec::Vec<_> = everyone
+        .iter()
+        .flat_map(|who| w.fund.trail(who, &1).iter().collect::<std::vec::Vec<_>>())
+        .collect();
+    steps.sort_by_key(|step| step.place);
+    let seal = |steps: &[Step]| {
+        steps.iter().fold([0u8; 32], |seal, step| {
+            let mut bytes = Bytes::from_array(&w.e, &seal);
+            bytes.append(&step.clone().to_xdr(&w.e));
+            w.e.crypto().sha256(&bytes).to_array()
+        })
+    };
+    let book = w.book();
+    assert_eq!(steps.len() as u32, book.steps);
+    assert_eq!(seal(&steps), book.seal.to_array());
+
+    steps[3].note = Some(w.text("changed"));
+    assert_ne!(seal(&steps), book.seal.to_array());
 }

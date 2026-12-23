@@ -1,5 +1,5 @@
 // The contracts as `stellar contract build --optimize` leaves them.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const FILES = {
   fund: "target/wasm32v1-none/release/fund",
@@ -10,6 +10,13 @@ const FILES = {
   recommendOnly: "agent/target/wasm32v1-none/release/recommend_only",
 };
 
-export const readBuilds = () => Object.fromEntries(Object.entries(FILES).map(
-  ([name, path]) => [name, readFileSync(new URL(`../../${path}.wasm`, import.meta.url))],
-));
+const place = (path) => new URL(`../../${path}.wasm`, import.meta.url);
+const isBuilt = ([, path]) => existsSync(place(path));
+
+/** The names of the contracts that are not built yet. */
+export const missingBuilds = () => Object.entries(FILES).filter((file) => !isBuilt(file)).map(([name]) => name);
+
+/** The code of every contract that is built. */
+export const readBuilds = () => Object.fromEntries(
+  Object.entries(FILES).filter(isBuilt).map(([name, path]) => [name, readFileSync(place(path))]),
+);

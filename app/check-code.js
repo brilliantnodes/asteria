@@ -2,7 +2,7 @@
 // code from the ledger itself, not from this repository.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { readBuilds } from "./lib/builds.js";
+import { missingBuilds, readBuilds } from "./lib/builds.js";
 import { ask, node } from "./lib/network.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -15,10 +15,16 @@ const onLedger = (name) => ask(() => (running[name]
   ? node.getContractWasmByContractId(running[name])
   : node.getContractWasmByHash(code[name], "hex")));
 
-await Promise.all(Object.entries(readBuilds()).map(async ([name, bytes]) => {
+const builds = readBuilds();
+if (Object.keys(builds).length === 0) {
+  console.error("Nothing is built yet. Run `stellar contract build --optimize` here and in agent/ first.");
+  process.exitCode = 1;
+}
+await Promise.all(Object.entries(builds).map(async ([name, bytes]) => {
   const [built, live] = [sha256(bytes), sha256(await onLedger(name))];
   const same = built === live;
   if (!same) process.exitCode = 1;
   console.log(`${same ? "same     " : "DIFFERENT"}  ${name.padEnd(13)}  ${built}`
     + (same ? "" : `\n${" ".repeat(26)}${live}  on the ledger`));
 }));
+for (const name of missingBuilds()) console.log(`not built  ${name}`);

@@ -5,7 +5,7 @@
 // Nobody keeps a key to any of it. The registry has no owner, the desk is in charge of the
 // test tokens, and the account that issued them is locked for good at the end.
 import { writeFileSync } from "node:fs";
-import { readBuilds } from "./lib/builds.js";
+import { missingBuilds, readBuilds } from "./lib/builds.js";
 import { callAsset, LiveContract, uploadCode } from "./lib/contract.js";
 import {
   act, Asset, byAddress, fundWithTestXlm, hex, idOf, latestLedger, NETWORK, Operation, personWithKey,
@@ -15,6 +15,8 @@ const REFLECTOR = "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W";
 const CIRCLE = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const SPREAD_BPS = 10;
 
+const missing = missingBuilds();
+if (missing.length > 0) throw new Error(`Build the contracts first (see the README). Missing: ${missing.join(", ")}.`);
 const code = readBuilds();
 
 const builder = personWithKey("builder");

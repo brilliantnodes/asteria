@@ -70,15 +70,6 @@ export function useDesk(address) {
     if (house) keep(house, { lists, log });
   }, [house, people, lists, log]);
 
-  /** Reads the fund again. A node can be a moment behind, so a new step is waited for. */
-  const caughtUp = async (expectsStep) => {
-    for (let attempt = 1; ; attempt++) {
-      const seen = await refresh(house.people.investor);
-      if (!expectsStep || seen.book.steps > placesSeen.current || attempt === 6) return seen;
-      await new Promise((done) => setTimeout(done, 1000));
-    }
-  };
-
   /** Runs one action, shows what came of it, and reads the fund again. */
   const run = async (id, seat, task) => {
     setBusy(id);
@@ -91,7 +82,7 @@ export function useDesk(address) {
     }
     const who = roleName(seat) ?? "The management company";
     try {
-      const seen = await caughtUp(answer.hash && !answer.refusal && !answer.did);
+      const seen = await refresh(house.people.investor);
       const made = seen.steps.filter((step) => step.place > placesSeen.current);
       placesSeen.current = seen.book.steps;
       const entry = answer.refusal

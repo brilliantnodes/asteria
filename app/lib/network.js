@@ -66,6 +66,7 @@ const builder = (account) =>
 // The network's nodes are not always equally up to date, and an old account number makes a
 // transaction fail. So the last number that reached the ledger is remembered here.
 const lastNumbers = new Map();
+let lastLedger = 0; // the newest ledger that holds a transaction sent from here
 async function draft(who, operations) {
   const seen = await node.getAccount(who.address);
   const last = lastNumbers.get(who.address) ?? 0n;
@@ -91,6 +92,7 @@ async function send(who, transaction, alsoSigning = []) {
     const result = await node.getTransaction(sent.hash);
     if (result.status !== "NOT_FOUND") {
       lastNumbers.set(who.address, BigInt(signed.sequence));
+      lastLedger = Math.max(lastLedger, result.ledger);
       return { ...result, hash: sent.hash };
     }
     await sleep(700);
@@ -141,7 +143,14 @@ export async function refusedPayment(who, { to, asset, amount }) {
 
 // ---- Reading ----
 
-const simulate = (transaction, ...options) => node.simulateTransaction(transaction, ...options);
+/** Tries a transaction out, on a node that already knows everything sent from here. */
+async function simulate(transaction, ...options) {
+  for (let tries = 0; ; tries++) {
+    const trial = await node.simulateTransaction(transaction, ...options);
+    if (trial.latestLedger >= lastLedger || tries === 20) return trial;
+    await sleep(700);
+  }
+}
 
 /** Reading needs no signature, so any well-formed account will do as the sender. */
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";

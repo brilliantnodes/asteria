@@ -98,6 +98,8 @@ A complete demo run is in [`CBLVVQIXKECWBMCZOWBKGTPR5MJOHCSJQXYXAERVA2AP53B4ZGLP
 | The reviewer approves the price of period 2 | [`b59a7638…`](https://stellar.expert/explorer/testnet/tx/b59a7638bb0bfc021deac45e3e628467b75030b731375fd9231d1c4d69a1862c) |
 
 The hash of the code every fund runs is `84a2a66f694d6d33de9745f4acb631d8ba4213fa83b129dfcb519c9af0c446cb`.
+Build the contracts as described below, and `sha256sum target/wasm32v1-none/release/fund.wasm` gives
+the same hash: the code here is the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
 All addresses and hashes are in [`app/deployment.json`](app/deployment.json).
 
 ## Build and test the contracts

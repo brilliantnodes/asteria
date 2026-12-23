@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
-  act, Asset, balanceOf, callAsAgent, checkHistory, Deployed, explorer, feedPrice, mintTo,
+  act, Asset, balanceOf, byAddress, callAsAgent, checkHistory, Deployed, explorer, feedPrice, mintTo,
   NETWORK, node, Operation, person, refusedByStellar,
 } from "./stellar.mjs";
 
@@ -66,7 +66,7 @@ const [registry, desk, witness, limit] = await Promise.all([
   Deployed.create(administrator, deskCode, {
     feed: REFLECTOR,
     dollar: idOf(dollar),
-    assets: new Map([[idOf(gold), "XAU"], [idOf(euro), "EUR"]].sort()),
+    assets: byAddress([[idOf(gold), "XAU"], [idOf(euro), "EUR"]]),
     spread_bps: 10,
   }),
   Deployed.create(reviewer, witnessCode),
@@ -97,13 +97,14 @@ const opened = await registry.call(issuer, "open_fund", {
     first_price: 10n * UNIT,
     min_subscription: 10n * UNIT,
     period: 600n,
+    min_period: 0n, // the demo cannot wait; a real fund would
     tolerance_bps: 100,
     price_max_age: 900n,
     gate_bps: 1000,
     gate_floor: 10n * UNIT,
     gate_max_wait: 12,
     max_holding_bps: 5000,
-    expense_cap_bps: 100,
+    cost_cap_bps: 100,
     fee_bps: 100,
     max_approval: 31_536_000n,
     stall: 604_800n,
@@ -144,11 +145,11 @@ for (const name of ["OFAC", "UN"]) {
   did(`the agent posts the fingerprint of its ${name} list (a sample in this demo)`, posted);
 }
 const screened = (who) => byAgent("recommend", {
-  wallet: who.address, evidence: sha256(`file on ${who.address}`), lists,
+  wallet: who.address, request: 1, evidence: sha256(`file on ${who.address}`), lists,
 });
 did("the agent records that it screened Ada", await screened(ada));
 const decision = (who, wallet) => ({
-  officer: who.address, wallet: wallet.address, approve: true,
+  officer: who.address, wallet: wallet.address, request: 1, approve: true,
   valid_until: BigInt(Math.floor(Date.now() / 1000) + 30 * 86_400),
 });
 said("the agent's own key tries to approve Ada",
@@ -192,9 +193,10 @@ async function pricePeriod({ tryBadPrice = false } = {}) {
     : `the administrator proposes a NAV of ${units(nav.value.nav)} dollars`, nav);
   if (tryBadPrice) {
     said("the administrator approves their own NAV", await fund.refused(administrator,
-      "approve_nav", { reviewer: administrator.address }, witness));
+      "approve_nav", { reviewer: administrator.address, nav: nav.value.nav }, witness));
   }
-  const approved = await fund.call(reviewer, "approve_nav", { reviewer: reviewer.address });
+  const approved = await fund.call(reviewer, "approve_nav",
+    { reviewer: reviewer.address, nav: nav.value.nav });
   did(`the reviewer approves: ${units(approved.value.share_price)} dollars a share`, approved);
 }
 await pricePeriod();

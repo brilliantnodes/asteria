@@ -58,7 +58,8 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
     }
 
     let now = e.ledger().timestamp();
-    let fee = yearly(e, gross, terms.fee_bps, now - book.fees_until);
+    let earning = (gross - book.fees_due).max(0);
+    let fee = yearly(e, earning, terms.fee_bps, now - book.fees_until);
     let fees_due = book.fees_due + fee;
     let nav = gross - fees_due;
     if book.shares > 0 && nav <= 0 {
@@ -97,11 +98,42 @@ fn check_line(e: &Env, terms: &Terms, line: &NavLine) -> Result<(), Error> {
     Ok(())
 }
 
-/// The third signature, for a NAV the feed could not check.
-pub fn confirm_without_feed(e: &Env, caller: &Address) -> Result<(), Error> {
+/// The waiting proposal, if it is the one being signed.
+///
+/// Whoever signs a NAV signs the amount itself. A proposal that was swapped for another
+/// just before the signature arrived is not approved by mistake.
+fn waiting(e: &Env, amount: i128) -> Result<Nav, Error> {
+    let proposal = store::proposal(e).ok_or(Error::NoNavWaiting)?;
+    if proposal.nav != amount {
+        return Err(Error::NavChanged);
+    }
+    Ok(proposal)
+}
+
+/// Asks the feed again, because the market may have moved since the proposal, and writes
+/// down what it says now. Returns true if it is silent about anything the fund holds.
+fn ask_again(e: &Env, terms: &Terms, nav: &mut Nav) -> Result<bool, Error> {
+    let mut silent = false;
+    for (i, mut line) in nav.lines.clone().iter().enumerate() {
+        if line.units == 0 {
+            continue;
+        }
+        let live = feed::live_price(e, terms, &line.symbol);
+        silent |= live.is_none();
+        line.feed_price = live.as_ref().map_or(0, |found| found.price);
+        line.feed_at = live.as_ref().map_or(0, |found| found.timestamp);
+        check_line(e, terms, &line)?;
+        nav.lines.set(i as u32, line);
+    }
+    Ok(silent)
+}
+
+/// The third signature, for a NAV the feed cannot check at the moment.
+pub fn confirm_without_feed(e: &Env, caller: &Address, amount: i128) -> Result<(), Error> {
     people::only(e, caller, Role::Officer)?;
-    let mut proposal = store::proposal(e).ok_or(Error::NoNavWaiting)?;
-    if !proposal.feed_silent || proposal.officer_confirmed {
+    let mut proposal = waiting(e, amount)?;
+    let silent = ask_again(e, &store::terms(e), &mut proposal)?;
+    if !silent || proposal.officer_confirmed {
         return Err(Error::ConfirmationNotNeeded);
     }
     proposal.officer_confirmed = true;
@@ -115,9 +147,7 @@ pub fn confirm_without_feed(e: &Env, caller: &Address) -> Result<(), Error> {
 pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
     people::only(e, caller, Role::Reviewer)?;
     let proposal = store::proposal(e).ok_or(Error::NoNavWaiting)?;
-    if reason.is_empty() {
-        return Err(Error::ReasonMissing);
-    }
+    people::check_reason(&reason)?;
     store::remove(e, &Key::Proposal);
     let mut book = store::book(e);
     let number = proposal.period;
@@ -134,18 +164,13 @@ pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
 }
 
 /// The reviewer approves, and the period is dealt in the same transaction.
-pub fn approve(e: &Env, caller: &Address) -> Result<Nav, Error> {
+pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     people::only(e, caller, Role::Reviewer)?;
-    let mut nav = store::proposal(e).ok_or(Error::NoNavWaiting)?;
+    let mut nav = waiting(e, amount)?;
+    let terms = store::terms(e);
+    nav.feed_silent = ask_again(e, &terms, &mut nav)?;
     if nav.feed_silent && !nav.officer_confirmed {
         return Err(Error::OfficerMustConfirm);
-    }
-    // The market may have moved since the proposal, so the feed is asked again.
-    let terms = store::terms(e);
-    for mut line in nav.lines.iter().filter(|line| line.units > 0) {
-        let live = feed::live_price(e, &terms, &line.symbol);
-        line.feed_price = live.map_or(0, |found| found.price);
-        check_line(e, &terms, &line)?;
     }
 
     nav.approved_at = e.ledger().timestamp();
@@ -154,7 +179,7 @@ pub fn approve(e: &Env, caller: &Address) -> Result<Nav, Error> {
     let mut book = store::book(e);
     book.fees_due = nav.fees_due;
     book.fees_until = nav.proposed_at;
-    book.last_nav = nav.nav;
+    book.net_assets = nav.nav;
     book.spent = 0;
     book.priced = nav.period;
     deal(e, &terms, &mut book, &nav);
@@ -178,6 +203,7 @@ fn deal(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) {
         period.issued_left = period.issued;
         book.waiting -= period.subscribed;
         book.cash += period.subscribed;
+        book.net_assets += period.subscribed;
         store::save(e, &Key::Period(period.number), &period);
         share.mint(&fund, &period.issued);
     }
@@ -218,6 +244,7 @@ fn pay_redemptions(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) -> i128 {
             period.paid += money;
             store::save(e, &Key::Period(period.number), &period);
             book.cash -= money;
+            book.net_assets -= money;
             book.owed += money;
             gate = (gate - money).max(0);
             cancelled += shares;

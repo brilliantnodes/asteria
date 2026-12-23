@@ -40,8 +40,9 @@ impl Fund {
 
     // ---- Investors ----
 
-    /// Asks to be screened, and opens the wallet to the share asset, still locked.
-    pub fn ask_screening(e: Env, investor: Address, name: String) -> Result<(), Error> {
+    /// Asks to be screened, and opens the wallet to the share asset, still locked. Returns
+    /// the number of the request, counted for each wallet.
+    pub fn ask_screening(e: Env, investor: Address, name: String) -> Result<u32, Error> {
         people::ask_screening(&e, &investor, name)
     }
 
@@ -90,10 +91,11 @@ impl Fund {
         e: Env,
         agent: Address,
         wallet: Address,
+        request: u32,
         evidence: BytesN<32>,
         lists: Vec<u32>,
     ) -> Result<(), Error> {
-        people::recommend(&e, &agent, &wallet, evidence, lists)
+        people::recommend(&e, &agent, &wallet, request, evidence, lists)
     }
 
     // ---- The compliance officer ----
@@ -103,10 +105,11 @@ impl Fund {
         e: Env,
         officer: Address,
         wallet: Address,
+        request: u32,
         approve: bool,
         valid_until: u64,
     ) -> Result<(), Error> {
-        people::decide(&e, &officer, &wallet, approve, valid_until)
+        people::decide(&e, &officer, &wallet, request, approve, valid_until)
     }
 
     /// Approves or refuses a wallet without the agent. The reason is public.
@@ -114,11 +117,12 @@ impl Fund {
         e: Env,
         officer: Address,
         wallet: Address,
+        request: u32,
         approve: bool,
         valid_until: u64,
         reason: String,
     ) -> Result<(), Error> {
-        people::decide_unscreened(&e, &officer, &wallet, approve, valid_until, reason)
+        people::decide_unscreened(&e, &officer, &wallet, request, approve, valid_until, reason)
     }
 
     /// Stops a wallet from receiving, sending or collecting. The reason is public.
@@ -130,14 +134,14 @@ impl Fund {
         people::unfreeze(&e, &officer, &wallet)
     }
 
-    /// Signs a NAV as third person, when the price feed was silent.
-    pub fn confirm_without_feed(e: Env, officer: Address) -> Result<(), Error> {
-        nav::confirm_without_feed(&e, &officer)
+    /// Signs exactly this NAV as third person, when the price feed was silent.
+    pub fn confirm_without_feed(e: Env, officer: Address, nav: i128) -> Result<(), Error> {
+        nav::confirm_without_feed(&e, &officer, nav)
     }
 
     // ---- The administrator ----
 
-    /// Closes the open period. Anyone may do this once its time is up.
+    /// Closes the open period and opens the next. Anyone may do this once its time is up.
     pub fn close_period(e: Env, caller: Address) -> Result<u32, Error> {
         dealing::close_period(&e, &caller)
     }
@@ -149,9 +153,9 @@ impl Fund {
 
     // ---- The reviewer ----
 
-    /// Approves the waiting NAV and deals the period.
-    pub fn approve_nav(e: Env, reviewer: Address) -> Result<Nav, Error> {
-        nav::approve(&e, &reviewer)
+    /// Approves exactly this NAV and deals the period.
+    pub fn approve_nav(e: Env, reviewer: Address, nav: i128) -> Result<Nav, Error> {
+        nav::approve(&e, &reviewer, nav)
     }
 
     pub fn reject_nav(e: Env, reviewer: Address, reason: String) -> Result<(), Error> {
@@ -195,11 +199,12 @@ impl Fund {
         people::propose_key(&e, &caller, role, new_key)
     }
 
-    pub fn approve_key(e: Env, caller: Address) -> Result<(), Error> {
-        people::approve_key(&e, &caller)
+    pub fn approve_key(e: Env, caller: Address, role: Role, new_key: Address) -> Result<(), Error> {
+        people::approve_key(&e, &caller, role, new_key)
     }
 
-    /// Stops a change: for the present holder of the role, or whoever proposed it.
+    /// Stops a change: for the present holder of the role or whoever proposed it, and for
+    /// any role holder until a second one has agreed.
     pub fn object_key(e: Env, caller: Address) -> Result<(), Error> {
         people::object_key(&e, &caller)
     }
@@ -213,6 +218,11 @@ impl Fund {
 
     pub fn factsheet(e: Env) -> Factsheet {
         views::factsheet(&e)
+    }
+
+    /// What the books say the fund holds, next to what it really holds.
+    pub fn reserves(e: Env) -> Vec<Reserve> {
+        views::reserves(&e)
     }
 
     pub fn terms(e: Env) -> Terms {

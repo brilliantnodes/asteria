@@ -63,7 +63,7 @@ fn a_proposal_can_be_declined_or_withdrawn() {
     let one = w.propose(Purpose::Buy(0), 100 * UNIT);
     refused!(
         w.fund.try_decline_payment(&r.reviewer, &one, &w.text("")),
-        ReasonMissing
+        BadText
     );
     w.fund
         .decline_payment(&r.reviewer, &one, &w.text("Too early"));
@@ -109,14 +109,11 @@ fn expenses_have_a_cap_for_each_period() {
     w.holder(1_000);
     w.price_period(); // the cap follows the latest NAV
     let audit = Purpose::Expense(w.payee.clone());
-    let cap = w.book().last_nav / 100;
+    let cap = w.book().net_assets / 100;
     w.pay(audit.clone(), cap - UNIT);
     let number = w.propose(audit.clone(), UNIT + 1);
     let reviewer = &w.roles.reviewer;
-    refused!(
-        w.fund.try_approve_payment(reviewer, &number),
-        OverExpenseCap
-    );
+    refused!(w.fund.try_approve_payment(reviewer, &number), OverCostCap);
     w.pay(audit.clone(), UNIT);
     assert_eq!(w.dollar.balance(&w.payee), cap);
     w.price_period();
@@ -147,7 +144,7 @@ fn nothing_leaves_while_a_nav_is_waiting() {
     w.fund.propose_nav(&w.roles.administrator, &prices);
     let reviewer = &w.roles.reviewer;
     refused!(w.fund.try_approve_payment(reviewer, &number), NavIsWaiting);
-    w.fund.approve_nav(reviewer);
+    w.fund.approve_nav(reviewer, &w.waiting_nav());
     w.fund.approve_payment(reviewer, &number);
 }
 
@@ -238,4 +235,56 @@ fn a_dishonest_desk_gets_nothing() {
     let paid = w.fund.approve_payment(reviewer, &number);
     assert_eq!(paid.received, UNIT / 10, "measured, not believed");
     w.check_promises();
+}
+
+#[test]
+fn trading_back_and_forth_cannot_drain_the_fund() {
+    let w = funded();
+    let start = w.book().net_assets;
+    let reviewer = &w.roles.reviewer;
+    // The desk keeps 0.1% of each trade, and the two who sign keep trading.
+    let mut trades = 0;
+    loop {
+        let units = w.book().units.get_unchecked(0);
+        let (purpose, amount) = match units {
+            0 => (Purpose::Buy(0), 450 * UNIT),
+            _ => (Purpose::Sell(0), units),
+        };
+        let number = w.propose(purpose, amount);
+        match w.fund.try_approve_payment(reviewer, &number) {
+            Ok(_) => trades += 1,
+            refusal => {
+                refused!(refusal, OverCostCap);
+                break;
+            }
+        }
+        assert!(trades < 100, "nothing stops them");
+    }
+    assert!(trades > 20, "ordinary trading is not in the way");
+    assert!(w.book().spent <= start / 100);
+    let worth = w.price_period().nav;
+    assert!(worth >= start - start / 100 - UNIT / 1_000);
+    // The next NAV starts a new count.
+    assert_eq!(w.book().spent, 0);
+}
+
+#[test]
+fn the_books_can_be_held_against_the_ledger() {
+    let w = funded();
+    w.pay(Purpose::Buy(0), 350 * UNIT);
+    let ben = w.investor(50);
+    w.fund.subscribe(&ben, &(50 * UNIT));
+    StellarAssetClient::new(&w.e, &w.dollar.address).mint(&w.fund.address, &UNIT);
+    let found = w.fund.reserves();
+    let dollars = found.get_unchecked(0);
+    assert_eq!(dollars.token, w.dollar.address);
+    assert_eq!(dollars.in_books, 700 * UNIT);
+    assert_eq!(
+        dollars.in_contract,
+        701 * UNIT,
+        "a gift is not in the books"
+    );
+    let gold = found.get_unchecked(1);
+    assert_eq!(gold.in_books, gold.in_contract);
+    assert_eq!(found.len(), 3);
 }

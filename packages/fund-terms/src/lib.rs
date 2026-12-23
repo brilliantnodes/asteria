@@ -28,8 +28,11 @@ pub struct Terms {
     /// Price of one share while none are in issue.
     pub first_price: i128,
     pub min_subscription: i128,
-    /// How long a dealing period stays open, in seconds.
+    /// How long a dealing period stays open, in seconds. After that anyone may close it.
     pub period: u64,
+    /// The administrator may not close a period sooner than this, in seconds. Rushing
+    /// through periods would get around the redemption gate.
+    pub min_period: u64,
     /// How far a proposed price may be from the feed. 100 is 1%.
     pub tolerance_bps: u32,
     /// A feed price older than this many seconds counts as silent.
@@ -42,8 +45,9 @@ pub struct Terms {
     pub gate_max_wait: u32,
     /// Largest part of the fund one asset may be, measured after a purchase.
     pub max_holding_bps: u32,
-    /// Most that may be spent on expenses between two NAVs, as a share of NAV.
-    pub expense_cap_bps: u32,
+    /// Most that expenses and trading costs may add up to between two NAVs, as a share of
+    /// the fund. This is all that a manager and a reviewer acting together could waste.
+    pub cost_cap_bps: u32,
     /// Management fee a year.
     pub fee_bps: u32,
     /// Longest a wallet approval may last, in seconds.

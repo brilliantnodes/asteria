@@ -10,6 +10,13 @@ use crate::store::{self, Key};
 use crate::types::*;
 
 const WHOLE: u32 = 10_000; // 100% in basis points
+/// Most assets, payees or lists the terms may name, so that a NAV always fits in one
+/// transaction.
+const MOST: u32 = 8;
+/// Longest any waiting time in the terms may be, so that no date can ever overflow.
+const TEN_YEARS: u64 = 10 * 365 * 24 * 60 * 60;
+/// Most decimals a price feed may have. Reflector has fourteen.
+const MOST_DECIMALS: u32 = 18;
 
 pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     if !are_sound(e, &terms) {
@@ -19,8 +26,16 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     let clash = outsiders
         .iter()
         .any(|who| people::role_of(&roles, who).is_some());
-    if clash || !people::are_distinct(&roles) {
+    let paid = terms
+        .payees
+        .iter()
+        .any(|who| people::role_of(&roles, &who).is_some());
+    if clash || paid || !people::are_distinct(&roles) {
         return Err(Error::RolesNotDistinct);
+    }
+    let decimals = FeedClient::new(e, &terms.feed).decimals();
+    if decimals > MOST_DECIMALS {
+        return Err(Error::BadTerms);
     }
     take_over_share(e, &terms)?;
 
@@ -36,7 +51,7 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         shares: 0,
         fees_due: 0,
         fees_until: e.ledger().timestamp(),
-        last_nav: 0,
+        net_assets: 0,
         spent: 0,
         open_period: 1,
         priced: 0,
@@ -46,7 +61,6 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         steps: 0,
         seal: BytesN::from_array(e, &[0; 32]),
     };
-    let decimals = FeedClient::new(e, &terms.feed).decimals();
     store::put(e, &Key::FeedDecimals, &decimals);
     store::put(e, &Key::Terms, &terms);
     store::put(e, &Key::Roles, &roles);
@@ -65,6 +79,13 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
 }
 
 fn are_sound(e: &Env, terms: &Terms) -> bool {
+    let times = [
+        terms.period,
+        terms.price_max_age,
+        terms.max_approval,
+        terms.stall,
+        terms.key_notice,
+    ];
     let mut tokens = Vec::from_array(e, [terms.currency.clone(), terms.share.clone()]);
     let mut assets_differ = terms.currency != terms.share;
     for asset in terms.assets.iter() {
@@ -72,21 +93,20 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
         tokens.push_back(asset.token);
     }
     assets_differ
-        && !terms.name.is_empty()
-        && !terms.assets.is_empty()
-        && !terms.required_lists.is_empty()
+        && people::check_reason(&terms.name).is_ok()
+        && times.iter().all(|time| (1..=TEN_YEARS).contains(time))
+        && (1..=MOST).contains(&terms.assets.len())
+        && (1..=MOST).contains(&terms.required_lists.len())
+        && terms.payees.len() <= MOST
         && terms.first_price > 0
         && terms.min_subscription > 0
         && terms.gate_floor >= 0
         && terms.gate_max_wait > 0
-        && terms.period > 0
-        && terms.price_max_age > 0
-        && terms.max_approval > 0
-        && terms.stall > 0
+        && terms.min_period <= terms.period
         && terms.tolerance_bps < WHOLE
         && (1..=WHOLE).contains(&terms.gate_bps)
         && (1..=WHOLE).contains(&terms.max_holding_bps)
-        && terms.expense_cap_bps < WHOLE
+        && terms.cost_cap_bps < WHOLE
         && terms.fee_bps < WHOLE
 }
 

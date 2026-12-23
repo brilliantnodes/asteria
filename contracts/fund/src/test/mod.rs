@@ -15,7 +15,7 @@ mod screening;
 
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, EnvTestConfig, IssuerFlags, Ledger, StellarAssetContract},
+    testutils::{Address as _, EnvTestConfig, IssuerFlags, Ledger, Register, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
     vec, Address, BytesN, Env, Map, String, Symbol, Vec,
 };
@@ -119,13 +119,14 @@ pub fn plan() -> Plan {
         first_price: 10 * UNIT,
         min_subscription: 10 * UNIT,
         period: PERIOD,
+        min_period: 0,
         tolerance_bps: 100,
         price_max_age: 900,
         gate_bps: 1_000,
         gate_floor: 10 * UNIT,
         gate_max_wait: 12,
         max_holding_bps: 5_000,
-        expense_cap_bps: 100,
+        cost_cap_bps: 100,
         fee_bps: 100,
         max_approval: 365 * DAY,
         stall: 7 * DAY,
@@ -147,8 +148,23 @@ pub fn plan() -> Plan {
     }
 }
 
+const COMPILED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../target/wasm32v1-none/release/fund.wasm"
+);
+
 impl Plan {
     pub fn open(self) -> World {
+        self.open_with(Fund)
+    }
+
+    /// Runs the compiled contract, to measure what a call really costs.
+    pub fn open_compiled(self) -> World {
+        let code = std::fs::read(COMPILED).expect("run `stellar contract build` first");
+        self.open_with(code.as_slice())
+    }
+
+    fn open_with<'a>(self, contract: impl Register + 'a) -> World {
         let Plan {
             e,
             address,
@@ -156,7 +172,7 @@ impl Plan {
             roles,
         } = self;
         StellarAssetClient::new(&e, &terms.share).set_admin(&address);
-        e.register_at(&address, Fund, (terms.clone(), roles.clone()));
+        e.register_at(&address, contract, (terms.clone(), roles.clone()));
         World {
             fund: FundClient::new(&e, &address),
             feed: TestFeedClient::new(&e, &terms.feed),
@@ -222,13 +238,14 @@ impl World {
     /// A new wallet with this many dollars, screened and approved for a year.
     pub fn investor(&self, dollars: i128) -> Address {
         let wallet = self.stranger(dollars);
-        self.fund.ask_screening(&wallet, &self.text("Ada Example"));
+        let request = self.fund.ask_screening(&wallet, &self.text("Ada Example"));
         let lists = self.post_lists();
         let agent = &self.roles.agent;
-        self.fund.recommend(agent, &wallet, &self.print(9), &lists);
+        self.fund
+            .recommend(agent, &wallet, &request, &self.print(9), &lists);
         let until = self.now() + 365 * DAY;
         self.fund
-            .decide(&self.roles.officer, &wallet, &true, &until);
+            .decide(&self.roles.officer, &wallet, &request, &true, &until);
         wallet
     }
 
@@ -241,7 +258,8 @@ impl World {
         self.close();
         let prices = vec![&self.e, GOLD, EURO];
         self.fund.propose_nav(&self.roles.administrator, &prices);
-        self.fund.approve_nav(&self.roles.reviewer)
+        self.fund
+            .approve_nav(&self.roles.reviewer, &self.waiting_nav())
     }
 
     /// An investor who has put this much in and collected the shares.
@@ -262,6 +280,11 @@ impl World {
         let memo = self.text("test");
         let manager = &self.roles.manager;
         self.fund.propose_payment(manager, &purpose, &amount, &memo)
+    }
+
+    /// The amount of the NAV that waits for a signature, or zero.
+    pub fn waiting_nav(&self) -> i128 {
+        self.fund.nav_waiting().map_or(0, |proposal| proposal.nav)
     }
 
     pub fn book(&self) -> crate::Book {

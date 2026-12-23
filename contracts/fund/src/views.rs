@@ -30,6 +30,27 @@ pub fn factsheet(e: &Env) -> Factsheet {
     }
 }
 
+/// The books next to the balances the contract really has, for every token.
+///
+/// The contract can hold more than its books say, because anyone can send it a token. It
+/// must never hold less.
+pub fn reserves(e: &Env) -> Vec<Reserve> {
+    let terms = store::terms(e);
+    let book = store::book(e);
+    let fund = e.current_contract_address();
+    let reserve = |token: Address, in_books| Reserve {
+        in_contract: TokenClient::new(e, &token).balance(&fund),
+        token,
+        in_books,
+    };
+    let dollars = book.cash + book.waiting + book.owed;
+    let mut found = Vec::from_array(e, [reserve(terms.currency, dollars)]);
+    for (asset, units) in terms.assets.iter().zip(book.units.iter()) {
+        found.push_back(reserve(asset.token, units));
+    }
+    found
+}
+
 /// The price of one share at the latest NAV.
 fn share_price(e: &Env, terms: &Terms, book: &Book) -> i128 {
     store::nav(e, book.priced).map_or(terms.first_price, |nav| nav.share_price)

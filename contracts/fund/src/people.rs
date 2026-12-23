@@ -52,12 +52,30 @@ pub fn are_distinct(roles: &Roles) -> bool {
         .all(|role| role_of(roles, &holder(roles, role)) == Some(role))
 }
 
+/// Longest name, memo or reason the fund keeps, in bytes.
+const MAX_TEXT: u32 = 200;
+/// Most sanctions lists one screening may name.
+const MAX_LISTS: u32 = 20;
+
+pub fn check_text(text: &String) -> Result<(), Error> {
+    (text.len() <= MAX_TEXT).then_some(()).ok_or(Error::BadText)
+}
+
+/// A reason has to say something.
+pub fn check_reason(reason: &String) -> Result<(), Error> {
+    if reason.is_empty() {
+        return Err(Error::BadText);
+    }
+    check_text(reason)
+}
+
 // ---- Screening ----
 
 /// The investor asks. The same signature opens their wallet to the share asset, which
 /// stays locked until the officer approves.
-pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<(), Error> {
+pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, Error> {
     investor.require_auth();
+    check_text(&name)?;
     let terms = store::terms(e);
     let insider = role_of(&store::roles(e), investor).is_some()
         || *investor == terms.desk
@@ -67,8 +85,10 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<(), Er
     }
 
     let mut file = store::wallet(e, investor).unwrap_or(WalletFile {
-        name: name.clone(),
+        name: String::from_str(e, ""),
         standing: Standing::Unknown,
+        request: 0,
+        asked_name: name.clone(),
         asked_at: 0,
         screened_at: 0,
         evidence: None,
@@ -81,12 +101,21 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<(), Er
         return Err(Error::WalletFrozen);
     }
     shares(e).trust(investor);
-    file.name = name;
+    file.request += 1;
+    file.asked_name = name;
     file.asked_at = e.ledger().timestamp();
     file.screened_at = 0;
     store::save(e, &Key::Wallet(investor.clone()), &file);
-    note(e, investor, "screening_asked", 0, Some(investor), None);
-    Ok(())
+    let request = file.request;
+    note(
+        e,
+        investor,
+        "screening_asked",
+        request,
+        Some(investor),
+        None,
+    );
+    Ok(request)
 }
 
 /// The agent publishes the fingerprint of an official list it is about to use.
@@ -118,38 +147,52 @@ pub fn recommend(
     e: &Env,
     caller: &Address,
     wallet: &Address,
+    request: u32,
     evidence: BytesN<32>,
     lists: Vec<u32>,
 ) -> Result<(), Error> {
     only(e, caller, Role::Agent)?;
-    let mut known = pending(e, wallet)?;
-    for name in store::terms(e).required_lists.iter() {
-        let latest: Option<u32> = store::load(e, &Key::LatestList(name));
-        if !latest.is_some_and(|number| lists.contains(number)) {
-            return Err(Error::ListsNotCurrent);
-        }
+    let mut known = pending(e, wallet, request)?;
+    let posted = 1..=store::book(e).lists;
+    if lists.len() > MAX_LISTS || lists.iter().any(|number| !posted.contains(&number)) {
+        return Err(Error::ListsNotCurrent);
     }
+    check_lists(e, &lists)?;
     known.screened_at = e.ledger().timestamp();
     known.evidence = Some(evidence);
     known.lists = lists;
     store::save(e, &Key::Wallet(wallet.clone()), &known);
-    note(e, caller, "screened", 0, Some(wallet), None);
+    note(e, caller, "screened", request, Some(wallet), None);
     Ok(())
 }
 
-/// The officer decides on a wallet that the agent has screened.
+/// A screening counts only if it used the latest version of every list the terms require.
+fn check_lists(e: &Env, used: &Vec<u32>) -> Result<(), Error> {
+    for name in store::terms(e).required_lists.iter() {
+        let latest: Option<u32> = store::load(e, &Key::LatestList(name));
+        if !latest.is_some_and(|number| used.contains(number)) {
+            return Err(Error::ListsNotCurrent);
+        }
+    }
+    Ok(())
+}
+
+/// The officer decides on a wallet that the agent has screened. If a newer list came out
+/// in the meantime, the wallet has to be screened again first.
 pub fn decide(
     e: &Env,
     caller: &Address,
     wallet: &Address,
+    request: u32,
     approve: bool,
     valid_until: u64,
 ) -> Result<(), Error> {
     only(e, caller, Role::Officer)?;
-    let file = pending(e, wallet)?;
+    let file = pending(e, wallet, request)?;
     if file.screened_at == 0 {
         return Err(Error::NotScreened);
     }
+    check_lists(e, &file.lists)?;
     settle_request(e, caller, wallet, file, approve, valid_until, None)
 }
 
@@ -158,18 +201,19 @@ pub fn decide_unscreened(
     e: &Env,
     caller: &Address,
     wallet: &Address,
+    request: u32,
     approve: bool,
     valid_until: u64,
     reason: String,
 ) -> Result<(), Error> {
     only(e, caller, Role::Officer)?;
-    let file = pending(e, wallet)?;
-    if reason.is_empty() {
-        return Err(Error::ReasonMissing);
-    }
+    let file = pending(e, wallet, request)?;
+    check_reason(&reason)?;
     settle_request(e, caller, wallet, file, approve, valid_until, Some(reason))
 }
 
+/// Refusing a wallet that already holds shares works like a freeze, until it asks again and
+/// is approved. An officer who only wants it to leave lets the old approval run out.
 fn settle_request(
     e: &Env,
     caller: &Address,
@@ -184,6 +228,7 @@ fn settle_request(
         return Err(Error::BadExpiry);
     }
     file.standing = if approve {
+        file.name = file.asked_name.clone();
         Standing::Approved
     } else {
         Standing::Refused
@@ -202,15 +247,13 @@ fn settle_request(
     } else {
         "wallet_refused"
     };
-    note(e, caller, what, 0, Some(wallet), reason);
+    note(e, caller, what, file.request, Some(wallet), reason);
     Ok(())
 }
 
 pub fn freeze(e: &Env, caller: &Address, wallet: &Address, reason: String) -> Result<(), Error> {
     only(e, caller, Role::Officer)?;
-    if reason.is_empty() {
-        return Err(Error::ReasonMissing);
-    }
+    check_reason(&reason)?;
     let mut file = store::wallet(e, wallet).ok_or(Error::WalletNotApproved)?;
     if file.standing != Standing::Approved {
         return Err(Error::WalletNotApproved);
@@ -248,11 +291,15 @@ fn lock(e: &Env, wallet: &Address) {
     }
 }
 
-/// The wallet's file, if it has a request that nobody has decided yet.
-fn pending(e: &Env, wallet: &Address) -> Result<WalletFile, Error> {
-    store::wallet(e, wallet)
+/// The wallet's file, if this request is the latest and nobody has decided on it yet.
+fn pending(e: &Env, wallet: &Address, request: u32) -> Result<WalletFile, Error> {
+    let file = store::wallet(e, wallet)
         .filter(|file| file.asked_at > 0 && file.standing != Standing::Frozen)
-        .ok_or(Error::NothingAsked)
+        .ok_or(Error::NothingAsked)?;
+    if file.request != request {
+        return Err(Error::RequestChanged);
+    }
+    Ok(file)
 }
 
 /// The wallet's file, if the officer approved it and has not frozen it since.
@@ -285,7 +332,7 @@ fn note(
 /// A role holder proposes a new key for another role. The agent has no say in this.
 pub fn propose_key(e: &Env, caller: &Address, role: Role, new_key: Address) -> Result<(), Error> {
     may_replace(e, caller, role)?;
-    if key_change(e).is_ok() {
+    if key_change(e).is_ok_and(|change| !has_lapsed(e, &change)) {
         return Err(Error::KeyChangeWaiting);
     }
     if !is_unused(e, &new_key) {
@@ -297,34 +344,41 @@ pub fn propose_key(e: &Env, caller: &Address, role: Role, new_key: Address) -> R
         proposed_by: caller.clone(),
         effective_at: 0,
     };
-    store::put(e, &Key::NewKey, &change);
+    store::put(e, &Key::Handover, &change);
     note(e, caller, "key_proposed", role as u32, Some(&new_key), None);
     Ok(())
 }
 
-/// A second role holder agrees, and the notice period starts.
-pub fn approve_key(e: &Env, caller: &Address) -> Result<(), Error> {
+/// A second role holder agrees to exactly this change, and the notice period starts.
+pub fn approve_key(e: &Env, caller: &Address, role: Role, new_key: Address) -> Result<(), Error> {
     let mut change = key_change(e)?;
     may_replace(e, caller, change.role)?;
+    if change.role != role || change.new_key != new_key {
+        return Err(Error::KeyChangeDiffers);
+    }
     if change.proposed_by == *caller || change.effective_at > 0 {
         return Err(Error::KeyChangeWaiting);
     }
     change.effective_at = e.ledger().timestamp() + store::terms(e).key_notice;
-    store::put(e, &Key::NewKey, &change);
+    store::put(e, &Key::Handover, &change);
     note(e, caller, "key_approved", change.role as u32, None, None);
     Ok(())
 }
 
 /// The present holder of the role can stop the change until it takes effect, so two
-/// others cannot quietly push out someone who still has their key.
+/// others cannot quietly push out someone who still has their key. Before a second person
+/// has agreed, any role holder can clear the change away.
 pub fn object_key(e: &Env, caller: &Address) -> Result<(), Error> {
-    caller.require_auth();
     let change = key_change(e)?;
     let present = holder(&store::roles(e), change.role);
-    if *caller != present && *caller != change.proposed_by {
+    if *caller == present || *caller == change.proposed_by {
+        caller.require_auth();
+    } else if change.effective_at == 0 {
+        may_replace(e, caller, change.role)?;
+    } else {
         return Err(Error::NotARoleHolder);
     }
-    e.storage().instance().remove(&Key::NewKey);
+    e.storage().instance().remove(&Key::Handover);
     note(e, caller, "key_stopped", change.role as u32, None, None);
     Ok(())
 }
@@ -335,6 +389,9 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
     change.new_key.require_auth();
     if change.effective_at == 0 || e.ledger().timestamp() < change.effective_at {
         return Err(Error::NoticeNotOver);
+    }
+    if has_lapsed(e, &change) {
+        return Err(Error::NoKeyChange);
     }
     // The address may have asked to invest, or taken another role, during the notice.
     if !is_unused(e, &change.new_key) {
@@ -350,15 +407,22 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
     };
     *seat = change.new_key.clone();
     store::put(e, &Key::Roles, &roles);
-    e.storage().instance().remove(&Key::NewKey);
+    e.storage().instance().remove(&Key::Handover);
     let role = change.role as u32;
     note(e, &change.new_key, "key_replaced", role, None, None);
     Ok(())
 }
 
 fn key_change(e: &Env) -> Result<KeyChange, Error> {
-    let waiting = e.storage().instance().get(&Key::NewKey);
+    let waiting = e.storage().instance().get(&Key::Handover);
     waiting.ok_or(Error::NoKeyChange)
+}
+
+/// A new key that does not sign within one more notice period loses its turn, so an
+/// abandoned change cannot block the next one.
+fn has_lapsed(e: &Env, change: &KeyChange) -> bool {
+    let last_call = change.effective_at + store::terms(e).key_notice;
+    change.effective_at > 0 && e.ledger().timestamp() > last_call
 }
 
 /// A role holder may act on any role but their own. The agent may not act at all.
@@ -374,6 +438,7 @@ fn is_unused(e: &Env, key: &Address) -> bool {
     let terms = store::terms(e);
     role_of(&store::roles(e), key).is_none()
         && store::wallet(e, key).is_none()
+        && !terms.payees.contains(key)
         && *key != terms.desk
         && *key != e.current_contract_address()
 }

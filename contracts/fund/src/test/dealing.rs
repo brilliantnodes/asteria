@@ -51,7 +51,7 @@ fn everyone_in_a_period_deals_at_one_price() {
     w.set_prices(GOLD * 12 / 10, EURO);
     let prices = vec![&w.e, GOLD * 12 / 10, EURO];
     w.fund.propose_nav(&w.roles.administrator, &prices);
-    let nav = w.fund.approve_nav(&w.roles.reviewer);
+    let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
     assert!(nav.share_price > 10 * UNIT);
 
     assert_eq!(w.fund.collect(&ben, &early), w.fund.collect(&cyd, &late));
@@ -229,7 +229,7 @@ fn a_stalled_fund_gives_orders_back() {
     let nav = w
         .fund
         .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
-    w.fund.approve_nav(&w.roles.reviewer);
+    w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
     assert_eq!(nav.shares, w.book().shares);
     refused!(w.fund.try_collect(&ben, &buy), OrderFinished);
     w.check_promises();
@@ -278,4 +278,19 @@ fn a_statement_shows_the_latest_orders_first() {
     assert_eq!(page.notes.get_unchecked(0).number, order);
     let empty = w.fund.statement(&w.stranger(0));
     assert_eq!((empty.shares, empty.notes.len()), (0, 0));
+}
+
+#[test]
+fn periods_cannot_be_rushed() {
+    let mut plan = plan();
+    plan.terms.min_period = DAY;
+    let w = plan.open();
+    let admin = &w.roles.administrator;
+    refused!(w.fund.try_close_period(admin), PeriodNotOver);
+    w.pass(DAY - 1);
+    refused!(w.fund.try_close_period(admin), PeriodNotOver);
+    w.pass(1);
+    let anyone = w.stranger(0);
+    refused!(w.fund.try_close_period(&anyone), PeriodNotOver);
+    w.fund.close_period(admin);
 }

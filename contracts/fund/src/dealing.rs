@@ -165,14 +165,19 @@ fn hand_back(
 }
 
 /// Closes the open period and opens the next one at once, so nobody is shut out.
-/// The administrator may do this at any time, and anyone may once the time is up.
+/// The administrator may do this after a minimum time, and anyone once the period is over.
 pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
     caller.require_auth();
     let now = e.ledger().timestamp();
     let mut book = store::book(e);
     let mut period = store::period(e, book.open_period);
-    let overdue = now >= period.opened_at + store::terms(e).period;
-    if !overdue && *caller != store::roles(e).administrator {
+    let terms = store::terms(e);
+    let open_for = if *caller == store::roles(e).administrator {
+        terms.min_period
+    } else {
+        terms.period
+    };
+    if now < period.opened_at + open_for {
         return Err(Error::PeriodNotOver);
     }
     if period.number != book.priced + 1 {

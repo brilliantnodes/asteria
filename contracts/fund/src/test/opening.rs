@@ -33,6 +33,10 @@ fn one_person_cannot_hold_two_roles() {
     assert!(!opens(|p| p.roles.agent = p.roles.officer.clone()));
     assert!(!opens(|p| p.roles.manager = p.terms.desk.clone()));
     assert!(!opens(|p| p.roles.manager = p.address.clone()));
+    assert!(!opens(|p| p
+        .terms
+        .payees
+        .push_back(p.roles.manager.clone())));
 }
 
 #[test]
@@ -67,6 +71,10 @@ fn unsound_terms_are_refused() {
     assert!(!opens(|p| p.terms.first_price = 0));
     assert!(!opens(|p| p.terms.min_subscription = 0));
     assert!(!opens(|p| p.terms.period = 0));
+    assert!(!opens(|p| p.terms.period = u64::MAX));
+    assert!(!opens(|p| p.terms.min_period = p.terms.period + 1));
+    assert!(!opens(|p| p.terms.stall = u64::MAX));
+    assert!(!opens(|p| p.terms.key_notice = 0));
     assert!(!opens(|p| p.terms.gate_bps = 0));
     assert!(!opens(|p| p.terms.gate_bps = 10_001));
     assert!(!opens(|p| p.terms.tolerance_bps = 10_000));

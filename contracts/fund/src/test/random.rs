@@ -100,7 +100,7 @@ impl Game {
             7 => {
                 let who = self.caller(&r.reviewer);
                 // A proposal the market has left behind is sent back, or it would stay.
-                ok(fund.try_approve_nav(&who)) || {
+                ok(fund.try_approve_nav(&who, &self.w.waiting_nav())) || {
                     let _ = fund.try_reject_nav(&who, &memo);
                     false
                 }
@@ -145,11 +145,11 @@ impl Game {
         let w = &self.w;
         let file = w.fund.wallet(investor).unwrap();
         if file.valid_until < w.now() && file.standing == Standing::Approved {
-            w.fund.ask_screening(investor, &file.name);
+            let request = w.fund.ask_screening(investor, &file.name);
             let (until, why) = (w.now() + 365 * DAY, w.text("Renewed"));
             let officer = &w.roles.officer;
             w.fund
-                .decide_unscreened(officer, investor, &true, &until, &why);
+                .decide_unscreened(officer, investor, &request, &true, &until, &why);
         }
     }
 
@@ -254,7 +254,7 @@ fn leave(game: Game) {
             .fund
             .propose_nav(&r.administrator, &vec![&w.e, gold, EURO]);
         assert!(!nav.feed_silent);
-        w.fund.approve_nav(&r.reviewer);
+        w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
     };
     let collect_all = |w: &World| {
         for who in &investors {

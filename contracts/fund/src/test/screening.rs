@@ -9,7 +9,8 @@ fn ask_screen_decide() {
     let ada = w.stranger(100);
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     let lists = w.post_lists();
-    w.fund.recommend(&w.roles.agent, &ada, &w.print(9), &lists);
+    w.fund
+        .recommend(&w.roles.agent, &ada, &1, &w.print(9), &lists);
 
     let file = w.fund.wallet(&ada).unwrap();
     assert_eq!(
@@ -20,7 +21,7 @@ fn ask_screen_decide() {
     assert_eq!(file.lists, lists);
 
     let until = w.now() + 30 * DAY;
-    w.fund.decide(&w.roles.officer, &ada, &true, &until);
+    w.fund.decide(&w.roles.officer, &ada, &1, &true, &until);
     let file = w.fund.wallet(&ada).unwrap();
     assert_eq!(file.standing, Standing::Approved);
     assert_eq!(file.valid_until, until);
@@ -33,14 +34,16 @@ fn only_the_officer_decides() {
     let ada = w.stranger(100);
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     let lists = w.post_lists();
-    w.fund.recommend(&w.roles.agent, &ada, &w.print(9), &lists);
+    w.fund
+        .recommend(&w.roles.agent, &ada, &1, &w.print(9), &lists);
     let until = w.now() + DAY;
     let r = &w.roles;
     for who in [&r.agent, &r.manager, &r.administrator, &r.reviewer, &ada] {
-        refused!(w.fund.try_decide(who, &ada, &true, &until), NotOfficer);
+        refused!(w.fund.try_decide(who, &ada, &1, &true, &until), NotOfficer);
         let why = w.text("because");
         refused!(
-            w.fund.try_decide_unscreened(who, &ada, &true, &until, &why),
+            w.fund
+                .try_decide_unscreened(who, &ada, &1, &true, &until, &why),
             NotOfficer
         );
         refused!(w.fund.try_freeze(who, &ada, &why), NotOfficer);
@@ -57,10 +60,13 @@ fn a_role_needs_its_own_signature() {
     // Naming the officer without the officer's signature gets nowhere.
     let attempt = w
         .fund
-        .try_decide(&w.roles.officer, &ada, &true, &(w.now() + 1));
+        .try_decide(&w.roles.officer, &ada, &1, &true, &(w.now() + 1));
     assert!(attempt.is_err());
     assert!(w.fund.try_close_period(&w.roles.administrator).is_err());
-    assert!(w.fund.try_approve_nav(&w.roles.reviewer).is_err());
+    assert!(w
+        .fund
+        .try_approve_nav(&w.roles.reviewer, &w.waiting_nav())
+        .is_err());
     assert!(w.fund.try_subscribe(&ada, &UNIT).is_err());
 }
 
@@ -86,18 +92,22 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
     let officer = &w.roles.officer;
     let until = w.now() + DAY;
     refused!(
-        w.fund.try_decide(officer, &ada, &true, &until),
+        w.fund.try_decide(officer, &ada, &1, &true, &until),
         NothingAsked
     );
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
-    refused!(w.fund.try_decide(officer, &ada, &true, &until), NotScreened);
+    refused!(
+        w.fund.try_decide(officer, &ada, &1, &true, &until),
+        NotScreened
+    );
     refused!(
         w.fund
-            .try_decide_unscreened(officer, &ada, &true, &until, &w.text("")),
-        ReasonMissing
+            .try_decide_unscreened(officer, &ada, &1, &true, &until, &w.text("")),
+        BadText
     );
     let why = w.text("Agent offline, checked by hand");
-    w.fund.decide_unscreened(officer, &ada, &true, &until, &why);
+    w.fund
+        .decide_unscreened(officer, &ada, &1, &true, &until, &why);
     let last = w.fund.trail(officer, &1).get_unchecked(0);
     assert_eq!(last.note, Some(why));
     assert_eq!(last.wallet, Some(ada));
@@ -112,7 +122,7 @@ fn screening_needs_the_current_lists() {
     let file = w.print(9);
     let none = vec![&w.e];
     refused!(
-        w.fund.try_recommend(agent, &ada, &file, &none),
+        w.fund.try_recommend(agent, &ada, &1, &file, &none),
         ListsNotCurrent
     );
     let old = w.post_lists();
@@ -120,11 +130,11 @@ fn screening_needs_the_current_lists() {
         .fund
         .post_list(agent, &symbol_short!("UN"), &1_001, &w.print(3));
     refused!(
-        w.fund.try_recommend(agent, &ada, &file, &old),
+        w.fund.try_recommend(agent, &ada, &1, &file, &old),
         ListsNotCurrent
     );
     let current = vec![&w.e, old.get_unchecked(0), newer];
-    w.fund.recommend(agent, &ada, &file, &current);
+    w.fund.recommend(agent, &ada, &1, &file, &current);
 }
 
 #[test]
@@ -135,12 +145,13 @@ fn only_the_agent_records_screenings() {
     let lists = w.post_lists();
     let (file, name) = (w.print(9), symbol_short!("UN"));
     for who in [&w.roles.officer, &w.roles.manager, &ada] {
-        refused!(w.fund.try_recommend(who, &ada, &file, &lists), NotAgent);
+        refused!(w.fund.try_recommend(who, &ada, &1, &file, &lists), NotAgent);
         refused!(w.fund.try_post_list(who, &name, &1, &file), NotAgent);
     }
     let nobody = w.stranger(0);
     refused!(
-        w.fund.try_recommend(&w.roles.agent, &nobody, &file, &lists),
+        w.fund
+            .try_recommend(&w.roles.agent, &nobody, &1, &file, &lists),
         NothingAsked
     );
 }
@@ -154,7 +165,8 @@ fn an_unapproved_wallet_cannot_invest() {
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     refused!(w.fund.try_subscribe(&ada, &sum), WalletNotApproved);
     let (officer, why) = (&w.roles.officer, w.text("No"));
-    w.fund.decide_unscreened(officer, &ada, &false, &0, &why);
+    w.fund
+        .decide_unscreened(officer, &ada, &1, &false, &0, &why);
     assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Refused);
     refused!(w.fund.try_subscribe(&ada, &sum), WalletNotApproved);
 }
@@ -199,12 +211,13 @@ fn an_approval_has_an_end() {
     for until in [w.now(), w.now() + 366 * DAY] {
         refused!(
             w.fund
-                .try_decide_unscreened(officer, &ada, &true, &until, &why),
+                .try_decide_unscreened(officer, &ada, &1, &true, &until, &why),
             BadExpiry
         );
     }
     let until = w.now() + 40 * DAY;
-    w.fund.decide_unscreened(officer, &ada, &true, &until, &why);
+    w.fund
+        .decide_unscreened(officer, &ada, &1, &true, &until, &why);
     let order = w.fund.subscribe(&ada, &(20 * UNIT));
     w.price_period();
     w.pass(41 * DAY);
@@ -224,7 +237,7 @@ fn a_frozen_wallet_can_do_nothing_until_unfrozen() {
     let order = w.fund.redeem(&ada, &UNIT);
     w.price_period();
     let officer = &w.roles.officer;
-    refused!(w.fund.try_freeze(officer, &ada, &w.text("")), ReasonMissing);
+    refused!(w.fund.try_freeze(officer, &ada, &w.text("")), BadText);
     w.fund.freeze(officer, &ada, &w.text("New list entry"));
 
     let name = w.text("Ada Example");
@@ -291,4 +304,97 @@ fn the_seal_proves_that_the_history_is_complete() {
 
     steps[3].note = Some(w.text("changed"));
     assert_ne!(seal(&steps), book.seal.to_array());
+}
+
+#[test]
+fn nobody_can_change_their_name_after_being_screened() {
+    let w = World::new();
+    let ada = w.stranger(100);
+    let (agent, officer) = (&w.roles.agent, &w.roles.officer);
+    let until = w.now() + DAY;
+    let first = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let lists = w.post_lists();
+    w.fund.recommend(agent, &ada, &first, &w.print(9), &lists);
+
+    // She asks again under another name just before the officer signs.
+    let second = w.fund.ask_screening(&ada, &w.text("Listed Example"));
+    assert_eq!((first, second), (1, 2));
+    refused!(
+        w.fund.try_decide(officer, &ada, &first, &true, &until),
+        RequestChanged
+    );
+    refused!(
+        w.fund
+            .try_recommend(agent, &ada, &first, &w.print(9), &lists),
+        RequestChanged
+    );
+    refused!(
+        w.fund.try_decide(officer, &ada, &second, &true, &until),
+        NotScreened
+    );
+}
+
+#[test]
+fn an_approved_name_stays_until_the_officer_decides_on_a_new_one() {
+    let w = World::new();
+    let ada = w.investor(100);
+    let request = w.fund.ask_screening(&ada, &w.text("Ada Married"));
+    let file = w.fund.wallet(&ada).unwrap();
+    assert_eq!(file.name, w.text("Ada Example"));
+    assert_eq!(file.asked_name, w.text("Ada Married"));
+    let (officer, why) = (&w.roles.officer, w.text("Saw the certificate"));
+    let until = w.now() + DAY;
+    w.fund
+        .decide_unscreened(officer, &ada, &request, &true, &until, &why);
+    assert_eq!(w.fund.wallet(&ada).unwrap().name, w.text("Ada Married"));
+}
+
+#[test]
+fn a_newer_list_means_a_new_screening() {
+    let w = World::new();
+    let ada = w.stranger(100);
+    let (agent, officer) = (&w.roles.agent, &w.roles.officer);
+    let until = w.now() + DAY;
+    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let old = w.post_lists();
+    w.fund.recommend(agent, &ada, &request, &w.print(9), &old);
+    let new = w.post_lists();
+    refused!(
+        w.fund.try_decide(officer, &ada, &request, &true, &until),
+        ListsNotCurrent
+    );
+    w.fund.recommend(agent, &ada, &request, &w.print(9), &new);
+    w.fund.decide(officer, &ada, &request, &true, &until);
+}
+
+#[test]
+fn a_screening_names_only_lists_that_were_posted() {
+    let w = World::new();
+    let ada = w.stranger(100);
+    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    for made_up in [0, 3] {
+        let mut lists = w.post_lists();
+        lists.push_back(w.book().lists * made_up);
+        refused!(
+            w.fund
+                .try_recommend(&w.roles.agent, &ada, &request, &w.print(9), &lists),
+            ListsNotCurrent
+        );
+    }
+}
+
+#[test]
+fn texts_have_a_limit() {
+    let w = World::new();
+    let ada = w.stranger(100);
+    let long = std::string::String::from("x").repeat(201);
+    refused!(w.fund.try_ask_screening(&ada, &w.text(&long)), BadText);
+    w.fund.ask_screening(&ada, &w.text(&long[1..]));
+    let manager = &w.roles.manager;
+    let fee = crate::Purpose::Fee;
+    refused!(
+        w.fund
+            .try_propose_payment(manager, &fee, &UNIT, &w.text(&long)),
+        BadText
+    );
 }

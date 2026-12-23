@@ -30,8 +30,9 @@ pub struct Book {
     pub shares: i128,
     pub fees_due: i128,
     pub fees_until: u64,
-    pub last_nav: i128,
-    /// Expenses paid since the last NAV.
+    /// What the fund was worth once the latest period had been dealt.
+    pub net_assets: i128,
+    /// Expenses and trading costs since then.
     pub spent: i128,
     /// The period taking orders now.
     pub open_period: u32,
@@ -62,9 +63,15 @@ pub enum Standing {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WalletFile {
+    /// The name the officer approved. Empty until then.
     pub name: String,
     pub standing: Standing,
-    /// When a request that is still undecided was made. Zero if there is none.
+    /// How many times this wallet has asked. The agent and the officer name the request
+    /// they mean, so nobody can swap in another name after being screened.
+    pub request: u32,
+    /// The name given in the latest request.
+    pub asked_name: String,
+    /// When the latest request was made. Zero once it has been decided.
     pub asked_at: u64,
     /// When the agent screened that request. Zero if it has not.
     ///
@@ -257,6 +264,15 @@ pub struct Factsheet {
     pub to_price: u32,
     pub nav_waiting: bool,
     pub share_price: i128,
+}
+
+/// One token: what the books say, and what the contract really holds.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Reserve {
+    pub token: Address,
+    pub in_books: i128,
+    pub in_contract: i128,
 }
 
 /// The contract note for one order, worked out from the order and its period.

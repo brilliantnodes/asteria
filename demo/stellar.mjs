@@ -123,6 +123,10 @@ export async function feedPrice(who, feed, symbol) {
   return found.price;
 }
 
+/** A map keyed by addresses, in the byte order that Stellar insists on. */
+export const byAddress = (entries) => new Map(entries.sort(([a], [b]) =>
+  Buffer.compare(new Address(a).toBuffer(), new Address(b).toBuffer())));
+
 /** Creates test money. Only the asset's issuer can do this. */
 export const mintTo = (issuer, asset, address, amount) => act(issuer, new Contract(asset).call(
   "mint", new Address(address).toScVal(), nativeToScVal(amount, { type: "i128" }),

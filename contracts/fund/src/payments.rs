@@ -37,6 +37,7 @@ pub fn propose(
     if amount <= 0 {
         return Err(Error::BadAmount);
     }
+    people::check_text(&memo)?;
     check_purpose(&store::terms(e), &purpose)?;
     let mut book = store::book(e);
     book.payments += 1;
@@ -83,9 +84,7 @@ pub fn withdraw(e: &Env, caller: &Address, number: u32) -> Result<(), Error> {
 pub fn decline(e: &Env, caller: &Address, number: u32, reason: String) -> Result<(), Error> {
     people::only(e, caller, Role::Reviewer)?;
     let payment = waiting(e, number)?;
-    if reason.is_empty() {
-        return Err(Error::ReasonMissing);
-    }
+    people::check_reason(&reason)?;
     let mut book = store::book(e);
     let status = PaymentStatus::Declined;
     finish(e, &mut book, caller, number, payment, status, Some(reason));
@@ -106,11 +105,7 @@ pub fn approve(e: &Env, caller: &Address, number: u32) -> Result<Payment, Error>
         Purpose::Buy(asset) => payment.received = buy(e, &terms, &mut book, *asset, amount)?,
         Purpose::Sell(asset) => payment.received = sell(e, &terms, &mut book, *asset, amount)?,
         Purpose::Expense(payee) => {
-            let cap = part(e, book.last_nav, terms.expense_cap_bps);
-            if book.spent + amount > cap {
-                return Err(Error::OverExpenseCap);
-            }
-            book.spent += amount;
+            bear_cost(e, &terms, &mut book, amount)?;
             pay(e, &terms, &mut book, payee, amount)?;
         }
         Purpose::Fee => {
@@ -169,6 +164,18 @@ fn spend_cash(book: &mut Book, amount: i128) -> Result<(), Error> {
     Ok(())
 }
 
+/// Counts an expense, or what a trade lost against the feed, towards the period's limit.
+///
+/// Without this, a manager and a reviewer working with the desk could trade back and forth
+/// and lose a little each time until nothing is left.
+fn bear_cost(e: &Env, terms: &Terms, book: &mut Book, cost: i128) -> Result<(), Error> {
+    book.spent += cost;
+    if book.spent > part(e, book.net_assets, terms.cost_cap_bps) {
+        return Err(Error::OverCostCap);
+    }
+    Ok(())
+}
+
 fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Result<i128, Error> {
     spend_cash(book, dollars)?;
     let token = &terms.assets.get_unchecked(asset).token;
@@ -178,9 +185,7 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
 
     let scale = feed::scale(e);
     let price = price_of(e, terms, asset)?;
-    if mul_div(e, units, price, scale) < least(e, terms, dollars) {
-        return Err(Error::UnfairExchange);
-    }
+    check_exchange(e, terms, book, dollars, mul_div(e, units, price, scale))?;
     let mut whole = book.cash;
     for (i, units) in book
         .units
@@ -207,9 +212,7 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
     book.cash += dollars;
 
     let worth = mul_div(e, units, price_of(e, terms, asset)?, feed::scale(e));
-    if dollars < least(e, terms, worth) {
-        return Err(Error::UnfairExchange);
-    }
+    check_exchange(e, terms, book, worth, dollars)?;
     Ok(dollars)
 }
 
@@ -219,9 +222,19 @@ fn price_of(e: &Env, terms: &Terms, asset: u32) -> Result<i128, Error> {
     Ok(found.price)
 }
 
-/// The least the fund accepts for something worth this much.
-fn least(e: &Env, terms: &Terms, worth: i128) -> i128 {
-    worth - part(e, worth, terms.tolerance_bps)
+/// Compares what the fund gave with what it got, both in dollars at the feed's price.
+fn check_exchange(
+    e: &Env,
+    terms: &Terms,
+    book: &mut Book,
+    gave: i128,
+    got: i128,
+) -> Result<(), Error> {
+    let lost = (gave - got).max(0);
+    if lost > part(e, gave, terms.tolerance_bps) {
+        return Err(Error::UnfairExchange);
+    }
+    bear_cost(e, terms, book, lost)
 }
 
 /// Exchanges one token for another at the desk and returns what really arrived.

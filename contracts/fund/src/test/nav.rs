@@ -24,14 +24,20 @@ fn nobody_can_do_both_halves() {
     for who in [&r.reviewer, &r.manager, &r.officer, &r.agent] {
         refused!(w.fund.try_propose_nav(who, &fair), NotAdministrator);
     }
-    refused!(w.fund.try_approve_nav(&r.reviewer), NoNavWaiting);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
+        NoNavWaiting
+    );
     w.fund.propose_nav(&r.administrator, &fair);
     for who in [&r.administrator, &r.manager, &r.officer, &r.agent] {
-        refused!(w.fund.try_approve_nav(who), NotReviewer);
+        refused!(w.fund.try_approve_nav(who, &w.waiting_nav()), NotReviewer);
         refused!(w.fund.try_reject_nav(who, &w.text("no")), NotReviewer);
     }
-    w.fund.approve_nav(&r.reviewer);
-    refused!(w.fund.try_approve_nav(&r.reviewer), NoNavWaiting);
+    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
+        NoNavWaiting
+    );
 }
 
 #[test]
@@ -43,7 +49,7 @@ fn a_nav_needs_a_closed_period() {
     w.close();
     w.fund.propose_nav(admin, &fair);
     refused!(w.fund.try_propose_nav(admin, &fair), NavAlreadyWaiting);
-    w.fund.approve_nav(&w.roles.reviewer);
+    w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
     refused!(w.fund.try_propose_nav(admin, &fair), NothingToPrice);
 }
 
@@ -98,16 +104,23 @@ fn a_silent_feed_needs_a_third_signature() {
     w.feed.forget(&symbol_short!("XAU"));
     let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert!(nav.feed_silent);
-    refused!(w.fund.try_approve_nav(&r.reviewer), OfficerMustConfirm);
-    for who in [&r.administrator, &r.reviewer, &r.manager, &r.agent] {
-        refused!(w.fund.try_confirm_without_feed(who), NotOfficer);
-    }
-    w.fund.confirm_without_feed(&r.officer);
     refused!(
-        w.fund.try_confirm_without_feed(&r.officer),
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
+        OfficerMustConfirm
+    );
+    for who in [&r.administrator, &r.reviewer, &r.manager, &r.agent] {
+        refused!(
+            w.fund.try_confirm_without_feed(who, &w.waiting_nav()),
+            NotOfficer
+        );
+    }
+    w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
+    refused!(
+        w.fund
+            .try_confirm_without_feed(&r.officer, &w.waiting_nav()),
         ConfirmationNotNeeded
     );
-    let nav = w.fund.approve_nav(&r.reviewer);
+    let nav = w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
     assert!(nav.officer_confirmed && nav.feed_silent);
 }
 
@@ -130,7 +143,8 @@ fn an_old_price_or_a_broken_feed_counts_as_silent() {
     let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert!(!nav.feed_silent);
     refused!(
-        w.fund.try_confirm_without_feed(&r.officer),
+        w.fund
+            .try_confirm_without_feed(&r.officer, &w.waiting_nav()),
         ConfirmationNotNeeded
     );
 }
@@ -141,9 +155,12 @@ fn a_live_feed_that_disagrees_blocks_even_three_signatures() {
     let r = &w.roles;
     w.feed.break_down(&true);
     w.fund.propose_nav(&r.administrator, &prices(&w, GOLD * 2));
-    w.fund.confirm_without_feed(&r.officer);
+    w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
     w.feed.break_down(&false);
-    refused!(w.fund.try_approve_nav(&r.reviewer), PriceOutsideTolerance);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
+        PriceOutsideTolerance
+    );
 }
 
 #[test]
@@ -152,16 +169,16 @@ fn a_price_that_moved_since_the_proposal_is_refused() {
     let r = &w.roles;
     w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     w.set_prices(GOLD * 102 / 100, EURO);
-    refused!(w.fund.try_approve_nav(&r.reviewer), PriceOutsideTolerance);
     refused!(
-        w.fund.try_reject_nav(&r.reviewer, &w.text("")),
-        ReasonMissing
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
+        PriceOutsideTolerance
     );
+    refused!(w.fund.try_reject_nav(&r.reviewer, &w.text("")), BadText);
     w.fund.reject_nav(&r.reviewer, &w.text("Gold moved"));
     assert_eq!(w.fund.nav_waiting(), None);
     w.fund
         .propose_nav(&r.administrator, &prices(&w, GOLD * 102 / 100));
-    w.fund.approve_nav(&r.reviewer);
+    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
 }
 
 #[test]
@@ -183,9 +200,129 @@ fn the_record_keeps_both_prices() {
     let said = GOLD + GOLD / 200;
     let admin = &w.roles.administrator;
     w.fund.propose_nav(admin, &prices(&w, said));
-    let nav = w.fund.approve_nav(&w.roles.reviewer);
+    let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
     assert_eq!(w.fund.nav_record(&2), Some(nav.clone()));
     let line = nav.lines.get_unchecked(0);
     assert_eq!((line.price, line.feed_price), (said, GOLD));
     assert_eq!(line.units, w.book().units.get_unchecked(0));
+}
+
+#[test]
+fn a_signature_covers_one_amount_only() {
+    let w = ready();
+    let r = &w.roles;
+    let fair = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD)).nav;
+    w.fund.reject_nav(&r.reviewer, &w.text("Check the cash"));
+    // Another proposal takes its place before the reviewer's old signature arrives.
+    w.fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD + GOLD / 100));
+    refused!(w.fund.try_approve_nav(&r.reviewer, &fair), NavChanged);
+    w.feed.break_down(&true);
+    refused!(
+        w.fund.try_confirm_without_feed(&r.officer, &fair),
+        NavChanged
+    );
+}
+
+#[test]
+fn a_feed_that_falls_silent_before_the_approval_needs_the_officer() {
+    let w = ready();
+    let r = &w.roles;
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(!nav.feed_silent);
+    w.e.ledger().set_timestamp(w.now() + 3 * DAY);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
+        OfficerMustConfirm
+    );
+    w.fund.confirm_without_feed(&r.officer, &nav.nav);
+    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert!(nav.feed_silent && nav.officer_confirmed);
+}
+
+#[test]
+fn a_feed_that_is_back_and_agrees_needs_no_officer() {
+    let w = ready();
+    let r = &w.roles;
+    w.feed.break_down(&true);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(nav.feed_silent);
+    w.feed.break_down(&false);
+    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert!(!nav.feed_silent);
+    assert_eq!(nav.lines.get_unchecked(0).feed_price, GOLD);
+}
+
+#[test]
+fn no_fee_is_charged_on_fees_already_owed() {
+    let w = World::new();
+    w.holder(1_000);
+    w.pass(365 * DAY);
+    assert_eq!(w.price_period().fee, 10 * UNIT);
+    w.pass(365 * DAY);
+    assert_eq!(w.price_period().fee, 99 * UNIT / 10, "1% of 990");
+}
+
+/// Runs the compiled contract, with as many assets, lists and waiting periods as one NAV can
+/// ever meet, and measures it. On 23 December 2026 the test network allowed 400 million
+/// instructions, 200 written entries and 132,096 written bytes in one transaction.
+#[test]
+fn the_largest_nav_fits_in_one_transaction() {
+    let mut plan = plan();
+    let e = plan.e.clone();
+    for n in 2..8 {
+        let symbol = Symbol::new(&e, &std::format!("A{n}"));
+        let issuer = Address::generate(&e);
+        let token = e.register_stellar_asset_contract_v2(issuer).address();
+        StellarAssetClient::new(&e, &token).mint(&plan.terms.desk, &(1_000_000 * UNIT));
+        plan.terms.assets.push_back(AssetTerms { token, symbol });
+    }
+    plan.terms.gate_max_wait = 1;
+    let mut sells = Map::new(&e);
+    for asset in plan.terms.assets.iter() {
+        TestFeedClient::new(&e, &plan.terms.feed).set(&asset.symbol, &GOLD);
+        sells.set(asset.token, asset.symbol);
+    }
+    let currency = plan.terms.currency.clone();
+    let desk = e.register(TestDesk, (plan.terms.feed.clone(), currency, sells, 0u32));
+    for asset in plan.terms.assets.iter() {
+        StellarAssetClient::new(&e, &asset.token).mint(&desk, &(1_000 * UNIT));
+    }
+    plan.terms.desk = desk;
+    let w = plan.open_compiled();
+    let r = w.roles.clone();
+    let same = Vec::from_array(&e, [GOLD; 8]);
+    let price = |w: &World| {
+        w.fund.propose_nav(&r.administrator, &same);
+        w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    };
+    let ada = w.investor(1_000);
+    let order = w.fund.subscribe(&ada, &(1_000 * UNIT));
+    w.close();
+    price(&w);
+    w.fund.collect(&ada, &order);
+    // All the money is invested, so redemptions have to wait, period after period.
+    for asset in 0..8 {
+        w.pay(Purpose::Buy(asset), 125 * UNIT);
+    }
+    assert_eq!(w.book().cash, 0);
+    for _ in 0..23 {
+        w.fund.redeem(&ada, &(UNIT / 10));
+        w.close();
+        price(&w);
+    }
+    // Then the manager sells, and one NAV pays all of them.
+    w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0) / 2);
+    w.fund.redeem(&ada, &(UNIT / 10));
+    w.close();
+    w.fund.propose_nav(&r.administrator, &same);
+    let amount = w.waiting_nav();
+    let before = w.book().queue_from;
+    w.fund.approve_nav(&r.reviewer, &amount);
+    let used = w.e.cost_estimate().resources();
+    assert_eq!(w.book().queue_from - before, 24);
+    std::println!("largest NAV: {used:?}");
+    assert!(used.instructions < 40_000_000);
+    assert!(used.memory_read_entries + used.write_entries < 80);
+    assert!(used.write_entries < 40 && used.write_bytes < 40_000);
 }

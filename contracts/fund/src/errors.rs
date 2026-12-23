@@ -32,7 +32,10 @@ pub enum Error {
     /// A required sanctions list is missing, or a newer copy has been posted.
     ListsNotCurrent = 26,
     BadExpiry = 27,
-    ReasonMissing = 28,
+    /// The reason is empty, or a text is longer than the fund keeps.
+    BadText = 28,
+    /// The investor has asked again since, so this is about a request that is gone.
+    RequestChanged = 29,
 
     // Dealing
     BadAmount = 30,
@@ -57,12 +60,15 @@ pub enum Error {
     OfficerMustConfirm = 45,
     ConfirmationNotNeeded = 46,
     NavNotPositive = 47,
+    /// The NAV being signed is not the one that is waiting.
+    NavChanged = 48,
 
     // Payments
     PaymentNotFound = 50,
     PaymentFinished = 51,
     PayeeNotListed = 52,
-    OverExpenseCap = 53,
+    /// Expenses and trading costs would pass the limit for this period.
+    OverCostCap = 53,
     OverFeesDue = 54,
     NotEnoughCash = 55,
     NotEnoughUnits = 56,
@@ -79,4 +85,6 @@ pub enum Error {
     NoKeyChange = 71,
     KeyChangeWaiting = 72,
     NoticeNotOver = 73,
+    /// The change being signed is not the one that is waiting.
+    KeyChangeDiffers = 74,
 }

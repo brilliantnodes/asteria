@@ -23,7 +23,7 @@ pub enum Key {
     Roles,
     Book,
     FeedDecimals,
-    NewKey,
+    Handover,
     // One entry each.
     Wallet(Address),
     Order(Address, u32),

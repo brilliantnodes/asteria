@@ -7,7 +7,7 @@ import { Dealing } from "./parts/dealing.jsx";
 import { Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote, StatementPaper } from "./parts/papers.jsx";
-import { Payments } from "./parts/payments.jsx";
+import { Payments, PaymentTable } from "./parts/payments.jsx";
 import { Safety } from "./parts/safety.jsx";
 import { Screening } from "./parts/screening.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
@@ -38,7 +38,7 @@ export function Fund({ address }) {
   };
 
   return (
-    <main class="fund">
+    <main class={house ? "fund" : "fund is-visited"}>
       <header class="fund-head">
         <p class="small"><a href={contractPage(address)} target="_blank" rel="noreferrer">{short(address)}</a> on Stellar's test network</p>
         <h1>{fund.name}</h1>
@@ -65,7 +65,7 @@ export function Fund({ address }) {
               )}
             </section>
           ))
-          : view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} /></section>)}
+          : <Papers view={view} deployment={desk.deployment} />}
       </div>
 
       <div class="side">
@@ -78,6 +78,19 @@ export function Fund({ address }) {
     </main>
   );
 }
+
+/** What a visitor without a seat can read: every payment and every price, newest first. */
+const Papers = ({ view, deployment }) => (
+  <>
+    {view.payments.length > 0 && (
+      <section class="sheet">
+        <PaymentTable title="Payments"
+          payments={view.payments} deployment={deployment} />
+      </section>
+    )}
+    {view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} /></section>)}
+  </>
+);
 
 /** What just happened, for when the line that was signed is no longer there. */
 function Latest({ desk, steps }) {

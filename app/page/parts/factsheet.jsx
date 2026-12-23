@@ -7,7 +7,10 @@ export function Factsheet({ view, deployment }) {
   const latest = navs.at(-1);
   const names = ["Dollars", ...deployment.assets.map(({ name }) => name)];
   // Between two NAVs the fund's assets are shown at the prices of the latest one.
-  const worth = latest ? book.units.map((held, i) => (held * (latest.lines[i].price || 0n)) / 10n ** 14n) : [];
+  // It has no price for an asset bought since, only what the feed said then.
+  const worth = latest
+    ? book.units.map((held, i) => (held * (latest.lines[i].price || latest.lines[i].feed_price)) / 10n ** 14n)
+    : [];
   const parts = [book.cash, ...worth];
   const all = parts.reduce((sum, part) => sum + part, 0n);
   return (

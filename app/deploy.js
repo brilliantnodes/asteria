@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { callAsset, LiveContract, uploadCode } from "./lib/contract.js";
 import {
-  act, Asset, byAddress, fundWithTestXlm, hex, idOf, NETWORK, node, Operation, personWithKey,
+  act, Asset, byAddress, fundWithTestXlm, hex, idOf, latestLedger, NETWORK, Operation, personWithKey,
 } from "./lib/network.js";
 
 const REFLECTOR = "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W";
@@ -59,7 +59,7 @@ const recommendOnly = await LiveContract.create(builder, hashes.recommendOnly);
 
 const deployment = {
   network: NETWORK,
-  ledger: (await node.getLatestLedger()).sequence,
+  ledger: await latestLedger(),
   date: new Date().toISOString().slice(0, 10),
   feed: REFLECTOR,
   registry: registry.address,

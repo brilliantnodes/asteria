@@ -7,7 +7,9 @@ export function Valuation({ desk, view }) {
   const { house } = desk;
   const { sheet, book, waitingNav, terms } = view;
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
-  if (sheet.to_price > 0) return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} />;
+  if (sheet.to_price > 0) {
+    return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} latest={view.navs.at(-1)} />;
+  }
   return (
     <>
       <SignLine desk={desk} id="close" role="administrator" verb={`Close period ${book.open_period}`}
@@ -20,15 +22,21 @@ export function Valuation({ desk, view }) {
   );
 }
 
-function Proposal({ desk, terms, book, period }) {
+const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
+
+function Proposal({ desk, terms, book, period, latest }) {
   const { house, deployment } = desk;
   const [feed, setFeed] = useState(null);
   const [off, setOff] = useState(0);
   useEffect(() => {
-    Promise.all(terms.assets.map(({ symbol }) => feedPrice(terms.feed, symbol))).then(setFeed);
+    // A feed that does not answer counts as silent, here as in the fund.
+    Promise.all(terms.assets.map(({ symbol }) => feedPrice(terms.feed, symbol).catch(() => null)))
+      .then(setFeed);
   }, [period]);
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
-  const prices = feed.map(({ price }) => (price * BigInt(1000 + off * 10)) / 1000n);
+  // Without a live price the administrator starts from the latest one the fund knows.
+  const known = (i) => feed[i]?.price ?? (latest?.lines[i].price || latest?.lines[i].feed_price || ONE_DOLLAR);
+  const prices = feed.map((_, i) => (known(i) * BigInt(1000 + off * 10)) / 1000n);
   const far = Math.abs(off) > terms.tolerance_bps / 100;
   const holds = book.units.some((held) => held > 0n);
   return (
@@ -42,7 +50,7 @@ function Proposal({ desk, terms, book, period }) {
           {deployment.assets.map((asset, i) => (
             <tr key={asset.symbol}>
               <td>{asset.name}</td><td>{units(book.units[i])}</td>
-              <td class="n">{feedDollars(feed[i].price)}</td>
+              <td class="n">{feed[i] ? feedDollars(feed[i].price) : "silent"}</td>
               <td class={`n ${far && holds ? "off" : ""}`}>{feedDollars(prices[i])}</td>
             </tr>
           ))}

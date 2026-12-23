@@ -35,21 +35,27 @@ export function Payments({ desk, view }) {
       ))}
       <Answer desk={desk} id="decline" />
       {view.payments.length > waiting.length && (
-        <table>
-          <caption>Earlier payments</caption>
-          <tbody>
-            {view.payments.filter(({ status }) => status !== PROPOSED).reverse().map((payment) => (
-              <tr key={payment.number}>
-                <td>{payment.number}</td><td>{describe(payment, deployment)}</td>
-                <td>{STATUS[payment.status]}{payment.received > 0n ? `, ${units(payment.received)} came back` : ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <PaymentTable title="Earlier payments" deployment={deployment}
+          payments={view.payments.filter(({ status }) => status !== PROPOSED)} />
       )}
     </>
   );
 }
+
+/** Payments, newest first. */
+export const PaymentTable = ({ title, payments, deployment }) => (
+  <table>
+    <caption>{title}</caption>
+    <tbody>
+      {payments.toReversed().map((payment) => (
+        <tr key={payment.number}>
+          <td>{payment.number}</td><td>{describe(payment, deployment)}</td>
+          <td>{STATUS[payment.status]}{payment.received > 0n ? `, ${units(payment.received)} came back` : ""}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
 
 function Propose({ desk, view }) {
   const { house, deployment, people } = desk;

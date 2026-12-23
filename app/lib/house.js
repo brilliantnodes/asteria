@@ -5,7 +5,7 @@ import { callAsAgent } from "./agent.js";
 import { LiveContract } from "./contract.js";
 import { textOf } from "./lists.js";
 import {
-  act, Asset, fingerprint, fundWithTestXlm, idOf, node, Operation, personWithKey, UNIT,
+  act, Asset, fingerprint, fundWithTestXlm, idOf, latestLedger, Operation, personWithKey, UNIT,
 } from "./network.js";
 
 /** The seats at the table. The agent's key works only through the agent account. */
@@ -14,7 +14,7 @@ const OTHERS = ["issuer", "company", "auditor"];
 const DAY = 86_400n;
 const LEDGERS_IN_A_DAY = 17_280;
 
-const termsFor = (deployment, { name, currency, share, people }) => ({
+const termsFor = (deployment, { name, currency, share, people, terms }) => ({
   name,
   currency: deployment.dollars[currency].token,
   share: idOf(share),
@@ -39,14 +39,16 @@ const termsFor = (deployment, { name, currency, share, people }) => ({
   max_approval: 365n * DAY,
   stall: 7n * DAY,
   key_notice: 600n,
+  ...terms,
 });
 
 /**
  * Opens a fund and gives the agent its limited key. `investors` are names of people to
- * make as well. `report` hears about each step and, where there is one, its transaction.
+ * make as well, and `terms` replace the practice terms above. `report` hears about each
+ * step and, where there is one, its transaction.
  */
 export async function openHouse(deployment, {
-  name, currency = "TUSD", investors = [], report = () => {},
+  name, currency = "TUSD", investors = [], terms = {}, report = () => {},
 }) {
   const builder = personWithKey("builder");
   const people = Object.fromEntries(
@@ -79,12 +81,12 @@ export async function openHouse(deployment, {
   const roles = Object.fromEntries(SEATS.map((seat) => [seat, people[seat].address]));
   const opened = await registry.call(issuer, "open_fund", {
     issuer: issuer.address,
-    terms: termsFor(deployment, { name, currency, share, people }),
+    terms: termsFor(deployment, { name, currency, share, people, terms }),
     roles: { ...roles, agent: account.address },
   });
   report("The registry opens the fund", opened.hash);
 
-  const until = (await node.getLatestLedger()).sequence + LEDGERS_IN_A_DAY;
+  const until = await latestLedger() + LEDGERS_IN_A_DAY;
   const [locked, appointed] = await Promise.all([
     act(issuer, Operation.setOptions({ masterWeight: 0 })),
     account.call(officer, "appoint", { fund: opened.value, agent: agent.address, until }),

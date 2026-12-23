@@ -6,7 +6,8 @@ import {
 
 export { Address, Asset, hash, Keypair, Operation, xdr };
 export const NETWORK = Networks.TESTNET;
-export const node = new rpc.Server("https://soroban-testnet.stellar.org");
+// A request that hangs gives up after a while, instead of keeping everybody waiting.
+export const node = new rpc.Server("https://soroban-testnet.stellar.org", { timeout: 20_000 });
 export const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
 const FRIENDBOT = "https://friendbot.stellar.org";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
@@ -21,6 +22,24 @@ export const idOf = (asset) => asset.contractId(NETWORK);
 export const fingerprint = (text) => hash(new TextEncoder().encode(text));
 export const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/**
+ * Asks a node, and asks again if it is busy or does not answer. This is only for what may
+ * safely happen twice: reading, trying out, and sending a transaction that is already signed.
+ */
+export async function ask(question) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await question();
+    } catch (error) {
+      // A busy node answers with a plain record, not with an error.
+      if (tries === 6) throw error instanceof Error ? error : new Error(error.message);
+      await sleep(1000 * tries);
+    }
+  }
+}
+
+export const latestLedger = async () => (await ask(() => node.getLatestLedger())).sequence;
 
 // ---- People ----
 
@@ -41,7 +60,7 @@ export const personWithKey = (name, key = Keypair.random()) => ({
 /** Asks the test network's faucet for free XLM, which pays the fees. */
 export async function fundWithTestXlm(address) {
   for (let attempt = 1; ; attempt++) {
-    const answer = await fetch(`${FRIENDBOT}?addr=${address}`);
+    const answer = await ask(() => fetch(`${FRIENDBOT}?addr=${address}`));
     if (answer.ok) return;
     if (attempt === 5) throw new Error(`The test network's faucet is busy (${answer.status}).`);
     await sleep(2000 * attempt);
@@ -68,7 +87,7 @@ const builder = (account) =>
 const lastNumbers = new Map();
 let lastLedger = 0; // the newest ledger that holds a transaction sent from here
 async function draft(who, operations) {
-  const seen = await node.getAccount(who.address);
+  const seen = await ask(() => node.getAccount(who.address));
   const last = lastNumbers.get(who.address) ?? 0n;
   const number = BigInt(seen.sequenceNumber()) < last ? last : seen.sequenceNumber();
   const started = builder(new Account(who.address, String(number)));
@@ -80,16 +99,20 @@ async function draft(who, operations) {
 async function send(who, transaction, alsoSigning = []) {
   let signed = await who.sign(transaction);
   for (const other of alsoSigning) signed = await other.sign(signed);
-  let sent = await node.sendTransaction(signed);
+  let sent = await ask(() => node.sendTransaction(signed));
   for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) {
     await sleep(2000);
-    sent = await node.sendTransaction(signed);
+    sent = await ask(() => node.sendTransaction(signed));
   }
   if (sent.status === "ERROR") {
     throw new Error(`Stellar would not take the transaction: ${sent.errorResult?.toXDR("base64")}`);
   }
   for (let i = 0; i < 90; i++) {
-    const result = await node.getTransaction(sent.hash);
+    // A node can lose a transaction it accepted. Sending the same one again is harmless:
+    // it has the same hash, so the ledger takes it only once.
+    if (i % 12 === 11) await node.sendTransaction(signed).catch(() => {});
+    // A question that got no answer is asked again: the transaction is already on its way.
+    const result = await node.getTransaction(sent.hash).catch(() => ({ status: "NOT_FOUND" }));
     if (result.status !== "NOT_FOUND") {
       lastNumbers.set(who.address, BigInt(signed.sequence));
       lastLedger = Math.max(lastLedger, result.ledger);
@@ -146,7 +169,7 @@ export async function refusedPayment(who, { to, asset, amount }) {
 /** Tries a transaction out, on a node that already knows everything sent from here. */
 async function simulate(transaction, ...options) {
   for (let tries = 0; ; tries++) {
-    const trial = await node.simulateTransaction(transaction, ...options);
+    const trial = await ask(() => node.simulateTransaction(transaction, ...options));
     if (trial.latestLedger >= lastLedger || tries === 20) return trial;
     await sleep(700);
   }
@@ -178,6 +201,13 @@ export async function feedPrice(feed, symbol) {
   const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Other"), xdr.ScVal.scvSymbol(symbol)]);
   return scValToNative(await readRaw(feed, "lastprice", asset)) ?? null;
 }
+
+/** The latest price of every asset in a deployment. Says so if the feed has none. */
+export const livePrices = ({ feed, assets }) => Promise.all(assets.map(async ({ name, symbol }) => {
+  const found = await feedPrice(feed, symbol);
+  if (!found) throw new Error(`Reflector has no price for ${name.toLowerCase()} at the moment. Try again later.`);
+  return found.price;
+}));
 
 /** A map keyed by addresses, in the byte order that Stellar insists on. */
 export const byAddress = (entries) => new Map(entries.sort(([a], [b]) => {

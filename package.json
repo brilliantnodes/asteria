@@ -8,6 +8,7 @@
   },
   "scripts": {
     "demo": "node app/demo.js",
+    "long-run": "node app/long-run.js",
     "page": "vite app/page --open",
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",

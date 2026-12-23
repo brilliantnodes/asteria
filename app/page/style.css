@@ -162,6 +162,8 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
 @media (max-width: 60rem) {
   .opening, .fund { grid-template-columns: minmax(0, 1fr); }
   .opening { padding-top: 1rem; gap: 2rem; }
+  /* A visitor came to read: the factsheet goes before the long run of prices. */
+  .is-visited .work { order: 1; }
 }
 @media (max-width: 34rem) {
   .sign-as { width: 100%; }

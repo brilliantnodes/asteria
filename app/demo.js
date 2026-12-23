@@ -6,7 +6,7 @@ import { isComplete, readHistory } from "./lib/history.js";
 import { openHouse } from "./lib/house.js";
 import { loadLists, sizeOf } from "./lib/lists.js";
 import {
-  act, feedPrice, Operation, contractPage, refusedPayment, transactionPage, UNIT,
+  act, contractPage, livePrices, Operation, refusedPayment, transactionPage, UNIT,
 } from "./lib/network.js";
 import { screen } from "./lib/screening.js";
 
@@ -88,8 +88,7 @@ const [adaOrder, benOrder] = await Promise.all([[Ada, 600n], [Ben, 400n]].map(([
 async function closeAndPrice({ tryCheating = false } = {}) {
   await does("the administrator closes the period", administrator, "close_period",
     { caller: administrator.address });
-  const feed = await Promise.all(deployment.assets.map(({ symbol }) => feedPrice(deployment.feed, symbol)));
-  const prices = feed.map(({ price }) => price);
+  const prices = await livePrices(deployment);
   const proposal = (list) => ({ administrator: administrator.address, prices: list });
   if (tryCheating) {
     await cannot("a gold price 5% above Reflector", administrator, "propose_nav",

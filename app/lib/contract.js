@@ -2,7 +2,7 @@
 // JavaScript values, and a refused call ends up on the ledger with its reason.
 import { Contract, contract, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
 import {
-  act, Address, hash, isRefusal, Keypair, node, sendAsIs, tryOut,
+  act, Address, ask, hash, isRefusal, Keypair, node, sendAsIs, tryOut,
 } from "./network.js";
 
 const { Spec } = contract;
@@ -29,7 +29,9 @@ const interfaces = new Map();
 const interfaceOf = (codeHash) => {
   if (!interfaces.has(codeHash)) {
     const bytes = Uint8Array.from(codeHash.match(/../g), (pair) => parseInt(pair, 16));
-    interfaces.set(codeHash, node.getContractWasmByHash(bytes).then((wasm) => Spec.fromWasm(wasm)));
+    const reading = ask(() => node.getContractWasmByHash(bytes)).then((wasm) => Spec.fromWasm(wasm));
+    interfaces.set(codeHash, reading);
+    reading.catch(() => interfaces.delete(codeHash)); // so that the next try can succeed
   }
   return interfaces.get(codeHash);
 };

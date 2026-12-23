@@ -1,6 +1,6 @@
 // Calls made in the name of the agent account, signed by the agent's own key.
 import { Operation } from "@stellar/stellar-sdk";
-import { act, Address, hash, NETWORK, node, xdr } from "./network.js";
+import { act, Address, hash, latestLedger, NETWORK, xdr } from "./network.js";
 import { invocation, signedBySender } from "./contract.js";
 
 const { ScVal } = xdr;
@@ -12,7 +12,7 @@ const field = (key, val) => new xdr.ScMapEntry({ key: ScVal.scvSymbol(key), val 
  * the call only if its policy does.
  */
 export async function callAsAgent(agent, account, rule, target, name, args) {
-  const until = (await node.getLatestLedger()).sequence + 100;
+  const until = await latestLedger() + 100;
   const nonce = xdr.Int64.fromString(String(Math.floor(Math.random() * 2 ** 52)));
   const func = target.operation(name, args).body.invokeHostFunctionOp.hostFunction;
   const root = invocation(func.invokeContract);

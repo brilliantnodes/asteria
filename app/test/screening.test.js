@@ -23,8 +23,15 @@ test("another spelling counts, and the report says which one", () => {
 });
 
 test("other people are not held up by twenty thousand real entries", () => {
-  for (const name of ["Ada Example", "Ben Example", "Orlan Smith", "Marie Dupont", "John Smith", "Priya Sharma", ""]) {
+  for (const name of ["Ada Example", "Ben Example", "Orlan Smith", "Marie Dupont", "John Smith", "Priya Sharma", "Zoë Ødegård", "Nguyễn Văn An"]) {
     assert.equal(recommends(name), "approve", name);
+  }
+});
+
+test("a name that cannot be compared is never recommended", () => {
+  for (const name of ["", "---", "A", "42", "Иван Петров", "محمد", "Ada Приме"]) {
+    const { comparable, recommendation } = check(name);
+    assert.deepEqual([comparable, recommendation], [false, "refuse"], name);
   }
 });
 

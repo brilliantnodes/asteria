@@ -105,15 +105,16 @@ const describe = ({ list, entry, known, score, by }) => (
 
 function PrivateFile({ desk, file }) {
   if (!desk.report) return null;
-  const { findings, lists, recommendation } = JSON.parse(desk.report);
+  const { comparable, findings, lists, recommendation } = JSON.parse(desk.report);
   const checked = lists.reduce((sum, { entries }) => sum + entries, 0).toLocaleString("en");
   const matches = hex(fingerprint(desk.report)) === hex(file.evidence);
   return (
     <aside class="private">
       <h4>The agent's private file</h4>
       <p>Recommendation: <strong>{recommendation}</strong>. {findings.length === 0
-        ? `No match in ${checked} entries.`
+        ? comparable && `No match in ${checked} entries.`
         : `${findings.length} close ${findings.length === 1 ? "match" : "matches"} in ${checked} entries.`}</p>
+      {!comparable && <p>This name cannot be compared with the lists. Ask for it in Latin letters.</p>}
       {findings.length > 0 && <ul>{findings.slice(0, SHOWN).map(describe)}</ul>}
       {findings.length > SHOWN && <p>And {findings.length - SHOWN} more.</p>}
       <p class="small">{lists.filter(({ published }) => published)

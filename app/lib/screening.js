@@ -56,6 +56,13 @@ function alike(one, other) {
 
 const CLOSE = 0.85;
 
+/**
+ * Whether a name can be compared at all. The lists spell nearly every name in Latin letters,
+ * so for any other name "no match" would mean nothing.
+ */
+const isComparable = (name) =>
+  /\p{Script=Latin}{2}/u.test(name.normalize("NFC")) && !/[^\P{L}\p{Script=Latin}]/u.test(name);
+
 /** Every name an entry is known by, split into words once and then remembered. */
 const prepared = new WeakMap();
 function namesOf(entry) {
@@ -68,6 +75,7 @@ function namesOf(entry) {
 /** Checks a name and a wallet against every list. */
 export function screen({ name, wallet }, lists) {
   const asked = wordsOf(name);
+  const comparable = isComparable(name);
   const findings = lists.flatMap((list) => list.entries.flatMap((entry) => {
     const found = { list: list.name, entry: entry.name };
     if (entry.wallets?.includes(wallet)) return [{ ...found, score: 1, by: "wallet" }];
@@ -82,7 +90,8 @@ export function screen({ name, wallet }, lists) {
     lists: lists.map((list) => ({
       name: list.name, published: list.published, entries: list.entries.length,
     })),
+    comparable,
     findings,
-    recommendation: findings.length > 0 ? "refuse" : "approve",
+    recommendation: comparable && findings.length === 0 ? "approve" : "refuse",
   };
 }

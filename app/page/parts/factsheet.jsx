@@ -101,7 +101,8 @@ export function Record({ desk, view, nameOf, stepName }) {
           ? `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
           : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them.`}
       </p>
-      <ol>
+      {/* The list scrolls, so the keyboard must be able to reach it. */}
+      <ol tabIndex={0} aria-labelledby="record-title">
         {lines.map((line) => (
           <li key={line.key} class={line.refused ? "was-refused" : ""}>
             <time>{when(line.at)}</time>

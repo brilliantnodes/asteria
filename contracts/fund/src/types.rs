@@ -1,0 +1,286 @@
+//! What the fund writes down. Amounts have seven decimals, like every Stellar asset.
+pub use fund_terms::{AssetTerms, Roles, Terms};
+use soroban_sdk::{contracttype, Address, BytesN, String, Symbol, Vec};
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Role {
+    Manager = 0,
+    Administrator = 1,
+    Reviewer = 2,
+    Officer = 3,
+    Agent = 4,
+}
+
+/// The fund's own accounts. NAV is worked out from these, never from raw balances,
+/// so a stray transfer to the contract cannot move the price.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Book {
+    /// Dollars that belong to the fund.
+    pub cash: i128,
+    /// Dollars paid in for orders that have no NAV yet. Not part of the fund.
+    pub waiting: i128,
+    /// Dollars set aside for investors to collect. Not part of the fund.
+    pub owed: i128,
+    /// Units held of each asset, in the order of the terms.
+    pub units: Vec<i128>,
+    /// Shares in issue, including those handed in and not yet cancelled.
+    pub shares: i128,
+    pub fees_due: i128,
+    pub fees_until: u64,
+    pub last_nav: i128,
+    /// Expenses paid since the last NAV.
+    pub spent: i128,
+    /// The period taking orders now.
+    pub open_period: u32,
+    /// The latest period with an approved NAV.
+    pub priced: u32,
+    /// The oldest period with redemptions still to pay.
+    pub queue_from: u32,
+    pub orders: u32,
+    pub payments: u32,
+    pub lists: u32,
+    pub steps: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Standing {
+    Unknown = 0,
+    Approved = 1,
+    Refused = 2,
+    Frozen = 3,
+}
+
+/// What the fund knows about one wallet.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WalletFile {
+    pub name: String,
+    pub standing: Standing,
+    /// When a request that is still undecided was made. Zero if there is none.
+    pub asked_at: u64,
+    /// When the agent screened that request. Zero if it has not.
+    ///
+    /// The record proves that a screening took place. It says what was checked, never what
+    /// was found, because a public result could warn the person screened.
+    pub screened_at: u64,
+    /// SHA-256 of the agent's private file on the request.
+    pub evidence: Option<BytesN<32>>,
+    /// The copies of the sanctions lists it was checked against.
+    pub lists: Vec<u32>,
+    pub decided_at: u64,
+    /// The wallet cannot subscribe after this time.
+    pub valid_until: u64,
+    /// How many orders it has placed.
+    pub orders: u32,
+}
+
+/// One copy of an official sanctions list, identified by its fingerprint.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SanctionsList {
+    pub name: Symbol,
+    pub entries: u32,
+    pub fingerprint: BytesN<32>,
+    pub posted_at: u64,
+}
+
+/// One dealing period. Everybody in it is treated alike.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Period {
+    pub number: u32,
+    pub opened_at: u64,
+    /// Zero while it is open.
+    pub closed_at: u64,
+    /// Dollars subscribed.
+    pub subscribed: i128,
+    /// Subscriptions still to be collected, and the shares left for them.
+    pub subscribers: u32,
+    pub issued: i128,
+    pub issued_left: i128,
+    /// Shares handed in.
+    pub redeeming: i128,
+    /// How many of those shares have been paid out so far, and for how much.
+    pub redeemed: i128,
+    pub paid: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum OrderKind {
+    Subscribe = 0,
+    Redeem = 1,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum OrderStatus {
+    Live = 0,
+    /// Paid in full and collected.
+    Settled = 1,
+    Cancelled = 2,
+    /// Taken back after the fund stalled.
+    Reclaimed = 3,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Order {
+    pub investor: Address,
+    pub kind: OrderKind,
+    /// Dollars for a subscription, shares for a redemption.
+    pub amount: i128,
+    pub period: u32,
+    pub placed_at: u64,
+    pub status: OrderStatus,
+    /// Shares or dollars collected so far.
+    pub collected: i128,
+}
+
+/// One asset in a NAV: what the administrator said and what the feed said.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NavLine {
+    pub symbol: Symbol,
+    pub units: i128,
+    pub price: i128,
+    /// Zero when the feed was silent.
+    pub feed_price: i128,
+    pub feed_at: u64,
+    pub value: i128,
+}
+
+/// A NAV, first as a proposal and then, once approved, for good.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Nav {
+    pub period: u32,
+    pub lines: Vec<NavLine>,
+    pub cash: i128,
+    /// Management fee earned since the last NAV.
+    pub fee: i128,
+    pub fees_due: i128,
+    pub nav: i128,
+    pub shares: i128,
+    /// Dollars for one whole share. Shown for people; dealing uses the exact ratio.
+    pub share_price: i128,
+    pub proposed_at: u64,
+    /// Zero until the reviewer approves.
+    pub approved_at: u64,
+    /// True when at least one price could not be checked against a live feed.
+    pub feed_silent: bool,
+    pub officer_confirmed: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Purpose {
+    /// Buy the asset with this number in the terms. The amount is in dollars.
+    Buy(u32),
+    /// Sell the asset with this number in the terms. The amount is in units.
+    Sell(u32),
+    /// Pay a listed payee.
+    Expense(Address),
+    /// Pay the management fee already earned.
+    Fee,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum PaymentStatus {
+    Proposed = 0,
+    Paid = 1,
+    Declined = 2,
+    Withdrawn = 3,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Payment {
+    pub purpose: Purpose,
+    pub amount: i128,
+    pub memo: String,
+    pub proposed_at: u64,
+    pub status: PaymentStatus,
+    pub finished_at: u64,
+    /// What came back in the same transaction: units bought, or dollars from a sale.
+    pub received: i128,
+}
+
+/// A role on its way to a new key.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeyChange {
+    pub role: Role,
+    pub new_key: Address,
+    pub proposed_by: Address,
+    /// Zero until a second role holder approves.
+    pub effective_at: u64,
+}
+
+/// One line of the fund's history.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Step {
+    pub at: u64,
+    pub who: Address,
+    pub what: Symbol,
+    /// The period, order, payment or list concerned. Zero if none.
+    pub number: u32,
+    pub wallet: Option<Address>,
+    pub note: Option<String>,
+}
+
+// What the read functions return.
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Factsheet {
+    pub name: String,
+    pub roles: Roles,
+    pub book: Book,
+    pub open_since: u64,
+    pub closes_at: u64,
+    /// The period waiting for a NAV. Zero if none.
+    pub to_price: u32,
+    pub nav_waiting: bool,
+    pub share_price: i128,
+}
+
+/// The contract note for one order, worked out from the order and its period.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContractNote {
+    pub number: u32,
+    pub order: Order,
+    /// True once the order's period has an approved NAV.
+    pub priced: bool,
+    /// The price of one share at that NAV.
+    pub share_price: i128,
+    /// What the order has earned so far: shares, or dollars.
+    pub due: i128,
+    pub to_collect: i128,
+    /// Shares still waiting behind the redemption gate.
+    pub still_waiting: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Statement {
+    pub wallet: Address,
+    pub standing: Standing,
+    pub at: u64,
+    pub shares: i128,
+    pub share_price: i128,
+    pub value: i128,
+    /// The latest orders, newest first.
+    pub notes: Vec<ContractNote>,
+}

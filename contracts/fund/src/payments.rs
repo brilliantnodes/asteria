@@ -1,0 +1,238 @@
+//! Money leaving the fund for anyone but an investor. Two people sign, always.
+//!
+//! An investment is an exchange: the dollars leave and the asset arrives in the same
+//! transaction, or nothing happens. The fund measures what really arrived and compares
+//! it with the price feed before it accepts.
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contractclient,
+    token::TokenClient,
+    vec, Address, Env, IntoVal, String, Symbol, Vec,
+};
+
+use crate::errors::Error;
+use crate::feed;
+use crate::math::{mul_div, part};
+use crate::people;
+use crate::store::{self, Key};
+use crate::types::*;
+
+/// What the fund expects from a counterparty: take `amount` of `give` from `account`,
+/// and send back `take` in the same call.
+#[allow(dead_code)]
+#[contractclient(name = "DeskClient")]
+pub trait Desk {
+    fn exchange(e: Env, account: Address, give: Address, amount: i128, take: Address) -> i128;
+}
+
+/// The manager proposes. No money moves.
+pub fn propose(
+    e: &Env,
+    caller: &Address,
+    purpose: Purpose,
+    amount: i128,
+    memo: String,
+) -> Result<u32, Error> {
+    people::only(e, caller, Role::Manager)?;
+    if amount <= 0 {
+        return Err(Error::BadAmount);
+    }
+    check_purpose(&store::terms(e), &purpose)?;
+    let mut book = store::book(e);
+    book.payments += 1;
+    let number = book.payments;
+    let payment = Payment {
+        purpose,
+        amount,
+        memo,
+        proposed_at: e.ledger().timestamp(),
+        status: PaymentStatus::Proposed,
+        finished_at: 0,
+        received: 0,
+    };
+    store::save(e, &Key::Payment(number), &payment);
+    store::record(e, &mut book, caller, "payment_proposed", number, None, None);
+    Ok(number)
+}
+
+fn check_purpose(terms: &Terms, purpose: &Purpose) -> Result<(), Error> {
+    let allowed = match purpose {
+        Purpose::Buy(asset) | Purpose::Sell(asset) => *asset < terms.assets.len(),
+        Purpose::Expense(payee) => terms.payees.contains(payee),
+        Purpose::Fee => true,
+    };
+    allowed.then_some(()).ok_or(Error::PayeeNotListed)
+}
+
+pub fn withdraw(e: &Env, caller: &Address, number: u32) -> Result<(), Error> {
+    people::only(e, caller, Role::Manager)?;
+    let payment = waiting(e, number)?;
+    let mut book = store::book(e);
+    finish(e, &mut book, caller, number, payment, PaymentStatus::Withdrawn, None);
+    Ok(())
+}
+
+pub fn decline(e: &Env, caller: &Address, number: u32, reason: String) -> Result<(), Error> {
+    people::only(e, caller, Role::Reviewer)?;
+    let payment = waiting(e, number)?;
+    if reason.is_empty() {
+        return Err(Error::ReasonMissing);
+    }
+    let mut book = store::book(e);
+    let status = PaymentStatus::Declined;
+    finish(e, &mut book, caller, number, payment, status, Some(reason));
+    Ok(())
+}
+
+/// The reviewer countersigns, and the payment is made in the same transaction.
+pub fn approve(e: &Env, caller: &Address, number: u32) -> Result<Payment, Error> {
+    people::only(e, caller, Role::Reviewer)?;
+    let mut payment = waiting(e, number)?;
+    if store::proposal(e).is_some() {
+        return Err(Error::NavIsWaiting);
+    }
+    let terms = store::terms(e);
+    let mut book = store::book(e);
+    let amount = payment.amount;
+    match &payment.purpose {
+        Purpose::Buy(asset) => payment.received = buy(e, &terms, &mut book, *asset, amount)?,
+        Purpose::Sell(asset) => payment.received = sell(e, &terms, &mut book, *asset, amount)?,
+        Purpose::Expense(payee) => {
+            let cap = part(e, book.last_nav, terms.expense_cap_bps);
+            if book.spent + amount > cap {
+                return Err(Error::OverExpenseCap);
+            }
+            book.spent += amount;
+            pay(e, &terms, &mut book, payee, amount)?;
+        }
+        Purpose::Fee => {
+            if amount > book.fees_due {
+                return Err(Error::OverFeesDue);
+            }
+            book.fees_due -= amount;
+            pay(e, &terms, &mut book, &terms.fee_payee, amount)?;
+        }
+    }
+    let status = PaymentStatus::Paid;
+    Ok(finish(e, &mut book, caller, number, payment, status, None))
+}
+
+fn waiting(e: &Env, number: u32) -> Result<Payment, Error> {
+    let payment: Payment =
+        store::load(e, &Key::Payment(number)).ok_or(Error::PaymentNotFound)?;
+    if payment.status != PaymentStatus::Proposed {
+        return Err(Error::PaymentFinished);
+    }
+    Ok(payment)
+}
+
+fn finish(
+    e: &Env,
+    book: &mut Book,
+    caller: &Address,
+    number: u32,
+    mut payment: Payment,
+    status: PaymentStatus,
+    reason: Option<String>,
+) -> Payment {
+    let what = match status {
+        PaymentStatus::Proposed => "payment_proposed",
+        PaymentStatus::Paid => "payment_made",
+        PaymentStatus::Declined => "payment_declined",
+        PaymentStatus::Withdrawn => "payment_withdrawn",
+    };
+    payment.status = status;
+    payment.finished_at = e.ledger().timestamp();
+    store::save(e, &Key::Payment(number), &payment);
+    store::record(e, book, caller, what, number, None, reason);
+    payment
+}
+
+fn pay(e: &Env, terms: &Terms, book: &mut Book, to: &Address, amount: i128) -> Result<(), Error> {
+    spend_cash(book, amount)?;
+    TokenClient::new(e, &terms.currency).transfer(&e.current_contract_address(), to, &amount);
+    Ok(())
+}
+
+fn spend_cash(book: &mut Book, amount: i128) -> Result<(), Error> {
+    if amount > book.cash {
+        return Err(Error::NotEnoughCash);
+    }
+    book.cash -= amount;
+    Ok(())
+}
+
+fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Result<i128, Error> {
+    spend_cash(book, dollars)?;
+    let token = &terms.assets.get_unchecked(asset).token;
+    let units = exchange(e, terms, &terms.currency, dollars, token);
+    let held = book.units.get_unchecked(asset) + units;
+    book.units.set(asset, held);
+
+    let scale = feed::scale(e);
+    let price = price_of(e, terms, asset)?;
+    if mul_div(e, units, price, scale) < least(e, terms, dollars) {
+        return Err(Error::UnfairExchange);
+    }
+    let mut whole = book.cash;
+    for (i, units) in book.units.iter().enumerate().filter(|(_, units)| *units > 0) {
+        whole += mul_div(e, units, price_of(e, terms, i as u32)?, scale);
+    }
+    if mul_div(e, held, price, scale) > part(e, whole, terms.max_holding_bps) {
+        return Err(Error::OverHoldingLimit);
+    }
+    Ok(units)
+}
+
+fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Result<i128, Error> {
+    let held = book.units.get_unchecked(asset);
+    if units > held {
+        return Err(Error::NotEnoughUnits);
+    }
+    let token = &terms.assets.get_unchecked(asset).token;
+    let dollars = exchange(e, terms, token, units, &terms.currency);
+    book.units.set(asset, held - units);
+    book.cash += dollars;
+
+    let worth = mul_div(e, units, price_of(e, terms, asset)?, feed::scale(e));
+    if dollars < least(e, terms, worth) {
+        return Err(Error::UnfairExchange);
+    }
+    Ok(dollars)
+}
+
+fn price_of(e: &Env, terms: &Terms, asset: u32) -> Result<i128, Error> {
+    let symbol = terms.assets.get_unchecked(asset).symbol;
+    let found = feed::live_price(e, terms, &symbol).ok_or(Error::FeedSilent)?;
+    Ok(found.price)
+}
+
+/// The least the fund accepts for something worth this much.
+fn least(e: &Env, terms: &Terms, worth: i128) -> i128 {
+    worth - part(e, worth, terms.tolerance_bps)
+}
+
+/// Exchanges one token for another at the desk and returns what really arrived.
+///
+/// The fund signs for exactly one transfer of exactly this amount to the desk, so the desk
+/// cannot take anything more while it has the call.
+fn exchange(e: &Env, terms: &Terms, give: &Address, amount: i128, take: &Address) -> i128 {
+    let fund = e.current_contract_address();
+    let taken = TokenClient::new(e, take);
+    let before = taken.balance(&fund);
+    // This covers the very next call and nothing after it.
+    let transfer = ContractContext {
+        contract: give.clone(),
+        fn_name: Symbol::new(e, "transfer"),
+        args: (fund.clone(), terms.desk.clone(), amount).into_val(e),
+    };
+    e.authorize_as_current_contract(vec![
+        e,
+        InvokerContractAuthEntry::Contract(SubContractInvocation {
+            context: transfer,
+            sub_invocations: Vec::new(e),
+        }),
+    ]);
+    DeskClient::new(e, &terms.desk).exchange(&fund, give, &amount, take);
+    taken.balance(&fund) - before
+}

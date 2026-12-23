@@ -1,0 +1,74 @@
+//! What is agreed when a fund opens: its rules and its people.
+//!
+//! The registry and the fund share these two records and nothing else.
+#![no_std]
+use soroban_sdk::{contracttype, Address, String, Symbol, Vec};
+
+/// The rules of one fund. They are fixed when it opens and no function changes them.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    pub name: String,
+    /// The dollar token investors pay in and are paid out in.
+    pub currency: Address,
+    /// The fund's own share asset.
+    pub share: Address,
+    /// A price feed with the SEP-40 interface.
+    pub feed: Address,
+    /// The only counterparty the fund buys from and sells to.
+    pub desk: Address,
+    /// What the fund may invest in.
+    pub assets: Vec<AssetTerms>,
+    /// Who may be paid an expense.
+    pub payees: Vec<Address>,
+    /// Who receives the management fee.
+    pub fee_payee: Address,
+    /// Sanctions lists that every screening must cover.
+    pub required_lists: Vec<Symbol>,
+    /// Price of one share while none are in issue.
+    pub first_price: i128,
+    pub min_subscription: i128,
+    /// How long a dealing period stays open, in seconds.
+    pub period: u64,
+    /// How far a proposed price may be from the feed. 100 is 1%.
+    pub tolerance_bps: u32,
+    /// A feed price older than this many seconds counts as silent.
+    pub price_max_age: u64,
+    /// Most that one period pays to redeemers, as a share of NAV.
+    pub gate_bps: u32,
+    /// The gate never holds back less than this amount.
+    pub gate_floor: i128,
+    /// After waiting this many periods, a redemption is no longer gated.
+    pub gate_max_wait: u32,
+    /// Largest part of the fund one asset may be, measured after a purchase.
+    pub max_holding_bps: u32,
+    /// Most that may be spent on expenses between two NAVs, as a share of NAV.
+    pub expense_cap_bps: u32,
+    /// Management fee a year.
+    pub fee_bps: u32,
+    /// Longest a wallet approval may last, in seconds.
+    pub max_approval: u64,
+    /// After this many seconds without a NAV, orders can be taken back.
+    pub stall: u64,
+    /// Notice before a replaced key takes effect, in seconds.
+    pub key_notice: u64,
+}
+
+/// One asset the fund may hold, and the symbol the feed knows it by.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssetTerms {
+    pub token: Address,
+    pub symbol: Symbol,
+}
+
+/// Five different addresses. None of them can invest.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Roles {
+    pub manager: Address,
+    pub administrator: Address,
+    pub reviewer: Address,
+    pub officer: Address,
+    pub agent: Address,
+}

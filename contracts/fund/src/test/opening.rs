@@ -1,0 +1,92 @@
+use soroban_sdk::{
+    testutils::{Address as _, IssuerFlags},
+    token::StellarAssetClient,
+    vec, Address,
+};
+
+use super::*;
+
+/// Tries to open a fund after changing the plan. Any refusal undoes the opening.
+fn opens(change: impl FnOnce(&mut Plan)) -> bool {
+    let mut plan = plan();
+    change(&mut plan);
+    let attempt = std::panic::AssertUnwindSafe(|| plan.open());
+    std::panic::catch_unwind(attempt).is_ok()
+}
+
+#[test]
+fn a_sound_plan_opens() {
+    assert!(opens(|_| {}));
+    let w = World::new();
+    let sheet = w.fund.factsheet();
+    assert_eq!(sheet.book.open_period, 1);
+    assert_eq!(sheet.to_price, 0);
+    assert_eq!(sheet.share_price, 10 * UNIT);
+    assert_eq!(sheet.closes_at, w.now() + PERIOD);
+    assert_eq!(w.fund.terms(), w.terms);
+    assert_eq!(w.fund.trail(&1).len(), 1);
+}
+
+#[test]
+fn one_person_cannot_hold_two_roles() {
+    assert!(!opens(|p| p.roles.reviewer = p.roles.manager.clone()));
+    assert!(!opens(|p| p.roles.agent = p.roles.officer.clone()));
+    assert!(!opens(|p| p.roles.manager = p.terms.desk.clone()));
+    assert!(!opens(|p| p.roles.manager = p.address.clone()));
+}
+
+#[test]
+fn a_share_asset_that_anyone_could_hold_is_refused() {
+    let share_with = |flag: Option<IssuerFlags>| {
+        opens(move |p| {
+            let asset = p
+                .e
+                .register_stellar_asset_contract_v2(Address::generate(&p.e));
+            if let Some(flag) = flag {
+                asset.issuer().set_flag(flag);
+            }
+            p.terms.share = asset.address();
+        })
+    };
+    assert!(!share_with(None));
+    assert!(!share_with(Some(IssuerFlags::RequiredFlag)), "no freeze");
+    assert!(!share_with(Some(IssuerFlags::RevocableFlag)), "no lock");
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #13)")]
+fn the_fund_must_be_in_charge_of_its_shares() {
+    let Plan {
+        e, terms, roles, ..
+    } = plan();
+    e.register(Fund, (terms, roles)); // nobody handed the asset over
+}
+
+#[test]
+fn unsound_terms_are_refused() {
+    assert!(!opens(|p| p.terms.name = text(&p.e, "")));
+    assert!(!opens(|p| p.terms.first_price = 0));
+    assert!(!opens(|p| p.terms.min_subscription = 0));
+    assert!(!opens(|p| p.terms.period = 0));
+    assert!(!opens(|p| p.terms.gate_bps = 0));
+    assert!(!opens(|p| p.terms.gate_bps = 10_001));
+    assert!(!opens(|p| p.terms.tolerance_bps = 10_000));
+    assert!(!opens(|p| p.terms.required_lists = vec![&p.e]));
+    assert!(!opens(|p| p.terms.assets = vec![&p.e]));
+    assert!(!opens(|p| {
+        let mut asset = p.terms.assets.get_unchecked(0);
+        asset.token = p.terms.currency.clone();
+        p.terms.assets.set(0, asset);
+    }));
+}
+
+#[test]
+fn nobody_else_can_create_or_unlock_shares() {
+    let w = World::new();
+    let share = StellarAssetClient::new(&w.e, &w.terms.share);
+    let thief = w.stranger(0);
+    w.e.set_auths(&[]);
+    assert!(share.try_mint(&thief, &1).is_err());
+    assert!(share.try_set_authorized(&thief, &true).is_err());
+    assert!(share.try_set_admin(&thief).is_err());
+}

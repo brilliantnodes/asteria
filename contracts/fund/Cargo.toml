@@ -1,0 +1,18 @@
+[package]
+name = "fund"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+fund-terms = { path = "../../packages/fund-terms" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+test-desk = { path = "../test-desk" }
+test-feed = { path = "../test-feed" }

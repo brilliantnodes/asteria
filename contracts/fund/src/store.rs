@@ -1,0 +1,125 @@
+//! Where everything is kept. Records that grow with use each have their own entry,
+//! so no call ever loads a list of investors.
+use soroban_sdk::{contracttype, Address, Env, IntoVal, String, Symbol, TryFromVal, Val};
+
+use crate::errors::Error;
+use crate::events::Recorded;
+use crate::types::*;
+
+const DAY: u32 = 17_280; // ledgers, at five seconds each
+const KEEP_FOR: u32 = 120 * DAY;
+const RENEW_BELOW: u32 = 100 * DAY;
+
+#[contracttype]
+pub enum Key {
+    // In the contract's own entry, loaded with every call.
+    Terms,
+    Roles,
+    Book,
+    FeedDecimals,
+    KeyChange,
+    // One entry each.
+    Wallet(Address),
+    WalletOrder(Address, u32),
+    Order(u32),
+    Period(u32),
+    Proposal,
+    Nav(u32),
+    Payment(u32),
+    List(u32),
+    LatestList(Symbol),
+    Step(u32),
+}
+
+pub fn terms(e: &Env) -> Terms {
+    fixed(e, &Key::Terms)
+}
+
+pub fn roles(e: &Env) -> Roles {
+    fixed(e, &Key::Roles)
+}
+
+pub fn book(e: &Env) -> Book {
+    fixed(e, &Key::Book)
+}
+
+pub fn feed_decimals(e: &Env) -> u32 {
+    fixed(e, &Key::FeedDecimals)
+}
+
+/// Reads an entry that the constructor always writes.
+fn fixed<T: TryFromVal<Env, Val>>(e: &Env, key: &Key) -> T {
+    e.storage().instance().get(key).unwrap()
+}
+
+/// Writes to the contract's own entry and keeps it, and the code, alive.
+pub fn put<T: IntoVal<Env, Val>>(e: &Env, key: &Key, value: &T) {
+    let own = e.storage().instance();
+    own.set(key, value);
+    own.extend_ttl(RENEW_BELOW, KEEP_FOR);
+}
+
+pub fn load<T: TryFromVal<Env, Val>>(e: &Env, key: &Key) -> Option<T> {
+    e.storage().persistent().get(key)
+}
+
+pub fn save<T: IntoVal<Env, Val>>(e: &Env, key: &Key, value: &T) {
+    let entries = e.storage().persistent();
+    entries.set(key, value);
+    entries.extend_ttl(key, RENEW_BELOW, KEEP_FOR);
+}
+
+pub fn remove(e: &Env, key: &Key) {
+    e.storage().persistent().remove(key);
+}
+
+pub fn wallet(e: &Env, wallet: &Address) -> Option<WalletFile> {
+    load(e, &Key::Wallet(wallet.clone()))
+}
+
+pub fn order(e: &Env, number: u32) -> Result<Order, Error> {
+    load(e, &Key::Order(number)).ok_or(Error::OrderNotFound)
+}
+
+/// Periods are written when they open, so any number up to the open one exists.
+pub fn period(e: &Env, number: u32) -> Period {
+    load(e, &Key::Period(number)).unwrap()
+}
+
+pub fn nav(e: &Env, period: u32) -> Option<Nav> {
+    load(e, &Key::Nav(period))
+}
+
+pub fn proposal(e: &Env) -> Option<Nav> {
+    load(e, &Key::Proposal)
+}
+
+/// Adds one line to the fund's history, in the contract and as an event.
+/// Public nodes forget events after about a week. The contract does not.
+pub fn record(
+    e: &Env,
+    book: &mut Book,
+    who: &Address,
+    what: &str,
+    number: u32,
+    wallet: Option<&Address>,
+    note: Option<String>,
+) {
+    let step = Step {
+        at: e.ledger().timestamp(),
+        who: who.clone(),
+        what: Symbol::new(e, what),
+        number,
+        wallet: wallet.cloned(),
+        note,
+    };
+    book.steps += 1;
+    save(e, &Key::Step(book.steps), &step);
+    put(e, &Key::Book, book);
+    Recorded {
+        what: step.what.clone(),
+        who: step.who.clone(),
+        step,
+    }
+    .publish(e);
+}

@@ -4,7 +4,8 @@
 //
 // Nobody keeps a key to any of it. The registry has no owner, the desk is in charge of the
 // test tokens, and the account that issued them is locked for good at the end.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { readBuilds } from "./lib/builds.js";
 import { callAsset, LiveContract, uploadCode } from "./lib/contract.js";
 import {
   act, Asset, byAddress, fundWithTestXlm, hex, idOf, latestLedger, NETWORK, Operation, personWithKey,
@@ -14,15 +15,7 @@ const REFLECTOR = "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W";
 const CIRCLE = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const SPREAD_BPS = 10;
 
-const wasm = (path) => readFileSync(new URL(`../${path}.wasm`, import.meta.url));
-const code = {
-  fund: wasm("target/wasm32v1-none/release/fund"),
-  registry: wasm("target/wasm32v1-none/release/registry"),
-  desk: wasm("target/wasm32v1-none/release/test_desk"),
-  witness: wasm("target/wasm32v1-none/release/witness"),
-  agentAccount: wasm("agent/target/wasm32v1-none/release/agent_account"),
-  recommendOnly: wasm("agent/target/wasm32v1-none/release/recommend_only"),
-};
+const code = readBuilds();
 
 const builder = personWithKey("builder");
 const mint = personWithKey("mint");

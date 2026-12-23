@@ -1,0 +1,43 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.97.0 --profile minimal --component clippy,rustfmt --target wasm32v1-none
+      - run: rustup default 1.97.0
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-3 libudev1
+      - name: Build the contracts
+        run: stellar contract build --optimize && cd agent && stellar contract build --optimize
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The code here is the code on the ledger
+        run: node app/check-code.js
+      - name: Test
+        run: cargo test && cd agent && cargo test
+      - name: Style
+        run: |
+          cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
+          cd agent && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
+
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

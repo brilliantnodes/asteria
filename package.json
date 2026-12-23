@@ -13,6 +13,7 @@
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",
     "lists": "node app/update-lists.js",
+    "check-code": "node app/check-code.js",
     "deploy": "node app/deploy.js"
   },
   "dependencies": {

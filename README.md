@@ -126,37 +126,37 @@ here, and after months in a real fund.
 
 | Shared contract | Address |
 | --- | --- |
-| Registry, which opens the funds | [`CDRG4XZ65A4UNDPOK24UDHSP5DV23WFUI7SVN7HAFKA5BSFMKAOCIK56`](https://stellar.expert/explorer/testnet/contract/CDRG4XZ65A4UNDPOK24UDHSP5DV23WFUI7SVN7HAFKA5BSFMKAOCIK56) |
-| Name check, which verifies the proofs | [`CC6JQ2IDRTY6AP2KMGIZG3ONZJWP7RPXLVACN52SN4SVSRTUWYKRZKH6`](https://stellar.expert/explorer/testnet/contract/CC6JQ2IDRTY6AP2KMGIZG3ONZJWP7RPXLVACN52SN4SVSRTUWYKRZKH6) |
-| The agent's limit: recommend only | [`CBHG5DQBY4YCL747DSTUI37GLHWZ7ROPGK6T34ND7RE4WF5MQOBA6ZDB`](https://stellar.expert/explorer/testnet/contract/CBHG5DQBY4YCL747DSTUI37GLHWZ7ROPGK6T34ND7RE4WF5MQOBA6ZDB) |
-| Test desk, which sells test gold and euro | [`CDZ3IHFZ2IBJINFBZ2BADOLNQ6BXARKUH4NFMMMZDZULDHEZEST5SN3Z`](https://stellar.expert/explorer/testnet/contract/CDZ3IHFZ2IBJINFBZ2BADOLNQ6BXARKUH4NFMMMZDZULDHEZEST5SN3Z) |
-| Witness, which helps the demo record refused calls | [`CASZ4GHH6COI3XVMHKBLT7KP35JGHOOKYULBNQXDR5HPWTWMTHLIQAJR`](https://stellar.expert/explorer/testnet/contract/CASZ4GHH6COI3XVMHKBLT7KP35JGHOOKYULBNQXDR5HPWTWMTHLIQAJR) |
+| Registry, which opens the funds | [`CCREPZZTKSPLBYJGBG5LS4OOLGNCUGS5XRTAJMGJ6NHW7FZ6TKPRHT6W`](https://stellar.expert/explorer/testnet/contract/CCREPZZTKSPLBYJGBG5LS4OOLGNCUGS5XRTAJMGJ6NHW7FZ6TKPRHT6W) |
+| Name check, which verifies the proofs | [`CCEWLHPBLAVVQCOFGBRMSYBVBNIGOE54OJUGHZ6PDUZJWAMWQZN6JBDY`](https://stellar.expert/explorer/testnet/contract/CCEWLHPBLAVVQCOFGBRMSYBVBNIGOE54OJUGHZ6PDUZJWAMWQZN6JBDY) |
+| The agent's limit: recommend only | [`CCFLKHZOEZ3VKX6GEGEJRDDC22SUVBUPWZMHRIOJVT4XASC7X3GEMOQ4`](https://stellar.expert/explorer/testnet/contract/CCFLKHZOEZ3VKX6GEGEJRDDC22SUVBUPWZMHRIOJVT4XASC7X3GEMOQ4) |
+| Test desk, which sells test gold and euro | [`CAIUCM3PN4BTF4DPY57BXVRSRN6TXJJIYUBDWTWJUNFS3YT2AVNLYVDE`](https://stellar.expert/explorer/testnet/contract/CAIUCM3PN4BTF4DPY57BXVRSRN6TXJJIYUBDWTWJUNFS3YT2AVNLYVDE) |
+| Witness, which helps the demo record refused calls | [`CDSG37WPTMED2EI4TR4OW5ZYYJD754YRIJQIJ6GIZ33K7TE2JXQ2YHM3`](https://stellar.expert/explorer/testnet/contract/CDSG37WPTMED2EI4TR4OW5ZYYJD754YRIJQIJ6GIZ33K7TE2JXQ2YHM3) |
 | Reflector price feed (not ours) | [`CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
 | Reflector feed of crypto exchanges, second for the euro (not ours) | [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
 
-A complete demo run is in [`CARFMLKU7ANSLS5QYY7LLB2GLWPQC3PX2V2DUJZMASLRXJ3U5OZ52VYF`](https://stellar.expert/explorer/testnet/contract/CARFMLKU7ANSLS5QYY7LLB2GLWPQC3PX2V2DUJZMASLRXJ3U5OZ52VYF). Its main moments:
+A complete demo run is in [`CDO475AQOYYV2FBZYFUCTZ6ATWSAX5PKFX6YNNWSQG4CWBAK7TKZS7L3`](https://stellar.expert/explorer/testnet/contract/CDO475AQOYYV2FBZYFUCTZ6ATWSAX5PKFX6YNNWSQG4CWBAK7TKZS7L3). Its main moments:
 
 | What happened | Transaction |
 | --- | --- |
-| The registry opens the fund | [`96ac4ad6…`](https://stellar.expert/explorer/testnet/tx/96ac4ad608439c8348180ba250e67e36461eb066bf39b144451fbe85b793e04b) |
-| Ada asks to be screened, and the ledger gets a seal instead of the name | [`1b37058e…`](https://stellar.expert/explorer/testnet/tx/1b37058e70bec09019914c36977124aa5cc09638a6e717e3244e795b66c4d50c) |
-| **Refused:** the agent's key tries to approve an investor | [`e89429b9…`](https://stellar.expert/explorer/testnet/tx/e89429b958d1d93bb6d8e02bc7fbb9523e655141795032e14727de30de588d15) |
-| **Refused:** a made-up proof for an investor | [`92e43d22…`](https://stellar.expert/explorer/testnet/tx/92e43d2237361198da95762bd67c18e3ce9574116f2f3bfd90fcdc187223f49f) |
-| Ada proves that the sealed name is on neither list | [`ab58a921…`](https://stellar.expert/explorer/testnet/tx/ab58a921bb5e22cb9e144a63862f2a2d22a5b076fec88838eb766e7672dc4610) |
-| **Refused by Stellar itself:** shares sent to a stranger | [`daf2609b…`](https://stellar.expert/explorer/testnet/tx/daf2609b97f53c1ab4019008fc5bb7f7a8c9e6e081f640567a2c919445c91ffe) |
-| The manager proposes to buy gold | [`ad90e8f5…`](https://stellar.expert/explorer/testnet/tx/ad90e8f5c9712804bfcd5af7c679fb61f011ca44be390fbf70e32dadfcf6bd24) |
-| **Refused:** the manager countersigns their own payment | [`9b9c111d…`](https://stellar.expert/explorer/testnet/tx/9b9c111d5f2f08b0640f3db54d4178ff3498a98e7e5faf6b7df1a682c6b159d8) |
-| The reviewer countersigns, and the gold arrives | [`bfc33780…`](https://stellar.expert/explorer/testnet/tx/bfc33780ab131081d99f378489b733aeeb103864e6ceaba549dc9ce9368f50bf) |
-| **Refused:** a gold price 5% away from Reflector | [`82fc7560…`](https://stellar.expert/explorer/testnet/tx/82fc7560bd5336d8232c58f4ecbe4318efab3529b7368e45f3e63875f565d0c9) |
-| The reviewer approves the price of period 2 | [`a16bc4b9…`](https://stellar.expert/explorer/testnet/tx/a16bc4b98f48643fddfb3e3f82d84829f70a30a0cd492bc9fa025d8e4659f8dd) |
-| **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`0835557c…`](https://stellar.expert/explorer/testnet/tx/0835557c75338839fd3f7998f35038053baf168e6e64938f41182673abc3a44f) |
+| The registry opens the fund | [`efb06e06…`](https://stellar.expert/explorer/testnet/tx/efb06e06c9046bbe05ee6e3c26ee0ce52730c5a944c463f15dac0af3b92b4e0b) |
+| Ada asks to be screened, and the ledger gets a seal instead of the name | [`b2c635b7…`](https://stellar.expert/explorer/testnet/tx/b2c635b7aa8b41b4ed66fdb84d0674282ef61acd692bd300d9773cecb62925f1) |
+| **Refused:** the agent's key tries to approve an investor | [`58079e0a…`](https://stellar.expert/explorer/testnet/tx/58079e0ad8a3b9b73416a43684c1b9423047534613bb4aafc164c8847300ae22) |
+| **Refused:** a made-up proof for an investor | [`49cc411f…`](https://stellar.expert/explorer/testnet/tx/49cc411f6fe0c98b70aea19536708182c410854659afb99e01b471e47cf3ac02) |
+| Ada proves that the sealed name is on neither list | [`eb4c44c7…`](https://stellar.expert/explorer/testnet/tx/eb4c44c7ccf1eab31a5edfe49f620f145e1f8203628bc01cfb15c1a7fe6af61a) |
+| **Refused by Stellar itself:** shares sent to a stranger | [`2100c981…`](https://stellar.expert/explorer/testnet/tx/2100c98147793ccb11d4be26b0ed203133188e1cdee63fc67313377abc990fc8) |
+| The manager proposes to buy gold | [`38d687ce…`](https://stellar.expert/explorer/testnet/tx/38d687ceb25bc9e650ad42ebe504ad769821e8bf9cd9832fc30c0eba14382fb0) |
+| **Refused:** the manager countersigns their own payment | [`1b656bb6…`](https://stellar.expert/explorer/testnet/tx/1b656bb6385c941fae9c30241d58abedfd7eac7512ed39e922e57eb1337eb3e4) |
+| The reviewer countersigns, and the gold arrives | [`e6d14172…`](https://stellar.expert/explorer/testnet/tx/e6d14172c2361b1f4461fa3468bc2416bdbf41532882f19c75367d95b83564c4) |
+| **Refused:** a gold price 5% away from Reflector | [`b6d64174…`](https://stellar.expert/explorer/testnet/tx/b6d64174633f6e484d9f53417a442b36b3fa5fc51fe376ace7d7d91775d32cda) |
+| The reviewer approves the price of period 2 | [`746fec6c…`](https://stellar.expert/explorer/testnet/tx/746fec6cc4939b7265e281b5b2ef195fa928221e5790b84c638390d7a44bb809) |
+| **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`7741d5d4…`](https://stellar.expert/explorer/testnet/tx/7741d5d418b3ef64974c54efd7a2c9155e274efec761955ea0d35519d495d471) |
 
-A second fund, [`CA7LK2ST2GVPQXOLARCBJ2LGANBVK34UY7QULBXNR25OUU24Z45IUKXM`](https://stellar.expert/explorer/testnet/contract/CA7LK2ST2GVPQXOLARCBJ2LGANBVK34UY7QULBXNR25OUU24Z45IUKXM),
+A second fund, [`CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH`](https://stellar.expert/explorer/testnet/contract/CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH),
 has been through eight periods with three investors, and one of them left with a slice of everything:
 the cash and the euro at once, and the gold, left behind on purpose, was sent on later. Its terms
 hold every period open for at least five minutes. The web page's start page links to it, and `npm run long-run` runs another in about an hour.
 
-The hash of the code every fund runs is `61046e506a194e5296f87de69f1717db1b20ee406d438535a65f7468e6c854e2`.
+The hash of the code every fund runs is `85b198bb504bcc630d012f86ae9096c20c5c2add514c3151df10ec31de3820de`.
 Build the contracts as described below, and `npm run check-code` compares your build of all eight
 contracts with the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
 The web page asks the ledger the same question, and shows no contract that runs other code.

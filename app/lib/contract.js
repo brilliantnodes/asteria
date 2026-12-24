@@ -10,11 +10,16 @@ const { Spec } = contract;
 const textOf = (xdrString) => new TextDecoder().decode(xdrString.bytes);
 const plain = (value) => (value?.unwrap ? value.unwrap() : value);
 
-/** What Stellar's own asset contract means when it refuses. The fund leaves these numbers free. */
+/**
+ * What Stellar's own asset contract means when it refuses. The fund uses 14 and 15 as well, but
+ * only while it is being opened, so from an open fund they are always Stellar's.
+ */
 const TOKEN_REFUSALS = {
   10: "The wallet does not have that much.",
   11: "This wallet may not hold the asset at the moment.",
   13: "The wallet does not accept this asset yet.",
+  14: "The wallet has too little XLM to accept a new asset.",
+  15: "The wallet holds too many assets to accept another one.",
 };
 
 /** A call that was refused. `hash` is the failed transaction, once it is on the ledger. */

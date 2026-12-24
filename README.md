@@ -111,7 +111,7 @@ here, and after months in a real fund.
    offers its own share price through the same interface (SEP-40), so a lender or an exchange can read it
    the way it reads any other feed.
 4. **The agent has a smart account** that the officer owns. Its key can post the fingerprints of the
-   lists, recommend, and take the agent's seat when two others have given it, nothing else. The officer
+   lists, recommend, and take a seat that two others have given its account, nothing else. The officer
    can switch it off at once.
 5. **Buying is one transaction**: the money leaves and the asset arrives together, or neither does.
 6. **Zero-knowledge proofs** are checked in the contract with Stellar's own BLS12-381 functions. The proof
@@ -248,7 +248,12 @@ unless somebody pays for more time, so `npm run keep-alive` pays for almost half
   more than twenty hours, each time as if it were new. This is why the fund looks at movement too: a price that has stood still for a day no longer counts.
 - The fund counts that day from the moment it first hears the price. If nobody makes it listen between two
   prices, a feed that stopped weeks ago looks alive once.
-- Nobody who has held a role in a fund can be given another one, so that no one signs twice. The contract
+- When one of the euro's two feeds counts as silent, the other one decides alone, and the officer does not have to sign.
+- The fund remembers the last price that counted, even if it was a wrong one that anybody made it hear. If the
+  feeds then fall silent, an honest price can be refused until they return.
+- Tokens that an investor left behind are not in the fund's books, and `npm run check-fund` does not count them. If their
+  issuer took some back, the fund would still look complete.
+- Nobody who has held a role in a fund and used it can be given another one, so that no one signs twice. The contract
   compares keys. It cannot see that two keys belong to one person.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.

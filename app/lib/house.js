@@ -12,27 +12,21 @@ import {
 export const SEATS = ["manager", "administrator", "reviewer", "officer", "agent"];
 const OTHERS = ["issuer", "company", "auditor"];
 const DAY = 86_400n;
-/** A feed price older than this many seconds does not count. */
-export const PRICE_MAX_AGE = 900n;
 const LEDGERS_IN_A_DAY = 17_280;
 
-const termsFor = (deployment, { name, currency, share, people, terms }) => ({
-  name,
-  currency: deployment.dollars[currency].token,
-  share: idOf(share),
+/** The terms of every practice fund, whoever is in it. */
+export const practiceTerms = (deployment) => ({
   feed: deployment.feed,
   desk: deployment.desk,
   assets: deployment.assets.map(({ token, symbol, others = [] }) => ({ token, symbol, others })),
   name_check: deployment.nameCheck,
-  payees: [people.auditor.address],
-  fee_payee: people.company.address,
   required_lists: ["OFAC", "UN"],
   first_price: 10n * UNIT,
   min_subscription: 10n * UNIT,
   period: 600n,
   min_period: 0n, // practice cannot wait; a real fund would
   tolerance_bps: 100,
-  price_max_age: PRICE_MAX_AGE,
+  price_max_age: 900n,
   price_max_still: DAY,
   silent_move_bps: 1000,
   gate_bps: 1000,
@@ -45,7 +39,6 @@ const termsFor = (deployment, { name, currency, share, people, terms }) => ({
   max_approval: 365n * DAY,
   stall: 7n * DAY,
   key_notice: 600n,
-  ...terms,
 });
 
 /**
@@ -87,7 +80,15 @@ export async function openHouse(deployment, {
   const roles = Object.fromEntries(SEATS.map((seat) => [seat, people[seat].address]));
   const opened = await registry.call(issuer, "open_fund", {
     issuer: issuer.address,
-    terms: termsFor(deployment, { name, currency, share, people, terms }),
+    terms: {
+      ...practiceTerms(deployment),
+      name,
+      currency: deployment.dollars[currency].token,
+      share: idOf(share),
+      payees: [people.auditor.address],
+      fee_payee: people.company.address,
+      ...terms,
+    },
     roles: { ...roles, agent: account.address },
   });
   report("The registry opens the fund", opened.hash);

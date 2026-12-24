@@ -1,7 +1,7 @@
 // Talking to Stellar's test network: people who sign, transactions, and reading.
 import {
   Account, Address, Asset, Contract, hash, Horizon, Keypair, Networks, Operation, rpc,
-  scValToNative, TransactionBuilder, xdr,
+  scValToNative, SorobanDataBuilder, StrKey, TransactionBuilder, xdr,
 } from "@stellar/stellar-sdk";
 
 export { Address, Asset, hash, Keypair, Operation, xdr };
@@ -14,10 +14,10 @@ const EXPLORER = "https://stellar.expert/explorer/testnet";
 
 export const transactionPage = (id) => `${EXPLORER}/tx/${id}`;
 export const contractPage = (id) => `${EXPLORER}/contract/${id}`;
-export const accountPage = (id) => `${EXPLORER}/account/${id}`;
 
 /** One whole token, share or dollar. Every amount has seven decimals. */
 export const UNIT = 10_000_000n;
+export const isContract = (text) => StrKey.isValidContract(text);
 export const idOf = (asset) => asset.contractId(NETWORK);
 export const fingerprint = (text) => hash(new TextEncoder().encode(text));
 export const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -78,7 +78,12 @@ export async function fundWithTestXlm(address) {
   }
 }
 
-export const accountExists = (address) => node.getAccount(address).then(() => true, () => false);
+/** Whether an account is on the ledger. A node that does not answer is not a "no". */
+export async function accountExists(address) {
+  const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+  const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
+  return (await ask(() => node.getLedgerEntries(key))).entries.length > 0;
+}
 
 // ---- Transactions ----
 
@@ -167,6 +172,22 @@ export const sendAsIs = (who, operation, sorobanData) => inTurn(who, async () =>
   return send(who, drafted.build());
 });
 
+/** Pays for ledger entries to stay for this many more ledgers. Anybody may do that for any entry. */
+export const keepOnLedger = (who, entries, ledgers) => inTurn(who, async () => {
+  const drafted = await draft(who, [Operation.extendFootprintTtl({ extendTo: ledgers })]);
+  const asked = drafted.setSorobanData(new SorobanDataBuilder().setReadOnly(entries).build()).build();
+  const trial = await simulate(asked);
+  if (rpc.Api.isSimulationError(trial)) throw new Error(trial.error);
+  const result = await send(who, rpc.assembleTransaction(asked, trial).build());
+  if (result.status !== "SUCCESS") throw new Error(`Failed: ${transactionPage(result.hash)}`);
+  return result;
+});
+
+/** The ledger entries of a contract itself, and of a piece of code. */
+export const contractEntry = (address) => new Contract(address).getFootprint();
+export const codeEntry = (codeHash) =>
+  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: unhex(codeHash) }));
+
 /**
  * Sends a plain Stellar payment that has to fail, and returns Stellar's own reason. No
  * contract runs here: the network itself protects the share asset.
@@ -228,25 +249,6 @@ export async function feedPrice(feed, symbol) {
 /** Whether a feed's answer counts at this moment, by the same rule as in the fund. */
 export const isFresh = (found, maxAge, now) =>
   Boolean(found) && Number(found.timestamp) + Number(maxAge) >= now;
-
-/** The latest price of each symbol, or null where the feed is silent or its answer is too old. */
-export async function freshPrices(feed, symbols, maxAge) {
-  const now = Number((await ask(() => node.getLatestLedger())).closeTime);
-  return Promise.all(symbols.map(async (symbol) => {
-    const found = await feedPrice(feed, symbol).catch(() => null);
-    return isFresh(found, maxAge, now) ? found : null;
-  }));
-}
-
-/** The latest price of every asset in a deployment. Says so if one is missing or too old. */
-export async function livePrices({ feed, assets }, maxAge) {
-  const found = await freshPrices(feed, assets.map(({ symbol }) => symbol), maxAge);
-  const missing = assets.find((_, i) => !found[i]);
-  if (missing) {
-    throw new Error(`Reflector has no fresh price for ${missing.name.toLowerCase()} at the moment, and the fund does not invest without one. Try again later.`);
-  }
-  return found.map(({ price }) => price);
-}
 
 /** A map keyed by addresses, in the byte order that Stellar insists on. */
 export const byAddress = (entries) => new Map(entries.sort(([a], [b]) => {

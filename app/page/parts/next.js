@@ -14,14 +14,18 @@ export const hasEnded = (file) => file?.standing === 1 && Number(file.valid_unti
 /** Whether the ledger has a proof for every list that the terms ask for. */
 export const isProved = (file, terms) => file.cleared.length >= terms.required_lists.length;
 
-export function nextStep({ people, file, statement, name }, { sheet, waitingNav, payments, book, terms }) {
+export function nextStep({ people, file, statement, name, agentOff }, { sheet, waitingNav, payments, book, terms }) {
   const step = (section, who, what) => ({ section, who, what });
   if (!people.investor) return step("screening", "You", "choose who invests");
   if (!file || (file.asked_at === 0n && file.standing !== 1 && file.standing !== 3)) {
     return step("screening", "The investor", "asks to be screened");
   }
   if (file.asked_at > 0n) {
-    if (file.screened_at === 0n) return step("screening", "The screening agent", "checks the request");
+    if (file.screened_at === 0n) {
+      return agentOff
+        ? step("screening", "The compliance officer", "decides without the agent")
+        : step("screening", "The screening agent", "checks the request");
+    }
     return !isProved(file, terms) && name && !name.listed
       ? step("screening", "The investor", "proves the name is on no list")
       : step("screening", "The compliance officer", "decides on the wallet");

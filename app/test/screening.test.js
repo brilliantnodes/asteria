@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadLists, textOf } from "../lib/lists.js";
+import { nameKey } from "../lib/name-proof.js";
+import { hex } from "../lib/network.js";
 import { screen, similarity } from "../lib/screening.js";
 
 const lists = await loadLists();
@@ -11,9 +13,16 @@ const check = (name, wallet = "G1", against = lists) => screen({ name, wallet },
 const recommends = (name) => check(name).recommendation;
 
 test("a name that is on a list is found, however it is written", () => {
-  for (const name of ["Orlan Vexley", "VEXLEY, Orlan", "Orlán  Vexley", "Orlan J. Vexley", "Orlan Vexly"]) {
+  for (const name of ["Orlan Vexley", "VEXLEY, Orlan", "Orlán  Vexley", "Orlan J. Vexley", "Orlan Vexly", "OrlanVexley"]) {
     assert.equal(recommends(name), "refuse", name);
   }
+});
+
+test("a name cannot hide behind characters that nobody sees, or in pieces", () => {
+  for (const name of ["Or\u200blan Vexley", "Orlan Vex\u00adley", "Or\u2060lan Vexley", "Or-lan Vexley", "Or lan Vexley", "Orłan Vexley", "O’rlan Vexley"]) {
+    assert.equal(recommends(name), "refuse", JSON.stringify(name));
+  }
+  assert.equal(hex(nameKey("Or\u200blan Vex\u00adley")), hex(nameKey("Orlan Vexley")));
 });
 
 test("another spelling counts, and the report says which one", () => {
@@ -29,7 +38,7 @@ test("other people are not held up by twenty thousand real entries", () => {
 });
 
 test("a name that cannot be compared is never recommended", () => {
-  for (const name of ["", "---", "A", "42", "Иван Петров", "محمد", "Ada Приме"]) {
+  for (const name of ["", "---", "A", "42", "Иван Петров", "محمد", "Ada Приме", "Ada Example\u0261"]) {
     const { comparable, recommendation } = check(name);
     assert.deepEqual([comparable, recommendation], [false, "refuse"], name);
   }

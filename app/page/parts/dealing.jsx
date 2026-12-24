@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { act, Asset, Operation } from "../../lib/network.js";
-import { clock, dollars, toUnits, units } from "../format.js";
+import { AMOUNT_HINT, clock, dollars, toUnits, units } from "../format.js";
 import { leavesAt } from "./next.js";
 import { Answer, SignLine } from "./signature.jsx";
 
@@ -15,7 +15,7 @@ function AmountForm({ desk, id, label, verb, start, unit, children, act }) {
           <input inputMode="decimal" value={text} onInput={(e) => setText(e.currentTarget.value)} />
           {unit}
         </span>
-        {amount ? null : <small class="problem">Write an amount like 250 or 250.50.</small>}
+        {amount ? null : <small class="problem">{AMOUNT_HINT}</small>}
         {children}
       </label>
     </SignLine>

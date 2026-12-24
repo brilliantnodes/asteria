@@ -2,10 +2,10 @@ import { contractPage } from "../../lib/network.js";
 import { dollars, sharePrice, short, units, when } from "../format.js";
 import { OnLedger } from "./signature.jsx";
 
-export function Factsheet({ view, deployment }) {
+export function Factsheet({ view, counted }) {
   const { sheet, book, reserves, navs, terms } = view;
   const latest = navs.at(-1);
-  const names = ["Dollars", ...deployment.assets.map(({ name }) => name)];
+  const names = ["Dollars", ...view.assets.map(({ name }) => name)];
   // Between two NAVs the fund's assets are shown at the prices of the latest one.
   // It has no price for an asset bought since, only what the feed said then.
   const worth = latest
@@ -23,6 +23,7 @@ export function Factsheet({ view, deployment }) {
         <div><dt>Shares in issue</dt><dd>{units(book.shares)}</dd></div>
         <div><dt>Open period</dt><dd>{book.open_period}</dd></div>
       </dl>
+      {counted && <CountedShares counted={counted} inBooks={book.shares} />}
 
       {navs.length > 2 && <PriceLine navs={navs} />}
 
@@ -61,6 +62,18 @@ export function Factsheet({ view, deployment }) {
       </ul>
     </section>
   );
+}
+
+/** The shares in the fund's books next to the shares that Stellar counts. */
+function CountedShares({ counted: { issued, locked }, inBooks }) {
+  if (issued > inBooks) {
+    return <p class="problem">Stellar counts {units(issued)} shares, more than the fund made. Somebody made the
+      others by hand before it opened, and could hand them in.</p>;
+  }
+  if (!locked) {
+    return <p class="problem">The key that issued the share still works, so somebody could make shares by hand.</p>;
+  }
+  return issued === inBooks && <p class="small">Stellar counts the same number of shares, and only the fund can make more.</p>;
 }
 
 const span = (seconds) => {

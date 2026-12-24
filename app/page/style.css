@@ -129,6 +129,8 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
   background: var(--desk); border-bottom: 1px solid var(--rule);
 }
 .next > span + span { font-size: 0.95rem; }
+.doubts { grid-column: 1 / -1; padding: 0.75rem 1.25rem; background: var(--refusal-wash); }
+.doubts p, .doubts ul { margin: 0.25rem 0; }
 .sheet, .factsheet, .record { background: var(--paper); border: 1px solid var(--rule); padding: clamp(1rem, 3vw, 1.75rem); }
 .work, .side { display: grid; gap: 1.25rem; min-width: 0; }
 .work > *, .side > * { min-width: 0; }

@@ -57,7 +57,8 @@ export function SignLine({ desk, role, verb, act, id, disabled, children }) {
   const [seat, setSeat] = useState(role);
   const { people, busy, run } = desk;
   const working = busy === id;
-  const seats = [...SEATS, "investor"].filter((name) => people[name]);
+  // To the fund the agent's own key is a stranger's, and a stranger may ask to invest.
+  const seats = [...SEATS, "investor"].filter((name) => people[name] && !(role === "investor" && name === "agent"));
   const signer = people[seat] ?? people[role];
   const submit = (event) => {
     event.preventDefault();

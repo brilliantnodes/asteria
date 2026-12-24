@@ -49,8 +49,8 @@ npm ci && npm run demo
 
 This opens a new fund on the test network and takes it through its whole life in about six
 minutes: private screening, subscribing, two prices, buying gold and euro, redeeming, leaving with a
-slice of everything, and freezing a wallet. Fifteen calls are refused on the way, and each one is shown with its reason. Every line has a
-link to its transaction. The keys are made in memory and gone when the demo ends.
+slice of everything, and freezing a wallet. Fifteen calls are refused on the way, and each one is shown with its reason. Nearly
+every line has a link to its transaction. The keys are made in memory and gone when the demo ends.
 
 To click through it yourself:
 
@@ -58,7 +58,7 @@ To click through it yourself:
 npm run page
 ```
 
-Press **Open a practice fund**. You get the keys of all five people, kept in that browser tab only.
+This builds the page and opens it in your browser. Press **Open a practice fund**. You get the keys of all five people, kept in that browser tab only.
 Sign from the right seat and it works. Sign from the wrong seat and the ledger refuses. The investor can be
 your own fingerprint or face, a wallet, or a person made up by the page.
 
@@ -155,6 +155,13 @@ The hash of the code every fund runs is `c9ce4f498d0aa11c8ac86431322b94c55f3e17c
 Build the contracts as described below, and `npm run check-code` compares your build of all eight
 contracts with the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
 The web page asks the ledger the same question, and shows no contract that runs other code.
+It also compares the key that checks the proofs with [`proof/keys/check.key`](proof/keys/check.key).
+
+`npm run check-fund -- <fund>` looks at any fund from outside, for what its own contract cannot say: whose tokens and
+feeds are in its terms, whether what it holds covers its books, whether Stellar counts more shares than
+the fund made, and whether any step of its history is missing. Without an address it takes the demo fund. The web page
+makes the same comparisons and warns when something differs.
+
 `npm run check-lists` works out the fingerprint and the tree of every list again and compares them with what the
 agent posted in the demo fund. `npm run check-lists -- <fund>` does it for any other fund.
 All addresses and hashes are in [`app/deployment.json`](app/deployment.json).
@@ -179,7 +186,8 @@ which the fund's books must still equal what it holds. GitHub builds and tests e
 on a clean machine, and compares the contracts with the ledger.
 
 `npm run deploy` puts new shared contracts on the test network and rewrites
-`app/deployment.json`. It is needed only after Stellar resets the test network.
+`app/deployment.json`. It is needed only after Stellar resets the test network. Contracts on Stellar run out
+unless somebody pays for more time, so `npm run keep-alive` pays for almost half a year more. Anybody can run it.
 
 ## Where things are
 
@@ -206,11 +214,12 @@ on a clean machine, and compares the contracts with the ledger.
   fetches the newest. A third, short list of made-up names lets you see a match on the web page
   without naming a real person.
 - The name check compares letters. It holds up some people with common names, which is why a person
-  decides, and it can miss a spelling that is very different. A name that is not in Latin letters
-  cannot be compared, so the agent never recommends it.
+  decides, and it can miss a spelling that is very different. A name with letters other than a to z and
+  their accents cannot be compared, so the agent never recommends it.
 - OFAC lists crypto wallets, but none on Stellar so far, so today only names can match.
 - It counts one dollar token as one US dollar.
-- The proof covers exact names only, after spelling is tidied up (word order, capitals, accents). Close
+- The proof covers exact names only, after spelling is tidied up (word order, capitals, accents, characters
+  that cannot be seen). A hyphen in the middle of a word is enough to get past it. Close
   matches stay the work of the agent and the officer. The proof shows that the sealed name is on no list. That
   the sealed name is the investor's real name is for the officer to check, as with any passport.
 - The keys of the proof system came from one run on one computer, and the random numbers were thrown away. Somebody
@@ -219,10 +228,18 @@ on a clean machine, and compares the contracts with the ledger.
   with `npm run check-lists`, but the contract cannot.
 - The officer can approve a wallet without the agent or a proof, for instance an honest investor with a
   listed person's name. The reason they give is public.
+- One officer key is enough to freeze wallets, and a frozen wallet cannot leave. A bad officer can also object to their
+  own replacement. They can lock investors in, but not take anything.
+- An approval that has run out stops new orders at once. Shares can still be sent to that wallet until somebody ends
+  the approval, which anybody may do from then on.
+- An investor whose order nobody prices can take it back after seven days. By then they may have seen the price that
+  is waiting for approval.
+- Whoever opens a fund makes its share first. If they made shares by hand before that, the contract cannot see it. `npm run check-fund`
+  and the web page can, because Stellar counts them.
 - An investor who takes a slice in kind receives gold and euro tokens, not only dollars. The officer can still stop
   a frozen wallet from leaving, and the ledger shows it.
 - Gold has only one feed on the test network. On 23 and 24 December 2026 that feed repeated one gold price for
-  more than twenty hours, each time as if it were new. This is why the fund now looks at movement too.
+  more than twenty hours, each time as if it were new. This is why the fund looks at movement too: a price that has stood still for a day no longer counts.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.
 - An account that opens with a passkey cannot send transactions itself. On the web page the practice fund's

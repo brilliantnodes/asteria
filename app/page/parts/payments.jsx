@@ -1,27 +1,27 @@
 import { useState } from "preact/hooks";
-import { dollars, short, toUnits, units } from "../format.js";
+import { AMOUNT_HINT, dollars, short, toUnits, units } from "../format.js";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 const PROPOSED = 0;
 const STATUS = ["Waiting for the reviewer", "Paid", "Declined", "Withdrawn"];
 
-function describe(payment, deployment) {
+function describe(payment, assets) {
   const { tag, values } = payment.purpose;
-  if (tag === "Buy") return `Buy ${deployment.assets[values[0]].name.toLowerCase()} for ${dollars(payment.amount)}`;
-  if (tag === "Sell") return `Sell ${units(payment.amount)} ${deployment.assets[values[0]].symbol}`;
+  if (tag === "Buy") return `Buy ${assets[values[0]].inText} for ${dollars(payment.amount)}`;
+  if (tag === "Sell") return `Sell ${units(payment.amount)} ${assets[values[0]].symbol}`;
   if (tag === "Fee") return `Management fee, ${dollars(payment.amount)}`;
   return `Pay ${dollars(payment.amount)} to ${short(values[0])}`;
 }
 
 export function Payments({ desk, view }) {
-  const { deployment, house, people } = desk;
+  const { house, people } = desk;
   const waiting = view.payments.filter((payment) => payment.status === PROPOSED);
   return (
     <>
       <Propose desk={desk} view={view} />
       {waiting.map((payment) => (
         <div class="slip" key={payment.number}>
-          <h4>Payment {payment.number}: {describe(payment, deployment)}</h4>
+          <h4>Payment {payment.number}: {describe(payment, view.assets)}</h4>
           <Signed role="manager" address={view.roles.manager} />
           <SignLine desk={desk} id={`pay-${payment.number}`} role="reviewer" verb="Countersign and pay"
             act={(person) => house.attempt(person, "approve_payment",
@@ -35,7 +35,7 @@ export function Payments({ desk, view }) {
       ))}
       <Answer desk={desk} id="decline" />
       {view.payments.length > waiting.length && (
-        <PaymentTable title="Earlier payments" deployment={deployment}
+        <PaymentTable title="Earlier payments" assets={view.assets}
           payments={view.payments.filter(({ status }) => status !== PROPOSED)} />
       )}
     </>
@@ -43,13 +43,13 @@ export function Payments({ desk, view }) {
 }
 
 /** Payments, newest first. */
-export const PaymentTable = ({ title, payments, deployment }) => (
+export const PaymentTable = ({ title, payments, assets }) => (
   <table>
     <caption>{title}</caption>
     <tbody>
       {payments.toReversed().map((payment) => (
         <tr key={payment.number}>
-          <td>{payment.number}</td><td>{describe(payment, deployment)}</td>
+          <td>{payment.number}</td><td>{describe(payment, assets)}</td>
           <td>{STATUS[payment.status]}{payment.received > 0n ? `, ${units(payment.received)} came back` : ""}</td>
         </tr>
       ))}
@@ -58,11 +58,11 @@ export const PaymentTable = ({ title, payments, deployment }) => (
 );
 
 function Propose({ desk, view }) {
-  const { house, deployment, people } = desk;
+  const { house, people } = desk;
   const choices = {
-    ...Object.fromEntries(deployment.assets.flatMap(({ name }, i) => [
-      [`buy-${i}`, { label: `Buy ${name.toLowerCase()}`, unit: "dollars", purpose: { tag: "Buy", values: [i] } }],
-      [`sell-${i}`, { label: `Sell ${name.toLowerCase()}`, unit: "units", purpose: { tag: "Sell", values: [i] } }],
+    ...Object.fromEntries(view.assets.flatMap(({ inText }, i) => [
+      [`buy-${i}`, { label: `Buy ${inText}`, unit: "dollars", purpose: { tag: "Buy", values: [i] } }],
+      [`sell-${i}`, { label: `Sell ${inText}`, unit: "units", purpose: { tag: "Sell", values: [i] } }],
     ])),
     auditor: { label: "Pay the auditor", unit: "dollars", purpose: { tag: "Expense", values: [people.auditor.address] } },
     fee: { label: "Pay the management fee", unit: "dollars", purpose: { tag: "Fee" } },
@@ -89,6 +89,7 @@ function Propose({ desk, view }) {
           </span>
         </label>
       </div>
+      {amount ? null : <p class="problem">{AMOUNT_HINT}</p>}
       <p class="small">The fund has {dollars(view.book.cash)} dollars of its own in cash. A proposal moves nothing.</p>
     </SignLine>
   );

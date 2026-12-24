@@ -3,14 +3,17 @@
 import { Contract, contract, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
 import { approvalOf, sendApproved } from "./approval.js";
 import {
-  act, Address, ask, hash, isRefusal, Keypair, node, sendAsIs, tryOut, unhex,
+  act, Address, ask, hash, hex, isRefusal, Keypair, node, sendAsIs, tryOut, unhex,
 } from "./network.js";
 
 const { Spec } = contract;
 const textOf = (xdrString) => new TextDecoder().decode(xdrString.bytes);
 const plain = (value) => (value?.unwrap ? value.unwrap() : value);
 
-/** What Stellar's own asset contract means when it refuses. */
+/**
+ * What Stellar's own asset contract means when it refuses. The fund has refusals with these
+ * numbers too, but only while it opens. In every later call they come from an asset.
+ */
 const TOKEN_REFUSALS = {
   10: "The wallet does not have that much.",
   11: "This wallet may not hold the asset at the moment.",
@@ -86,15 +89,21 @@ export class LiveContract {
 
   /** Has the account approve what the trial says it must, and sends the call. */
   async #callApproved(who, operation, needed) {
+    const { hostFunction } = operation.body.invokeHostFunctionOp;
+    const wanted = hex(invocation(hostFunction.invokeContract).function.toXDR());
     const auth = [];
     for (const { credentials, rootInvocation } of needed) {
       // A node may name the account in an older or a newer form. Both hold the same address.
       const account = credentials.value?.address;
       const asked = account && Address.fromScAddress(account).toString();
       if (asked !== who.address) throw new Error("This call needs somebody else's approval.");
+      // The node says what to approve. It has to be the call that was asked for.
+      if (hex(rootInvocation.function.toXDR()) !== wanted) {
+        throw new Error("The node asks for approval of another call.");
+      }
       auth.push(await approvalOf(who.address, rootInvocation, who.approve));
     }
-    return sendApproved(who.payer, operation.body.invokeHostFunctionOp.hostFunction, auth);
+    return sendApproved(who.payer, hostFunction, auth);
   }
 
   /**
@@ -145,14 +154,11 @@ export class LiveContract {
 
   /** Turns a simulation error into the contract's own words. */
   explain(error) {
-    const own = /^HostError: Error\(Contract, #(\d+)\)/.exec(error);
-    if (own) {
-      const { name, why } = this.refusals[own[1]] ?? { name: "Refused", why: "The contract refused." };
-      return new Refusal({ code: Number(own[1]), name, why });
-    }
-    const token = /Error\(Contract, #(\d+)\)/.exec(error);
-    const why = token && TOKEN_REFUSALS[token[1]];
-    return why ? new Refusal({ name: "Stellar", why }) : new Error(error.split("\n")[0]);
+    const code = Number(/Error\(Contract, #(\d+)\)/.exec(error)?.[1]);
+    if (TOKEN_REFUSALS[code]) return new Refusal({ code, name: "Stellar", why: TOKEN_REFUSALS[code] });
+    if (!error.startsWith(`HostError: Error(Contract, #${code})`)) return new Error(error.split("\n")[0]);
+    const { name, why } = this.refusals[code] ?? { name: "Refused", why: "The contract refused." };
+    return new Refusal({ code, name, why });
   }
 }
 

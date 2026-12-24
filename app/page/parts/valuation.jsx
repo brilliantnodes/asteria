@@ -5,10 +5,10 @@ import { Answer, Signed, SignLine } from "./signature.jsx";
 
 export function Valuation({ desk, view }) {
   const { house } = desk;
-  const { sheet, book, waitingNav, terms } = view;
+  const { sheet, book, waitingNav } = view;
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
-    return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} />;
+    return <Proposal desk={desk} view={view} period={sheet.to_price} />;
   }
   return (
     <>
@@ -24,13 +24,19 @@ export function Valuation({ desk, view }) {
 
 const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
 
-function Proposal({ desk, terms, book, period }) {
-  const { house, deployment } = desk;
+function Proposal({ desk, view: { terms, book, assets }, period }) {
+  const { house } = desk;
   const [feed, setFeed] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [off, setOff] = useState(0);
-  useEffect(() => {
-    pricesThatCount(terms, book).then(setFeed);
-  }, [period]);
+  const ask = () => {
+    setFailed(false);
+    pricesThatCount(terms, book).then(setFeed, () => setFailed(true));
+  };
+  useEffect(ask, [period]);
+  if (failed) {
+    return <p class="problem">The test network did not answer. <button type="button" class="quiet" onClick={ask}>Try again</button></p>;
+  }
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
   // Without a live price the administrator starts from the last one that counted.
   const known = (i) => feed[i].price ?? (book.seen[i].trusted || ONE_DOLLAR);
@@ -45,7 +51,7 @@ function Proposal({ desk, terms, book, period }) {
       <table>
         <thead><tr><th>Asset</th><th>Held</th><th class="n">Reflector says</th><th class="n">Administrator says</th></tr></thead>
         <tbody>
-          {deployment.assets.map((asset, i) => (
+          {assets.map((asset, i) => (
             <tr key={asset.symbol}>
               <td>{asset.name}</td><td>{units(book.units[i])}</td>
               <td class="n"><FeedSays heard={feed[i]} /></td>

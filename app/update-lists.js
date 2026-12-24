@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { XMLParser } from "fast-xml-parser";
+import { spellingsIn } from "./lib/spellings.js";
 import { localProver } from "./prover.js";
 
 const MANY = new Set(["sdnEntry", "aka", "id", "INDIVIDUAL", "ENTITY", "INDIVIDUAL_ALIAS", "ENTITY_ALIAS"]);
@@ -72,11 +73,15 @@ for (const { name, title, source, read } of SOURCES) {
   const list = {
     name, title, source, published,
     sourceSha256: createHash("sha256").update(file).digest("hex"),
-    entries: entries.map(({ name: known, aliases, wallets }) => ({
-      name: known,
-      ...(aliases.some(Boolean) && { aliases: [...new Set(aliases.filter(Boolean))] }),
-      ...(wallets.length > 0 && { wallets }),
-    })),
+    entries: entries.map(({ name: listed, aliases, wallets }) => {
+      const [first, ...others] = [listed, ...aliases].flatMap(spellingsIn);
+      const more = new Set(others.filter((other) => other !== first));
+      return {
+        name: first,
+        ...(more.size > 0 && { aliases: [...more] }),
+        ...(wallets.length > 0 && { wallets }),
+      };
+    }),
   };
   save(list);
   console.log(`${name.padEnd(5)} ${entries.length} entries, published ${published}`);

@@ -27,7 +27,15 @@ export function Fund({ address }) {
   const desk = useDesk(address);
   const { view, house, problem, people } = desk;
   const [paper, setPaper] = useState(null);
-  if (problem) return <main class="message"><h1>This fund cannot be read</h1><p>{problem}</p><p><a href="#/">Back to the start</a></p></main>;
+  if (problem) {
+    return (
+      <main class="message">
+        <h1>This fund cannot be read</h1>
+        <p>{problem}</p>
+        <p><button type="button" onClick={() => location.reload()}>Try again</button> <a href="#/">Back to the start</a></p>
+      </main>
+    );
+  }
   if (!view) return <main class="message"><p role="status">Reading the fund from the ledger…</p></main>;
 
   const fund = { name: view.sheet.name, address };
@@ -46,6 +54,12 @@ export function Fund({ address }) {
         <h1>{fund.name}</h1>
         {!next && <p>You are reading this fund. To sign in it, <a href="#/">open one of your own</a>.</p>}
       </header>
+      {view.doubts.length > 0 && (
+        <div class="doubts" role="note">
+          <p><b>Look twice.</b> This fund runs the same code, but whoever opened it chose other terms:</p>
+          <ul>{view.doubts.map((doubt) => <li key={doubt}>{doubt}</li>)}</ul>
+        </div>
+      )}
       {next && (
         <div class="next" role="status">
           <span><b>Next:</b> {next.who} <a href={`#${next.section}`} onClick={(e) => jump(e, next.section)}>{next.what}</a>.</span>
@@ -67,11 +81,11 @@ export function Fund({ address }) {
               )}
             </section>
           ))
-          : <Papers view={view} deployment={desk.deployment} />}
+          : <Papers view={view} />}
       </div>
 
       <div class="side">
-        <Factsheet view={view} deployment={desk.deployment} />
+        <Factsheet view={view} counted={desk.counted} />
         <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
       </div>
 
@@ -82,12 +96,11 @@ export function Fund({ address }) {
 }
 
 /** What a visitor without a seat can read: every payment and every price, newest first. */
-const Papers = ({ view, deployment }) => (
+const Papers = ({ view }) => (
   <>
     {view.payments.length > 0 && (
       <section class="sheet">
-        <PaymentTable title="Payments"
-          payments={view.payments} deployment={deployment} />
+        <PaymentTable title="Payments" payments={view.payments} assets={view.assets} />
       </section>
     )}
     {view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} /></section>)}

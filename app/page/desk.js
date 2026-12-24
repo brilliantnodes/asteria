@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import deployment from "../deployment.json";
 import { LiveContract, Refusal } from "../lib/contract.js";
 import {
-  accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, Operation, personWithKey,
+  accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, isContract, Operation, personWithKey,
 } from "../lib/network.js";
+import { assetsOf, doubtsAbout, sharesOnLedger } from "../lib/inspect.js";
 import { readFund } from "../lib/snapshot.js";
 import { roleName } from "./format.js";
 import { keep, recall } from "./session.js";
@@ -30,11 +31,13 @@ export function useDesk(address) {
   // The investor's name and secret number. Only this tab has them: the ledger has a seal.
   const [name, setName] = useState(null);
   const [agentOff, setAgentOff] = useState(false);
+  const [counted, setCounted] = useState(null); // the shares, as Stellar counts them
   const contract = useRef();
   const placesSeen = useRef(0);
 
   const refresh = useCallback(async (investor) => {
     if (!contract.current) {
+      if (!isContract(address)) throw new Error("This is not the address of a contract. One has 56 characters and starts with C.");
       // Any contract can answer like a fund. Only this code keeps the rules this page describes.
       if (await codeOf(address) !== deployment.code.fund) {
         throw new Error("The contract at this address is not a fund with the code this page knows.");
@@ -42,6 +45,9 @@ export function useDesk(address) {
       contract.current = await LiveContract.at(address, deployment.code.fund);
     }
     const seen = await readFund(contract.current, investor?.address);
+    seen.assets = assetsOf(seen.terms, deployment);
+    seen.doubts = doubtsAbout(seen.terms, deployment);
+    setProblem(null);
     // Two readings can overlap. The one that saw less of the fund's history is the older one.
     setView((shown) => (shown && shown.book.steps > seen.book.steps ? shown : seen));
     return seen;
@@ -79,6 +85,14 @@ export function useDesk(address) {
       balanceOf(idOf(house.dollar), people.investor.address).then(setMoney);
     }
   }, [house, people.investor, view]);
+
+  const [share, shares] = [view?.terms.share, view?.book.shares];
+  useEffect(() => {
+    if (!share) return undefined;
+    let latest = true;
+    sharesOnLedger(share, shares).then((found) => latest && setCounted(found), () => {});
+    return () => { latest = false; };
+  }, [share, shares]);
 
   useEffect(() => {
     if (house) keep(house, { lists, log, name, report });
@@ -136,7 +150,7 @@ export function useDesk(address) {
 
   return {
     address, deployment, house, view, problem, people, money, busy, answers, log, lists, report, name,
-    agentOff, file: view?.file, statement: view?.statement,
+    agentOff, counted, file: view?.file, statement: view?.statement,
     run, seatInvestor, setLists, setReport, setName, setAgentOff,
   };
 }

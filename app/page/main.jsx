@@ -6,7 +6,7 @@ import { NAME } from "./brand.js";
 import { Fund } from "./fund.jsx";
 import { Home } from "./home.jsx";
 
-const fundInAddressBar = () => /^#\/fund\/(C[A-Z2-7]{55})$/.exec(location.hash)?.[1];
+const fundInAddressBar = () => /^#\/fund\/(.+)$/.exec(location.hash)?.[1];
 
 function App() {
   const [fund, setFund] = useState(fundInAddressBar);

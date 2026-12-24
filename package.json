@@ -10,13 +10,15 @@
   "scripts": {
     "demo": "node app/demo.js",
     "long-run": "node app/long-run.js",
-    "page": "vite app/page --open",
+    "page": "vite build app/page && vite preview app/page --open",
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",
     "lists": "node app/update-lists.js",
     "check-code": "node app/check-code.js",
     "check-lists": "node app/check-lists.js",
-    "deploy": "node app/deploy.js"
+    "check-fund": "node app/check-fund.js",
+    "keep-alive": "node app/keep-alive.js",
+    "deploy": "node app/deploy.js && node app/keep-alive.js"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",

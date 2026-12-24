@@ -20,10 +20,12 @@ const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 export const day = (seconds) => date.format(new Date(Number(seconds) * 1000));
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
+export const AMOUNT_HINT = "Write an amount like 250, 1,250 or 250.50.";
 /** Reads an amount someone typed. Returns whole units of 0.0000001, or null. */
 export function toUnits(text) {
-  const match = /^(\d{1,12})(?:\.(\d{0,7}))?$/.exec(text.trim().replaceAll(",", ""));
-  return match && BigInt(match[1]) * 10_000_000n + BigInt((match[2] ?? "").padEnd(7, "0"));
+  // Commas only between thousands: in "12,50" somebody means twelve and a half, not 1,250.
+  const match = /^(\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.(\d{0,7}))?$/.exec(text.trim());
+  return match && BigInt(match[1].replaceAll(",", "")) * 10_000_000n + BigInt((match[2] ?? "").padEnd(7, "0"));
 }
 
 const ROLE_NAMES = {

@@ -147,9 +147,9 @@ A complete demo run is in [`CD6UE6VDTG4GHZRNK6K4ZUPO6Z77MQVVS5FPA7A54RH2KY4543N3
 | The reviewer approves the price of period 2 | [`a92b27a7…`](https://stellar.expert/explorer/testnet/tx/a92b27a7eddb6f041ab445515f252e4a282ca25aea4f7671406445683978f461) |
 | **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`ba4354ff…`](https://stellar.expert/explorer/testnet/tx/ba4354ff82bcb07d14d98839a15d3145cf7b773221951767f9e8d6df3953457d) |
 
-A second fund, [`CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV`](https://stellar.expert/explorer/testnet/contract/CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV),
-has been through eight periods with three investors. Its terms hold every period open for at least five
-minutes. The web page's start page links to it, and `npm run long-run` runs another in about an hour.
+A second fund, [`CAFR2NTMNXSGCALN7BIAQM7SSKINS4RNLGB6SIUJZ7ATEKINIYVCBYV7`](https://stellar.expert/explorer/testnet/contract/CAFR2NTMNXSGCALN7BIAQM7SSKINS4RNLGB6SIUJZ7ATEKINIYVCBYV7),
+has been through eight periods with three investors, and one of them left with a slice of everything. Its terms
+hold every period open for at least five minutes. The web page's start page links to it, and `npm run long-run` runs another in about an hour.
 
 The hash of the code every fund runs is `c9ce4f498d0aa11c8ac86431322b94c55f3e17c8240ec17fff11fa61471c5fc1`.
 Build the contracts as described below, and `npm run check-code` compares your build of all eight

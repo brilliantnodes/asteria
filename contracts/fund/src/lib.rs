@@ -27,7 +27,7 @@ mod test;
 mod types;
 mod views;
 
-use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, String, Symbol, Vec};
+use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, Map, String, Symbol, Vec};
 
 pub use errors::Error;
 pub use feed::{FeedAsset, PriceData};
@@ -45,10 +45,17 @@ impl Fund {
 
     // ---- Investors ----
 
-    /// Asks to be screened, and opens the wallet to the share asset, still locked. Returns
-    /// the number of the request, counted for each wallet.
-    pub fn ask_screening(e: Env, investor: Address, name: String) -> Result<u32, Error> {
+    /// Asks to be screened, and opens the wallet to the share asset, still locked. `name` is
+    /// a seal of the investor's name. Returns the number of the request, counted for each
+    /// wallet.
+    pub fn ask_screening(e: Env, investor: Address, name: BytesN<32>) -> Result<u32, Error> {
         people::ask_screening(&e, &investor, name)
+    }
+
+    /// Shows that the sealed name is not on these lists, by their numbers, without telling it.
+    /// Anyone may send the proofs.
+    pub fn prove_name(e: Env, wallet: Address, proofs: Map<u32, BytesN<384>>) -> Result<(), Error> {
+        people::prove_name(&e, &wallet, proofs)
     }
 
     /// Pays dollars in for the open period. Returns the number of the order,
@@ -98,8 +105,9 @@ impl Fund {
         name: Symbol,
         entries: u32,
         fingerprint: BytesN<32>,
+        root: BytesN<32>,
     ) -> Result<u32, Error> {
-        people::post_list(&e, &agent, name, entries, fingerprint)
+        people::post_list(&e, &agent, name, entries, fingerprint, root)
     }
 
     /// Records that a wallet was screened against the current lists.

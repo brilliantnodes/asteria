@@ -77,14 +77,15 @@ pub enum Standing {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WalletFile {
-    /// The name the officer approved. Empty until then.
-    pub name: String,
+    /// The seal of the name the officer approved: a hash of the name, a secret number and the
+    /// wallet. The name itself is never on the ledger.
+    pub name: Option<BytesN<32>>,
     pub standing: Standing,
     /// How many times this wallet has asked. The agent and the officer name the request
     /// they mean, so nobody can swap in another name after being screened.
     pub request: u32,
-    /// The name given in the latest request.
-    pub asked_name: String,
+    /// The seal of the name in the latest request.
+    pub asked_name: BytesN<32>,
     /// When the latest request was made. Zero once it has been decided.
     pub asked_at: u64,
     /// When the agent screened that request. Zero if it has not.
@@ -96,6 +97,8 @@ pub struct WalletFile {
     pub evidence: Option<BytesN<32>>,
     /// The copies of the sanctions lists it was checked against.
     pub lists: Vec<u32>,
+    /// The lists that the name in the latest request was proved not to be on.
+    pub cleared: Vec<u32>,
     pub decided_at: u64,
     /// From this time on the wallet cannot subscribe, and anyone may lock it. It can still leave.
     pub valid_until: u64,
@@ -109,7 +112,11 @@ pub struct WalletFile {
 pub struct SanctionsList {
     pub name: Symbol,
     pub entries: u32,
+    /// SHA-256 of the list as the agent keeps it.
     pub fingerprint: BytesN<32>,
+    /// The root of the tree of its names, which proofs are checked against. Anyone can work
+    /// it out again from the official list.
+    pub root: BytesN<32>,
     pub posted_at: u64,
 }
 

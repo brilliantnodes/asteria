@@ -25,6 +25,9 @@ pub struct Terms {
     pub fee_payee: Address,
     /// Sanctions lists that every screening must cover.
     pub required_lists: Vec<Symbol>,
+    /// The contract that checks proofs that a sealed name is not on a list. With one, the
+    /// officer can approve a screened wallet only after such a proof for every required list.
+    pub name_check: Option<Address>,
     /// Price of one share while none are in issue.
     pub first_price: i128,
     pub min_subscription: i128,

@@ -3,7 +3,7 @@
 // decides.
 
 /** Lower case, no accents or punctuation, words in alphabetical order. */
-const wordsOf = (name) => name
+export const wordsOf = (name) => name
   .normalize("NFKD")
   .replace(/\p{M}/gu, "")
   .toLowerCase()

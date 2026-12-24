@@ -1,4 +1,6 @@
-use soroban_sdk::{symbol_short, token::StellarAssetClient, vec, xdr::ToXdr, Bytes, Symbol};
+use soroban_sdk::{
+    contract, contractimpl, symbol_short, token::StellarAssetClient, vec, xdr::ToXdr, Bytes, Symbol,
+};
 
 use super::*;
 use crate::{refused, Standing, Step};
@@ -7,7 +9,7 @@ use crate::{refused, Standing, Step};
 fn ask_screen_decide() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let lists = w.post_lists();
     w.fund
         .recommend(&w.roles.agent, &ada, &1, &w.print(9), &lists);
@@ -33,7 +35,7 @@ fn ask_screen_decide() {
 fn only_the_officer_decides() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let lists = w.post_lists();
     w.fund
         .recommend(&w.roles.agent, &ada, &1, &w.print(9), &lists);
@@ -59,7 +61,7 @@ fn only_the_officer_decides() {
 fn a_role_needs_its_own_signature() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     w.e.set_auths(&[]);
     // Naming the officer without the officer's signature gets nowhere.
     let attempt = w.fund.try_decide(
@@ -83,7 +85,7 @@ fn a_role_needs_its_own_signature() {
 fn one_signature_covers_each_investor_step() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let signed = w.e.auths();
     assert_eq!(signed.len(), 1);
     assert_eq!(signed[0].0, ada);
@@ -105,7 +107,7 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
             .try_decide(officer, &ada, &1, &w.print(9), &true, &until),
         NothingAsked
     );
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     refused!(
         w.fund
             .try_decide(officer, &ada, &1, &w.print(9), &true, &until),
@@ -129,7 +131,7 @@ fn screening_needs_the_current_lists() {
     let w = World::new();
     let ada = w.stranger(100);
     let agent = &w.roles.agent;
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let file = w.print(9);
     let none = vec![&w.e];
     refused!(
@@ -137,9 +139,13 @@ fn screening_needs_the_current_lists() {
         ListsNotCurrent
     );
     let old = w.post_lists();
-    let newer = w
-        .fund
-        .post_list(agent, &symbol_short!("UN"), &1_001, &w.print(3));
+    let newer = w.fund.post_list(
+        agent,
+        &symbol_short!("UN"),
+        &1_001,
+        &w.print(3),
+        &w.print(3),
+    );
     refused!(
         w.fund.try_recommend(agent, &ada, &1, &file, &old),
         ListsNotCurrent
@@ -152,12 +158,12 @@ fn screening_needs_the_current_lists() {
 fn only_the_agent_records_screenings() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let lists = w.post_lists();
     let (file, name) = (w.print(9), symbol_short!("UN"));
     for who in [&w.roles.officer, &w.roles.manager, &ada] {
         refused!(w.fund.try_recommend(who, &ada, &1, &file, &lists), NotAgent);
-        refused!(w.fund.try_post_list(who, &name, &1, &file), NotAgent);
+        refused!(w.fund.try_post_list(who, &name, &1, &file, &file), NotAgent);
     }
     let nobody = w.stranger(0);
     refused!(
@@ -173,7 +179,7 @@ fn an_unapproved_wallet_cannot_invest() {
     let ada = w.stranger(100);
     let sum = 20 * UNIT;
     refused!(w.fund.try_subscribe(&ada, &sum), WalletNotApproved);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     refused!(w.fund.try_subscribe(&ada, &sum), WalletNotApproved);
     let (officer, why) = (&w.roles.officer, w.text("No"));
     w.fund
@@ -198,7 +204,7 @@ fn stellar_itself_blocks_a_transfer_to_an_unapproved_wallet() {
 fn role_holders_cannot_invest() {
     let w = World::new();
     let r = &w.roles;
-    let name = w.text("Insider");
+    let name = w.seal("Insider");
     let (desk, fund) = (&w.terms.desk, &w.fund.address);
     for who in [
         &r.manager,
@@ -217,7 +223,7 @@ fn role_holders_cannot_invest() {
 fn an_approval_has_an_end() {
     let w = World::new();
     let ada = w.stranger(100);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let (officer, why) = (&w.roles.officer, w.text("By hand"));
     for until in [w.now(), w.now() + 366 * DAY] {
         refused!(
@@ -236,7 +242,7 @@ fn an_approval_has_an_end() {
     // She can still collect, leave, and ask again.
     w.fund.collect(&ada, &order);
     w.fund.redeem(&ada, &UNIT);
-    w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Approved);
 }
 
@@ -251,7 +257,7 @@ fn a_frozen_wallet_can_do_nothing_until_unfrozen() {
     refused!(w.fund.try_freeze(officer, &ada, &w.text("")), BadText);
     w.fund.freeze(officer, &ada, &w.text("New list entry"));
 
-    let name = w.text("Ada Example");
+    let name = w.seal("Ada Example");
     refused!(w.fund.try_collect(&ada, &order), WalletFrozen);
     refused!(w.fund.try_subscribe(&ada, &(20 * UNIT)), WalletFrozen);
     refused!(w.fund.try_redeem(&ada, &UNIT), WalletFrozen);
@@ -323,12 +329,12 @@ fn nobody_can_change_their_name_after_being_screened() {
     let ada = w.stranger(100);
     let (agent, officer) = (&w.roles.agent, &w.roles.officer);
     let until = w.now() + DAY;
-    let first = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let first = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let lists = w.post_lists();
     w.fund.recommend(agent, &ada, &first, &w.print(9), &lists);
 
     // She asks again under another name just before the officer signs.
-    let second = w.fund.ask_screening(&ada, &w.text("Listed Example"));
+    let second = w.fund.ask_screening(&ada, &w.seal("Listed Example"));
     assert_eq!((first, second), (1, 2));
     refused!(
         w.fund
@@ -351,15 +357,18 @@ fn nobody_can_change_their_name_after_being_screened() {
 fn an_approved_name_stays_until_the_officer_decides_on_a_new_one() {
     let w = World::new();
     let ada = w.investor(100);
-    let request = w.fund.ask_screening(&ada, &w.text("Ada Married"));
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Married"));
     let file = w.fund.wallet(&ada).unwrap();
-    assert_eq!(file.name, w.text("Ada Example"));
-    assert_eq!(file.asked_name, w.text("Ada Married"));
+    assert_eq!(file.name, Some(w.seal("Ada Example")));
+    assert_eq!(file.asked_name, w.seal("Ada Married"));
     let (officer, why) = (&w.roles.officer, w.text("Saw the certificate"));
     let until = w.now() + DAY;
     w.fund
         .decide_unscreened(officer, &ada, &request, &true, &until, &why);
-    assert_eq!(w.fund.wallet(&ada).unwrap().name, w.text("Ada Married"));
+    assert_eq!(
+        w.fund.wallet(&ada).unwrap().name,
+        Some(w.seal("Ada Married"))
+    );
 }
 
 #[test]
@@ -368,7 +377,7 @@ fn a_newer_list_means_a_new_screening() {
     let ada = w.stranger(100);
     let (agent, officer) = (&w.roles.agent, &w.roles.officer);
     let until = w.now() + DAY;
-    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let old = w.post_lists();
     w.fund.recommend(agent, &ada, &request, &w.print(9), &old);
     let new = w.post_lists();
@@ -386,7 +395,7 @@ fn a_newer_list_means_a_new_screening() {
 fn a_screening_names_only_lists_that_were_posted() {
     let w = World::new();
     let ada = w.stranger(100);
-    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     for made_up in [0, 3] {
         let mut lists = w.post_lists();
         lists.push_back(w.book().lists * made_up);
@@ -401,10 +410,7 @@ fn a_screening_names_only_lists_that_were_posted() {
 #[test]
 fn texts_have_a_limit() {
     let w = World::new();
-    let ada = w.stranger(100);
     let long = std::string::String::from("x").repeat(201);
-    refused!(w.fund.try_ask_screening(&ada, &w.text(&long)), BadText);
-    w.fund.ask_screening(&ada, &w.text(&long[1..]));
     let manager = &w.roles.manager;
     let fee = crate::Purpose::Fee;
     refused!(
@@ -418,7 +424,7 @@ fn texts_have_a_limit() {
 fn the_officer_signs_one_report_only() {
     let w = World::new();
     let (ada, r) = (w.stranger(100), &w.roles);
-    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let lists = w.post_lists();
     w.fund
         .recommend(&r.agent, &ada, &request, &w.print(9), &lists);
@@ -439,7 +445,7 @@ fn a_new_request_starts_without_the_old_report() {
     let w = World::new();
     let ada = w.investor(100);
     assert!(w.fund.wallet(&ada).unwrap().evidence.is_some());
-    w.fund.ask_screening(&ada, &w.text("Ada Byron"));
+    w.fund.ask_screening(&ada, &w.seal("Ada Byron"));
     let file = w.fund.wallet(&ada).unwrap();
     assert_eq!(file.evidence, None);
     assert_eq!(file.lists.len(), 0);
@@ -471,7 +477,7 @@ fn an_ended_approval_leaves_only_the_way_out() {
     assert!(w.share.try_transfer(&ben, &ada, &UNIT).is_err());
 
     // A new screening opens the wallet again.
-    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
     let (until, why) = (w.now() + DAY, w.text("Seen in person"));
     w.fund
         .decide_unscreened(officer, &ada, &request, &true, &until, &why);
@@ -502,4 +508,125 @@ fn shares_bought_in_time_arrive_after_the_end() {
     let shares = w.fund.collect(&ada, &order);
     assert_eq!(w.share.balance(&ada), shares);
     assert!(w.share.try_transfer(&ada, &w.fund.address, &1).is_err());
+}
+
+/// Stands in for the contract that checks proofs: a proof holds if it begins with the first
+/// byte of the root.
+#[contract]
+struct TestCheck;
+
+#[contractimpl]
+impl TestCheck {
+    pub fn check(
+        _e: Env,
+        _seal: BytesN<32>,
+        root: BytesN<32>,
+        _wallet: Address,
+        proof: BytesN<384>,
+    ) -> bool {
+        let first = proof.get_unchecked(0);
+        assert!(first != 0, "not a point of the curve");
+        first == root.get_unchecked(0)
+    }
+}
+
+/// A fund that asks for proofs, and an investor the agent has screened.
+fn with_proofs() -> (World, Address, u32, Vec<u32>) {
+    let mut plan = plan();
+    plan.terms.name_check = Some(plan.e.register(TestCheck, ()));
+    let w = plan.open();
+    let ada = w.stranger(100);
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
+    let lists = w.post_lists();
+    w.fund
+        .recommend(&w.roles.agent, &ada, &request, &w.print(9), &lists);
+    (w, ada, request, lists)
+}
+
+/// Proofs for some lists, by their number and the first byte of the proof.
+fn proofs<const N: usize>(w: &World, each: [(u32, u8); N]) -> Map<u32, BytesN<384>> {
+    let mut proofs = Map::new(&w.e);
+    for (list, first) in each {
+        proofs.set(list, BytesN::from_array(&w.e, &[first; 384]));
+    }
+    proofs
+}
+
+#[test]
+fn an_approval_needs_a_proof_for_every_list() {
+    let (w, ada, request, lists) = with_proofs();
+    let officer = &w.roles.officer;
+    let until = w.now() + DAY;
+    let decide = |approve| {
+        w.fund
+            .try_decide(officer, &ada, &request, &w.print(9), &approve, &until)
+    };
+    refused!(decide(true), NameNotProved);
+    let (ofac, un) = (lists.get_unchecked(0), lists.get_unchecked(1));
+    w.fund.prove_name(&ada, &proofs(&w, [(ofac, 1)]));
+    refused!(decide(true), NameNotProved);
+    // Nobody signs for a proof.
+    w.e.set_auths(&[]);
+    w.fund.prove_name(&ada, &proofs(&w, [(un, 2)]));
+    assert_eq!(w.fund.wallet(&ada).unwrap().cleared, lists);
+    w.e.mock_all_auths();
+    assert!(decide(true).is_ok());
+    assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Approved);
+}
+
+#[test]
+fn a_wrong_proof_is_refused() {
+    let (w, ada, _, lists) = with_proofs();
+    let (ofac, un) = (lists.get_unchecked(0), lists.get_unchecked(1));
+    let prove = |proofs| w.fund.try_prove_name(&ada, &proofs);
+    refused!(prove(proofs(&w, [(ofac, 7)])), ProofDoesNotHold);
+    refused!(prove(proofs(&w, [(ofac, 0)])), ProofDoesNotHold);
+    refused!(prove(proofs(&w, [])), ProofDoesNotHold);
+    refused!(prove(proofs(&w, [(ofac, 1), (un, 1)])), ProofDoesNotHold);
+    refused!(prove(proofs(&w, [(99, 1)])), ListsNotCurrent);
+    assert_eq!(w.fund.wallet(&ada).unwrap().cleared.len(), 0);
+    let nobody = w.stranger(1);
+    refused!(
+        w.fund.try_prove_name(&nobody, &proofs(&w, [(ofac, 1)])),
+        NothingAsked
+    );
+}
+
+#[test]
+fn proofs_are_about_one_name_and_one_version_of_a_list() {
+    let (w, ada, _, lists) = with_proofs();
+    let (ofac, un) = (lists.get_unchecked(0), lists.get_unchecked(1));
+    w.fund.prove_name(&ada, &proofs(&w, [(ofac, 1), (un, 2)]));
+    // A newer list needs a new screening and a new proof, but no new request.
+    let new = w.post_lists();
+    let (officer, agent) = (&w.roles.officer, &w.roles.agent);
+    w.fund.recommend(agent, &ada, &1, &w.print(9), &new);
+    let until = w.now() + DAY;
+    let approve = |request| {
+        w.fund
+            .try_decide(officer, &ada, &request, &w.print(9), &true, &until)
+    };
+    refused!(approve(1), NameNotProved);
+    let renewed = [(new.get_unchecked(0), 1), (new.get_unchecked(1), 2)];
+    w.fund.prove_name(&ada, &proofs(&w, renewed));
+    // Another name starts again without proofs.
+    let second = w.fund.ask_screening(&ada, &w.seal("Ada Byron"));
+    assert_eq!(w.fund.wallet(&ada).unwrap().cleared.len(), 0);
+    w.fund.recommend(agent, &ada, &second, &w.print(9), &new);
+    refused!(approve(second), NameNotProved);
+}
+
+#[test]
+fn refusing_needs_no_proof_and_neither_does_a_public_reason() {
+    let (w, ada, request, _) = with_proofs();
+    let (officer, until) = (&w.roles.officer, w.now() + DAY);
+    w.fund
+        .decide(officer, &ada, &request, &w.print(9), &false, &0);
+    assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Refused);
+    // An honest investor with the same name as somebody on a list.
+    let request = w.fund.ask_screening(&ada, &w.seal("Ada Example"));
+    let why = w.text("Same name, another person: passport seen");
+    w.fund
+        .decide_unscreened(officer, &ada, &request, &true, &until, &why);
+    assert_eq!(w.fund.wallet(&ada).unwrap().standing, Standing::Approved);
 }

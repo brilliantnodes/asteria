@@ -158,7 +158,7 @@ impl Game {
         let w = &self.w;
         let file = w.fund.wallet(investor).unwrap();
         if file.valid_until <= w.now() && file.standing == Standing::Approved {
-            let request = w.fund.ask_screening(investor, &file.name);
+            let request = w.fund.ask_screening(investor, &file.asked_name);
             let (until, why) = (w.now() + 365 * DAY, w.text("Renewed"));
             let officer = &w.roles.officer;
             w.fund

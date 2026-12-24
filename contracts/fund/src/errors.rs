@@ -138,4 +138,10 @@ pub enum Error {
     StillInLine = 80,
     /// Only a redemption that is not fully paid can be taken in kind.
     NothingWaiting = 81,
+
+    // Sealed names
+    /// The name has not been proved to be missing from every required list.
+    NameNotProved = 90,
+    /// This proof does not show that the sealed name is missing from the list.
+    ProofDoesNotHold = 91,
 }

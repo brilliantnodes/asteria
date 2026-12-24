@@ -68,6 +68,7 @@ impl Office {
             ],
             payees: vec![e],
             fee_payee: someone(),
+            name_check: None,
             required_lists: vec![e, symbol_short!("UN")],
             first_price: 100_000_000,
             min_subscription: 100_000_000,

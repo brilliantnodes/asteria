@@ -122,6 +122,7 @@ pub fn plan() -> Plan {
         ],
         payees: vec![&e, Address::generate(&e)],
         fee_payee: Address::generate(&e),
+        name_check: None,
         required_lists: vec![&e, symbol_short!("OFAC"), symbol_short!("UN")],
         first_price: 10 * UNIT,
         min_subscription: 10 * UNIT,
@@ -254,6 +255,12 @@ impl World {
         BytesN::from_array(&self.e, &[seed; 32])
     }
 
+    /// Stands for the seal of a name. The fund does not look inside.
+    pub fn seal(&self, name: &str) -> BytesN<32> {
+        let name = soroban_sdk::Bytes::from_slice(&self.e, name.as_bytes());
+        self.e.crypto().sha256(&name).to_bytes()
+    }
+
     pub fn text(&self, s: &str) -> String {
         text(&self.e, s)
     }
@@ -261,7 +268,8 @@ impl World {
     pub fn post_lists(&self) -> Vec<u32> {
         let post = |name: Symbol, seed| {
             let agent = &self.roles.agent;
-            self.fund.post_list(agent, &name, &1_000, &self.print(seed))
+            self.fund
+                .post_list(agent, &name, &1_000, &self.print(seed), &self.print(seed))
         };
         vec![
             &self.e,
@@ -280,7 +288,7 @@ impl World {
     /// A new wallet with this many dollars, screened and approved for a year.
     pub fn investor(&self, dollars: i128) -> Address {
         let wallet = self.stranger(dollars);
-        let request = self.fund.ask_screening(&wallet, &self.text("Ada Example"));
+        let request = self.fund.ask_screening(&wallet, &self.seal("Ada Example"));
         let lists = self.post_lists();
         let agent = &self.roles.agent;
         self.fund

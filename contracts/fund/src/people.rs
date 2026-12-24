@@ -1,12 +1,26 @@
 //! Who may do what: the five roles, replacing a lost key, and screening wallets.
 use soroban_sdk::{
+    contractclient,
     token::{StellarAssetClient, TokenClient},
-    Address, BytesN, Env, String, Symbol, Vec,
+    Address, BytesN, Env, Map, String, Symbol, Vec,
 };
 
 use crate::errors::Error;
 use crate::store::{self, Key};
 use crate::types::*;
+
+/// The contract that checks proofs about sealed names.
+#[allow(dead_code)]
+#[contractclient(name = "NameCheckClient")]
+pub trait NameCheck {
+    fn check(
+        e: Env,
+        seal: BytesN<32>,
+        root: BytesN<32>,
+        wallet: Address,
+        proof: BytesN<384>,
+    ) -> bool;
+}
 
 /// Checks the caller's signature, then that the caller holds this role.
 ///
@@ -86,9 +100,11 @@ pub fn check_reason(reason: &String) -> Result<(), Error> {
 
 /// The investor asks. The same signature opens their wallet to the share asset, which
 /// stays locked until the officer approves.
-pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, Error> {
+///
+/// The ledger gets only a seal of the name. The investor tells the name and its secret number
+/// to the agent and the officer in private, and they check that it gives the same seal.
+pub fn ask_screening(e: &Env, investor: &Address, name: BytesN<32>) -> Result<u32, Error> {
     investor.require_auth();
-    check_text(&name)?;
     let terms = store::terms(e);
     let insider = role_of(&store::roles(e), investor).is_some()
         || *investor == terms.desk
@@ -98,7 +114,7 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, E
     }
 
     let mut file = store::wallet(e, investor).unwrap_or(WalletFile {
-        name: String::from_str(e, ""),
+        name: None,
         standing: Standing::Unknown,
         request: 0,
         asked_name: name.clone(),
@@ -106,6 +122,7 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, E
         screened_at: 0,
         evidence: None,
         lists: Vec::new(e),
+        cleared: Vec::new(e),
         decided_at: 0,
         valid_until: 0,
         orders: 0,
@@ -121,6 +138,7 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, E
     file.screened_at = 0;
     file.evidence = None;
     file.lists = Vec::new(e);
+    file.cleared = Vec::new(e);
     store::save(e, &Key::Wallet(investor.clone()), &file);
     let request = file.request;
     note(
@@ -141,6 +159,7 @@ pub fn post_list(
     name: Symbol,
     entries: u32,
     fingerprint: BytesN<32>,
+    root: BytesN<32>,
 ) -> Result<u32, Error> {
     only(e, caller, Role::Agent)?;
     let mut book = store::book(e);
@@ -149,6 +168,7 @@ pub fn post_list(
         name: name.clone(),
         entries,
         fingerprint,
+        root,
         posted_at: e.ledger().timestamp(),
     };
     store::save(e, &Key::List(book.lists), &list);
@@ -182,6 +202,39 @@ pub fn recommend(
     Ok(())
 }
 
+/// Records proofs that the name in the latest request is not on the lists. Nobody has to
+/// sign: only someone who knows the name and its secret number can make such a proof. An
+/// investor can add a proof whenever a new list comes out, without being asked.
+pub fn prove_name(e: &Env, wallet: &Address, proofs: Map<u32, BytesN<384>>) -> Result<(), Error> {
+    let checker = store::terms(e).name_check.ok_or(Error::NameNotProved)?;
+    let mut file = store::wallet(e, wallet).ok_or(Error::NothingAsked)?;
+    if proofs.is_empty() || proofs.len() > MAX_LISTS {
+        return Err(Error::ProofDoesNotHold);
+    }
+    if proofs.len() + file.cleared.len() > MAX_LISTS {
+        file.cleared = Vec::new(e); // those lists are out of date by now
+    }
+    for (number, proof) in proofs.iter() {
+        let list: SanctionsList =
+            store::load(e, &Key::List(number)).ok_or(Error::ListsNotCurrent)?;
+        let answer = NameCheckClient::new(e, &checker).try_check(
+            &file.asked_name,
+            &list.root,
+            wallet,
+            &proof,
+        );
+        if answer != Ok(Ok(true)) {
+            return Err(Error::ProofDoesNotHold);
+        }
+        if !file.cleared.contains(number) {
+            file.cleared.push_back(number);
+        }
+    }
+    store::save(e, &Key::Wallet(wallet.clone()), &file);
+    note(e, wallet, "name_proved", file.request, Some(wallet), None);
+    Ok(())
+}
+
 /// A screening counts only if it used the latest version of every list the terms require.
 fn check_lists(e: &Env, used: &Vec<u32>) -> Result<(), Error> {
     for name in store::terms(e).required_lists.iter() {
@@ -197,6 +250,9 @@ fn check_lists(e: &Env, used: &Vec<u32>) -> Result<(), Error> {
 /// by its fingerprint. A report that was swapped just before the signature arrived is not
 /// approved by mistake. If a newer list came out in the meantime, the wallet has to be
 /// screened again first.
+///
+/// Where the terms name a contract that checks proofs, an approval also needs a proof for
+/// every list. So not even the agent and the officer together can approve a listed name.
 pub fn decide(
     e: &Env,
     caller: &Address,
@@ -215,10 +271,14 @@ pub fn decide(
         return Err(Error::RequestChanged);
     }
     check_lists(e, &file.lists)?;
+    if approve && store::terms(e).name_check.is_some() {
+        check_lists(e, &file.cleared).map_err(|_| Error::NameNotProved)?;
+    }
     settle_request(e, caller, wallet, file, approve, valid_until, None)
 }
 
-/// The officer decides without the agent, and has to say why.
+/// The officer decides without the agent, and has to say why in public. This is also the way
+/// for an honest investor who happens to have the same name as somebody on a list.
 pub fn decide_unscreened(
     e: &Env,
     caller: &Address,
@@ -250,7 +310,7 @@ fn settle_request(
         return Err(Error::BadExpiry);
     }
     file.standing = if approve {
-        file.name = file.asked_name.clone();
+        file.name = Some(file.asked_name.clone());
         Standing::Approved
     } else {
         Standing::Refused

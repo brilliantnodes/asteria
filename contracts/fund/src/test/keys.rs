@@ -101,7 +101,7 @@ fn a_new_key_must_be_nobody_the_fund_knows() {
     let new = Address::generate(&w.e);
     w.fund.propose_key(&r.manager, &Role::Reviewer, &new);
     w.fund.approve_key(&r.officer, &Role::Reviewer, &new);
-    w.fund.ask_screening(&new, &w.text("Sly Example"));
+    w.fund.ask_screening(&new, &w.seal("Sly Example"));
     w.pass(30 * DAY);
     refused!(w.fund.try_complete_key(), KeyInUse);
 }

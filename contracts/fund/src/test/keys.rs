@@ -7,7 +7,7 @@ fn two_others_replace_a_lost_key_after_the_notice() {
     let r = &w.roles;
     let new = Address::generate(&w.e);
     w.fund.propose_key(&r.manager, &Role::Reviewer, &new);
-    refused!(w.fund.try_complete_key(), NoticeNotOver);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), NoticeNotOver);
     refused!(
         w.fund.try_approve_key(&r.manager, &Role::Reviewer, &new),
         KeyChangeWaiting
@@ -19,9 +19,9 @@ fn two_others_replace_a_lost_key_after_the_notice() {
         KeyChangeWaiting
     );
     w.pass(30 * DAY - 1);
-    refused!(w.fund.try_complete_key(), NoticeNotOver);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), NoticeNotOver);
     w.pass(1);
-    w.fund.complete_key();
+    w.fund.complete_key(&Role::Reviewer);
     assert_eq!(w.e.auths()[0].0, new, "the new key signs for itself");
     let step = w.fund.trail(&new, &1).get_unchecked(0);
     let before = Some(r.reviewer.clone());
@@ -36,7 +36,7 @@ fn two_others_replace_a_lost_key_after_the_notice() {
         NotReviewer
     );
     w.fund.approve_nav(&new, &w.waiting_nav());
-    refused!(w.fund.try_complete_key(), NoKeyChange);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), NoKeyChange);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn whoever_still_has_the_key_can_object() {
     refused!(w.fund.try_object_key(&r.officer), NotARoleHolder);
     w.fund.object_key(&r.reviewer);
     w.pass(31 * DAY);
-    refused!(w.fund.try_complete_key(), NoKeyChange);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), NoKeyChange);
     assert_eq!(w.fund.factsheet().roles.reviewer, r.reviewer);
 }
 
@@ -103,7 +103,7 @@ fn a_new_key_must_be_nobody_the_fund_knows() {
     w.fund.approve_key(&r.officer, &Role::Reviewer, &new);
     w.fund.ask_screening(&new, &w.seal("Sly Example"));
     w.pass(30 * DAY);
-    refused!(w.fund.try_complete_key(), KeyInUse);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), KeyInUse);
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn a_change_cannot_block_the_next_one_for_ever() {
         KeyChangeWaiting
     );
     w.pass(1);
-    refused!(w.fund.try_complete_key(), NoKeyChange);
+    refused!(w.fund.try_complete_key(&Role::Reviewer), NoKeyChange);
     w.fund.propose_key(&r.officer, &Role::Reviewer, &second);
 }
 
@@ -158,7 +158,7 @@ fn a_former_role_holder_never_gets_a_second_role() {
     w.fund.propose_key(&r.administrator, &Role::Manager, &new);
     w.fund.approve_key(&r.officer, &Role::Manager, &new);
     w.pass(30 * DAY);
-    w.fund.complete_key();
+    w.fund.complete_key(&Role::Manager);
     refused!(
         w.fund
             .try_propose_key(&r.administrator, &Role::Reviewer, &r.manager),
@@ -167,5 +167,46 @@ fn a_former_role_holder_never_gets_a_second_role() {
     refused!(
         w.fund.try_approve_payment(&r.manager, &payment),
         NotReviewer
+    );
+}
+
+#[test]
+fn not_even_one_who_never_took_a_step() {
+    let w = World::new();
+    let r = &w.roles;
+    let new = Address::generate(&w.e);
+    assert!(w.fund.trail(&r.manager, &1).is_empty());
+    w.fund.propose_key(&r.administrator, &Role::Manager, &new);
+    w.fund.approve_key(&r.officer, &Role::Manager, &new);
+    w.pass(30 * DAY);
+    w.fund.complete_key(&Role::Manager);
+    refused!(
+        w.fund
+            .try_propose_key(&r.administrator, &Role::Reviewer, &r.manager),
+        KeyInUse
+    );
+    assert!(
+        w.fund.trail(&r.manager, &1).is_empty(),
+        "no step is made up"
+    );
+}
+
+/// An agent's key is limited to the agent's seat. That only holds if the fund checks the name.
+#[test]
+fn a_new_key_names_the_role_it_takes() {
+    let w = World::new();
+    let r = &w.roles;
+    let new = Address::generate(&w.e);
+    w.fund.propose_key(&r.manager, &Role::Reviewer, &new);
+    w.fund.approve_key(&r.officer, &Role::Reviewer, &new);
+    w.pass(30 * DAY);
+    for wrong in [Role::Manager, Role::Agent] {
+        refused!(w.fund.try_complete_key(&wrong), KeyChangeDiffers);
+    }
+    w.fund.complete_key(&Role::Reviewer);
+    assert_eq!(
+        Role::Agent as u32,
+        4,
+        "accounts/recommend-only knows this number"
     );
 }

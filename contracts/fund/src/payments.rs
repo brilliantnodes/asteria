@@ -182,7 +182,7 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
     }
     spend_cash(book, dollars)?;
     let token = &terms.assets.get_unchecked(asset).token;
-    let units = exchange(e, terms, &terms.currency, dollars, token);
+    let units = exchange(e, terms, &terms.currency, dollars, token)?;
     let held = book.units.get_unchecked(asset) + units;
     book.units.set(asset, held);
 
@@ -216,7 +216,7 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
         return Err(Error::NotEnoughUnits);
     }
     let token = &terms.assets.get_unchecked(asset).token;
-    let dollars = exchange(e, terms, token, units, &terms.currency);
+    let dollars = exchange(e, terms, token, units, &terms.currency)?;
     book.units.set(asset, held - units);
     book.cash += dollars;
 
@@ -225,9 +225,14 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
     Ok(dollars)
 }
 
+/// The live price for a trade. The fund remembers it if every feed stands behind it, or if it
+/// is the first. Otherwise many small trades could walk the price away from the missing feed.
 fn price_of(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Result<i128, Error> {
-    let found = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
-    Ok(found.price)
+    let live = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
+    if live.by_all || book.seen.get_unchecked(asset).trusted == 0 {
+        feed::trust(book, asset, live.price);
+    }
+    Ok(live.price)
 }
 
 /// Compares what the fund gave with what it got, both in dollars at the feed's price.
@@ -249,7 +254,16 @@ fn check_exchange(
 ///
 /// The fund signs for exactly one transfer of exactly this amount to the desk, so the desk
 /// cannot take anything more while it has the call.
-fn exchange(e: &Env, terms: &Terms, give: &Address, amount: i128, take: &Address) -> i128 {
+///
+/// If the desk refuses, the fund says so with a number of its own. The desk's numbers would
+/// look like the fund's and mean something else.
+fn exchange(
+    e: &Env,
+    terms: &Terms,
+    give: &Address,
+    amount: i128,
+    take: &Address,
+) -> Result<i128, Error> {
     let fund = e.current_contract_address();
     let taken = TokenClient::new(e, take);
     let before = taken.balance(&fund);
@@ -266,6 +280,9 @@ fn exchange(e: &Env, terms: &Terms, give: &Address, amount: i128, take: &Address
             sub_invocations: Vec::new(e),
         }),
     ]);
-    DeskClient::new(e, &terms.desk).exchange(&fund, give, &amount, take);
-    taken.balance(&fund) - before
+    let done = DeskClient::new(e, &terms.desk).try_exchange(&fund, give, &amount, take);
+    if !matches!(done, Ok(Ok(_))) {
+        return Err(Error::ExchangeFailed);
+    }
+    Ok(taken.balance(&fund) - before)
 }

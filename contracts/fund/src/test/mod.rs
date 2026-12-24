@@ -361,11 +361,12 @@ impl World {
     pub fn check_promises(&self) {
         let book = self.book();
         let fund = &self.fund.address;
-        let dollars = book.cash + book.waiting + book.owed;
+        let left = |line| book.left.get_unchecked(line);
+        let dollars = book.cash + book.waiting + book.owed + left(0);
         assert!(book.cash >= 0 && book.waiting >= 0 && book.owed >= 0);
         assert!(self.dollar.balance(fund) >= dollars, "money is missing");
-        assert!(self.gold.balance(fund) >= book.units.get_unchecked(0));
-        assert!(self.euro.balance(fund) >= book.units.get_unchecked(1));
+        assert!(self.gold.balance(fund) >= book.units.get_unchecked(0) + left(1));
+        assert!(self.euro.balance(fund) >= book.units.get_unchecked(1) + left(2));
     }
 }
 

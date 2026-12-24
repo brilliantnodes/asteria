@@ -145,7 +145,7 @@ fn a_second_device_can_be_added_and_the_first_removed() {
     o.account.add_passkey(&joining);
     assert_eq!(o.e.auths()[0].0, o.account.address);
     assert_eq!(
-        o.account.try_add_passkey(&joining),
+        o.account.try_add_passkey(&o.joining(&laptop)),
         Err(Ok(Error::KnownKey))
     );
     o.account.remove_passkey(&first);
@@ -168,6 +168,19 @@ fn an_account_has_at_most_five_passkeys() {
         o.account.try_add_passkey(&sixth),
         Err(Ok(Error::WrongNumberOfKeys))
     );
+}
+
+/// Its first answer is on the ledger for all to see, and does not show that it still works.
+#[test]
+fn a_lost_device_does_not_join_again_with_its_old_answer() {
+    let o = owner();
+    o.e.mock_all_auths();
+    let laptop = Device::new(2);
+    let joining = o.joining(&laptop);
+    o.account.add_passkey(&joining);
+    o.account.remove_passkey(&laptop.key(&o.e));
+    assert!(o.account.try_add_passkey(&joining).is_err());
+    o.account.add_passkey(&o.joining(&laptop));
 }
 
 /// Otherwise a wrong key could be added, and the last one that works removed.

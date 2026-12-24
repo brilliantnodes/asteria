@@ -100,9 +100,16 @@ pub fn proposal(e: &Env) -> Option<Nav> {
     load(e, &Key::Proposal)
 }
 
-/// Whether the history has a step by this person, perhaps in a role they no longer hold.
-pub fn has_acted(e: &Env, who: &Address) -> bool {
+/// Whether this person has taken a step in the history, or has held a role.
+pub fn is_known(e: &Env, who: &Address) -> bool {
     e.storage().persistent().has(&Key::StepsBy(who.clone()))
+}
+
+/// Keeps a place in the history for someone who gives up a role, even if they never took a step.
+pub fn remember(e: &Env, who: &Address) {
+    if !is_known(e, who) {
+        save(e, &Key::StepsBy(who.clone()), &0u32);
+    }
 }
 
 /// Adds one line to the fund's history, in the contract and as an event.

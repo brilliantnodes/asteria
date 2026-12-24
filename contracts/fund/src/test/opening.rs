@@ -83,7 +83,7 @@ impl FakeShare {
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #16)")]
+#[should_panic(expected = "Error(Contract, #102)")]
 fn a_share_with_code_of_its_own_is_refused() {
     let mut plan = plan();
     plan.terms.share = plan.e.register(FakeShare, ());
@@ -91,7 +91,7 @@ fn a_share_with_code_of_its_own_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #17)")]
+#[should_panic(expected = "Error(Contract, #103)")]
 fn the_fund_must_be_in_charge_of_its_shares() {
     let Plan {
         e, terms, roles, ..

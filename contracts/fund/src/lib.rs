@@ -267,8 +267,8 @@ impl Fund {
     }
 
     /// Signed by the new key, once the notice is over.
-    pub fn complete_key(e: Env) -> Result<(), Error> {
-        people::complete_key(&e)
+    pub fn complete_key(e: Env, role: Role) -> Result<(), Error> {
+        people::complete_key(&e, role)
     }
 
     // ---- Reading ----
@@ -277,7 +277,7 @@ impl Fund {
         views::factsheet(&e)
     }
 
-    /// What the books say the fund holds, next to what it really holds.
+    /// What the books say must be in the contract, next to what it really holds.
     pub fn reserves(e: Env) -> Vec<Reserve> {
         views::reserves(&e)
     }

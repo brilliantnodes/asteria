@@ -187,6 +187,19 @@ fn investing_needs_a_live_feed() {
     refused!(w.fund.try_approve_payment(reviewer, &number), FeedSilent);
 }
 
+/// The desk numbers its refusals from one, like the fund. Passed on, they would name the
+/// wrong reason: this one would say that only the administrator may do this.
+#[test]
+fn a_desk_that_refuses_is_not_mistaken_for_the_fund() {
+    let w = funded();
+    let number = w.propose(Purpose::Buy(0), 100 * UNIT);
+    w.feed.forget(&soroban_sdk::symbol_short!("XAU"));
+    let cash = w.book().cash;
+    let answer = w.fund.try_approve_payment(&w.roles.reviewer, &number);
+    refused!(answer, ExchangeFailed);
+    assert_eq!(w.book().cash, cash);
+}
+
 /// A desk that takes the money and sends back whatever it was told to.
 #[contract]
 struct BadDesk;

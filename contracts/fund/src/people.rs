@@ -550,10 +550,14 @@ pub fn object_key(e: &Env, caller: &Address) -> Result<(), Error> {
     Ok(())
 }
 
-/// The new key takes the role. It signs this itself, which proves that it works.
-pub fn complete_key(e: &Env) -> Result<(), Error> {
+/// The new key takes the role. It signs this itself, which proves that it works. It names the
+/// role, so that an agent's key can be limited to the agent's seat.
+pub fn complete_key(e: &Env, role: Role) -> Result<(), Error> {
     let change = key_change(e)?;
     change.new_key.require_auth();
+    if change.role != role {
+        return Err(Error::KeyChangeDiffers);
+    }
     if change.effective_at == 0 || e.ledger().timestamp() < change.effective_at {
         return Err(Error::NoticeNotOver);
     }
@@ -565,8 +569,8 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
         return Err(Error::KeyInUse);
     }
     let mut roles = store::roles(e);
-    let before = holder(&roles, change.role);
-    let seat = match change.role {
+    let before = holder(&roles, role);
+    let seat = match role {
         Role::Manager => &mut roles.manager,
         Role::Administrator => &mut roles.administrator,
         Role::Reviewer => &mut roles.reviewer,
@@ -576,13 +580,13 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
     *seat = change.new_key.clone();
     store::put(e, &Key::Roles, &roles);
     e.storage().instance().remove(&Key::Handover);
-    let role = change.role as u32;
+    store::remember(e, &before);
     // Naming the earlier key lets a reader find every step it took.
     note(
         e,
         &change.new_key,
         "key_replaced",
-        role,
+        role as u32,
         Some(&before),
         None,
     );
@@ -614,7 +618,7 @@ fn is_unused(e: &Env, key: &Address) -> bool {
     let terms = store::terms(e);
     role_of(&store::roles(e), key).is_none()
         && store::wallet(e, key).is_none()
-        && !store::has_acted(e, key)
+        && !store::is_known(e, key)
         && !is_paid(&terms, key)
         && *key != terms.desk
         && *key != e.current_contract_address()

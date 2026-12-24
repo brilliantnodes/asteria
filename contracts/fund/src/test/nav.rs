@@ -429,14 +429,96 @@ fn a_second_feed_stands_in_for_the_first() {
         .fund
         .propose_nav(&r.administrator, &prices(&w, GOLD * 105 / 100));
     assert!(!nav.feed_silent);
-    // With both gone, the price that counted last is the second feed's.
+    // Once it is approved, it is what the next price is compared with if both are gone.
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
     second.break_down(&true);
-    w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+    w.close();
     refused!(
         w.fund
             .try_propose_nav(&r.administrator, &prices(&w, GOLD * 94 / 100)),
         TooFarFromLastPrice
     );
+}
+
+/// Whoever can push one feed must not get far while the other one stands still.
+#[test]
+fn one_feed_alone_cannot_move_the_price_far() {
+    let mut plan = plan();
+    plan.terms.price_max_still = DAY;
+    let (w, second) = open_with_second_feed(plan);
+    let r = &w.roles;
+    let symbol = symbol_short!("GOLD");
+    let set = |percent: i128| {
+        second.set(&symbol, &(GOLD * percent / 100));
+        w.fund.listen().get_unchecked(0)
+    };
+    w.pass(DAY + 1); // the first feed goes on repeating its number
+    let LivePrice { price, answers } = set(130);
+    assert_eq!((price, answers.get_unchecked(0)), (0, 0));
+    assert_eq!(answers.get_unchecked(1), GOLD * 130 / 100);
+    // Now it is as if both were silent: the officer signs, and only for a price nearby.
+    let propose = |percent| {
+        w.fund
+            .try_propose_nav(&r.administrator, &prices(&w, GOLD * percent / 100))
+    };
+    refused!(propose(130), TooFarFromLastPrice);
+    let nav = propose(109).unwrap().unwrap();
+    assert!(nav.feed_silent);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
+        OfficerMustConfirm
+    );
+    w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+
+    // Nor in small steps. Only an approved NAV moves the price it is compared with.
+    assert_eq!(set(109).price, GOLD * 109 / 100);
+    let nav = propose(109).unwrap().unwrap();
+    assert!(!nav.feed_silent);
+    assert_eq!(set(118).price, 0);
+    set(109);
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert_eq!(set(118).price, GOLD * 118 / 100);
+}
+
+#[test]
+fn small_trades_on_one_feed_do_not_move_the_price_either() {
+    let (w, second) = with_second_feed();
+    let r = &w.roles;
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
+    let compared = || w.book().seen.get_unchecked(0).trusted;
+    w.pay(Purpose::Buy(0), UNIT);
+    assert_eq!(compared(), GOLD);
+    // Both feeds stand behind this price.
+    let higher = GOLD * 1_005 / 1_000;
+    w.set_prices(higher, EURO);
+    second.set(&symbol_short!("GOLD"), &higher);
+    w.pay(Purpose::Buy(0), UNIT);
+    assert_eq!(compared(), higher);
+    second.break_down(&true);
+    w.set_prices(GOLD * 1_009 / 1_000, EURO);
+    w.pay(Purpose::Sell(0), 100);
+    assert_eq!(compared(), higher);
+}
+
+/// Otherwise a stranger could wait for one wrong number, make the fund remember it, and an
+/// honest price would be refused for as long as the feed stays silent.
+#[test]
+fn listening_does_not_change_what_a_price_is_compared_with() {
+    let w = World::new();
+    w.holder(1_000);
+    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.pass(DAY);
+    w.set_prices(GOLD * 2, EURO);
+    assert_eq!(w.fund.listen().get_unchecked(0).price, GOLD * 2);
+    w.pass(PERIOD);
+    w.feed.forget(&symbol_short!("XAU"));
+    w.close();
+    let honest = vec![&w.e, GOLD, EURO];
+    let nav = w.fund.propose_nav(&w.roles.administrator, &honest);
+    assert!(nav.feed_silent);
+    w.fund.confirm_without_feed(&w.roles.officer, &nav.nav);
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
 }
 
 /// The clock of a price that stands still runs from the day the fund first hears it, so the
@@ -479,9 +561,10 @@ fn listening_says_what_each_feed_answers() {
     let symbol = symbol_short!("GOLD");
     second.set(&symbol, &(GOLD * 2));
     assert_eq!(gold(&w), (0, GOLD, GOLD * 2), "they disagree");
-    assert_eq!(w.book().seen.get_unchecked(0).trusted, GOLD);
     w.feed.forget(&symbol_short!("XAU"));
-    assert_eq!(gold(&w), (GOLD * 2, 0, GOLD * 2));
+    assert_eq!(gold(&w), (0, 0, GOLD * 2), "too far without the first");
+    second.set(&symbol, &(GOLD * 11 / 10));
+    assert_eq!(gold(&w), (GOLD * 11 / 10, 0, GOLD * 11 / 10));
     second.break_down(&true);
     assert_eq!(gold(&w), (0, 0, 0));
 }

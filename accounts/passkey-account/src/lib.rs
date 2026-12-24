@@ -38,6 +38,8 @@ pub enum Error {
 #[contracttype]
 enum Key {
     Passkeys,
+    /// How many times the passkeys have changed.
+    Changes,
 }
 
 /// What a device hands over, and which of the passkeys made it.
@@ -68,10 +70,11 @@ impl PasskeyAccount {
         e.storage().instance().get(&Key::Passkeys).unwrap()
     }
 
-    /// What a new device has to sign to join this account.
+    /// What a new device has to sign to join this account. It is another one after every
+    /// change, so the old answer of a device that was lost does not let it join again.
     pub fn invitation(e: Env) -> BytesN<32> {
-        let account = e.current_contract_address().to_xdr(&e);
-        e.crypto().sha256(&account).to_bytes()
+        let joining = (e.current_contract_address(), changes(&e));
+        e.crypto().sha256(&joining.to_xdr(&e)).to_bytes()
     }
 
     /// Adds the passkey of another device, so that losing one does not lose the account.
@@ -109,8 +112,14 @@ impl PasskeyAccount {
     }
 }
 
+fn changes(e: &Env) -> u32 {
+    e.storage().instance().get(&Key::Changes).unwrap_or(0)
+}
+
 fn save(e: &Env, keys: &Vec<BytesN<65>>) {
-    e.storage().instance().set(&Key::Passkeys, keys);
+    let own = e.storage().instance();
+    own.set(&Key::Passkeys, keys);
+    own.set(&Key::Changes, &(changes(e) + 1));
     KeysChanged { count: keys.len() }.publish(e);
 }
 

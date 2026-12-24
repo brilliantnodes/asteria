@@ -29,7 +29,12 @@ impl Fund {
     pub fn post_list(_e: Env, agent: Address) {
         agent.require_auth();
     }
-    pub fn complete_key(_e: Env, new_key: Address) {
+    /// Two others have named an account for a role.
+    pub fn approve_key(e: Env, new_key: Address) {
+        e.storage().instance().set(&0, &new_key);
+    }
+    pub fn complete_key(e: Env, _role: u32) {
+        let new_key: Address = e.storage().instance().get(&0).unwrap();
         new_key.require_auth();
     }
     pub fn decide(_e: Env, officer: Address) {
@@ -107,12 +112,24 @@ impl Office {
 
     /// Calls the fund in the account's name, signed by `signer` under the given rule.
     fn call(&self, fund: &Address, function: &str, signer: &Address, rule: u32) -> bool {
+        self.call_with(self.account.address.clone(), fund, function, signer, rule)
+    }
+
+    fn call_with<T: IntoVal<Env, Val>>(
+        &self,
+        arg: T,
+        fund: &Address,
+        function: &str,
+        signer: &Address,
+        rule: u32,
+    ) -> bool {
         let e = &self.e;
+        let arg: Val = arg.into_val(e);
         let account = &self.account.address;
         let until = e.ledger().sequence() + 10;
         let nonce = self.entries.get() + 1;
         self.entries.set(nonce + 1);
-        let root = invocation(fund, function, as_xdr(e, account.clone()));
+        let root = invocation(fund, function, as_xdr(e, arg));
 
         let preimage = HashIdPreimage::SorobanAuthorization(HashIdPreimageSorobanAuthorization {
             network_id: XdrHash(e.ledger().get().network_id),
@@ -144,7 +161,7 @@ impl Office {
             entry(account, nonce, as_xdr(e, signature), root),
             entry(signer, nonce + 1, ScVal::Void, inner),
         ]);
-        let args = vec![e, account.into_val(e)];
+        let args = vec![e, arg];
         e.try_invoke_contract::<Val, soroban_sdk::Error>(fund, &Symbol::new(e, function), args)
             .is_ok()
     }
@@ -156,9 +173,24 @@ fn the_agent_recommends_and_can_do_nothing_else() {
     let rule = o.appoint();
     assert!(o.call(&o.fund, "recommend", &o.agent, rule));
     assert!(o.call(&o.fund, "post_list", &o.agent, rule));
-    // A new agent account signs this to take the seat that two others have given it.
-    assert!(o.call(&o.fund, "complete_key", &o.agent, rule));
     assert!(!o.call(&o.fund, "decide", &o.agent, rule));
+}
+
+/// Two others may name the account for the wrong role. The agent's key does not take that seat,
+/// where it could do nothing and everybody would wait for it.
+#[test]
+fn a_new_agent_takes_the_agents_seat_and_no_other() {
+    let o = office();
+    let rule = o.appoint();
+    let e = &o.e;
+    let account = o.account.address.into_val(e);
+    e.invoke_contract::<Val>(&o.fund, &Symbol::new(e, "approve_key"), vec![e, account]);
+    let take = |role: u32| o.call_with(role, &o.fund, "complete_key", &o.agent, rule);
+    for other in [0, 1, 2, 3, 5] {
+        assert!(!take(other));
+    }
+    assert!(take(recommend_only::AGENT));
+    assert!(!o.call(&o.fund, "complete_key", &o.agent, rule), "no role");
 }
 
 #[test]

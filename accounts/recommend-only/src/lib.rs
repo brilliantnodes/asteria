@@ -1,21 +1,26 @@
 //! The limit on the agent's key: it may recommend, and nothing else.
 //!
 //! This is a policy for OpenZeppelin's smart accounts. The account asks it about every call
-//! the agent's key wants to sign. It lets three of the fund's functions through and refuses
-//! the rest. The rule it is attached to already names the one fund.
+//! the agent's key wants to sign. It lets two of the fund's functions through, and one more
+//! that gives a new agent the agent's seat. It refuses the rest. The rule it is attached to
+//! already names the one fund.
 #![no_std]
 use soroban_sdk::{
     auth::Context, contract, contracterror, contractimpl, panic_with_error, Address, Env, Symbol,
-    Vec,
+    TryFromVal, Vec,
 };
 use stellar_accounts::{
     policies::Policy,
     smart_account::{ContextRule, ContextRuleType, Signer},
 };
 
-/// The only functions the agent may call. With the last one a new agent takes its seat, after
-/// two role holders have named it and the notice is over.
-pub const ALLOWED: [&str; 3] = ["recommend", "post_list", "complete_key"];
+/// The only functions the agent may call at any time.
+pub const ALLOWED: [&str; 2] = ["recommend", "post_list"];
+/// With this one a new agent takes its seat, after two role holders have named it and the
+/// notice is over. It names the role, and only the agent's will do.
+pub const TAKE_SEAT: &str = "complete_key";
+/// The fund's number for the agent's role.
+pub const AGENT: u32 = 4;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -50,9 +55,15 @@ impl Policy for RecommendOnly {
             panic_with_error!(e, Error::NotSigned);
         }
         let allowed = match context {
-            Context::Contract(call) => ALLOWED
-                .iter()
-                .any(|name| call.fn_name == Symbol::new(e, name)),
+            Context::Contract(call) => {
+                let is = |name: &str| call.fn_name == Symbol::new(e, name);
+                let role = || {
+                    call.args
+                        .get(0)
+                        .and_then(|role| u32::try_from_val(e, &role).ok())
+                };
+                ALLOWED.into_iter().any(is) || (is(TAKE_SEAT) && role() == Some(AGENT))
+            }
             _ => false,
         };
         if !allowed {

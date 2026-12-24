@@ -61,6 +61,7 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         waiting: 0,
         owed: 0,
         units,
+        left: Vec::from_iter(e, (0..=terms.assets.len()).map(|_| 0)),
         seen,
         shares: 0,
         fees_due: 0,

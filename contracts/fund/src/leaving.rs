@@ -24,8 +24,8 @@ use crate::types::*;
 /// with any money the order had already earned.
 ///
 /// `without` names tokens to leave behind for now, so that one that cannot be sent, or that
-/// the investor may not hold, does not keep them from all the others. They are out of the
-/// fund's books from this moment and wait for the investor. If they went back into the books,
+/// the investor may not hold, does not keep them from all the others. They are no longer
+/// the fund's from this moment and wait for the investor. If they went back into the books,
 /// somebody could make the last tiny part of a share worth a fortune, and a newcomer's money
 /// would then buy no share at all.
 pub fn leave(
@@ -67,8 +67,10 @@ pub fn leave(
     let dollars = (terms.currency, slice.cash + to_collect);
     let tokens = terms.assets.iter().map(|asset| asset.token);
     let mut sent = Vec::new(e);
-    for (token, amount) in core::iter::once(dollars).chain(tokens.zip(slice.units.iter())) {
+    let parts = core::iter::once(dollars).chain(tokens.zip(slice.units.iter()));
+    for (i, (token, amount)) in parts.enumerate() {
         if amount > 0 && without.contains(&token) {
+            add_left(&mut book, i as u32, amount);
             order.left.push_back(Left { token, amount });
         } else if amount > 0 {
             sent.push_back((token, amount));
@@ -109,10 +111,19 @@ pub fn collect_left(
     order.left.remove(place);
     store::save(e, &Key::Order(investor.clone(), number), &order);
     let mut book = store::book(e);
+    let assets = store::terms(e).assets;
+    let asset = assets.iter().position(|asset| asset.token == *token);
+    let line = asset.map_or(0, |asset| asset as u32 + 1); // or else it is dollars
+    add_left(&mut book, line, -amount);
     let what = "rest_collected";
     store::record(e, &mut book, investor, what, number, Some(investor), None);
     TokenClient::new(e, token).transfer(&e.current_contract_address(), investor, &amount);
     Ok(amount)
+}
+
+/// Keeps the total of what investors left behind, so that `reserves` shows if any is missing.
+fn add_left(book: &mut Book, line: u32, change: i128) {
+    book.left.set(line, book.left.get_unchecked(line) + change);
 }
 
 /// Takes the slice for this many shares out of the books.

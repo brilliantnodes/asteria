@@ -20,15 +20,8 @@ pub enum Error {
     /// Only certain role holders can do this, and never for their own role.
     NotARoleHolder = 6,
 
-    // Opening the fund. Ten to thirteen stay free: Stellar's own assets refuse with those.
-    /// The terms do not make a sound fund.
-    BadTerms = 14,
-    /// One person cannot hold two roles, or be paid by the fund they run.
-    RolesNotDistinct = 15,
-    /// The share asset would let unapproved wallets hold it.
-    ShareNotRestricted = 16,
-    /// The fund is not the only administrator of its share asset.
-    ShareNotOurs = 17,
+    // Ten to nineteen stay free. Stellar's own assets refuse with ten to fifteen, and a fund
+    // passes those on.
 
     // Screening
     /// This wallet has no request waiting for a decision.
@@ -120,6 +113,8 @@ pub enum Error {
     NavIsWaiting = 60,
     /// A redemption is overdue, so the fund cannot invest before it is paid.
     RedeemersFirst = 61,
+    /// The desk did not make the exchange.
+    ExchangeFailed = 62,
 
     // Replacing a key
     /// The fund already knows this address, so it cannot take a role.
@@ -144,4 +139,14 @@ pub enum Error {
     NameNotProved = 90,
     /// This proof does not show that the sealed name is missing from the list.
     ProofDoesNotHold = 91,
+
+    // Opening the fund
+    /// The terms do not make a sound fund.
+    BadTerms = 100,
+    /// One person cannot hold two roles, or be paid by the fund they run.
+    RolesNotDistinct = 101,
+    /// The share asset would let unapproved wallets hold it.
+    ShareNotRestricted = 102,
+    /// The fund is not the only administrator of its share asset.
+    ShareNotOurs = 103,
 }

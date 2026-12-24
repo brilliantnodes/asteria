@@ -4,7 +4,7 @@
 //! 2. The shares on Stellar equal the shares in the books.
 //! 3. Dollars left only through a countersigned payment, or to the investor they belong to.
 //! 4. What investors can still collect is covered by the money set aside for them.
-//! 5. Whatever investors left behind is still there, on top of what the books say.
+//! 5. Whatever investors left behind is still there and in the books, to the last unit.
 use std::vec::Vec as List;
 
 use super::*;
@@ -222,8 +222,10 @@ impl Game {
             }
         }
         assert!(to_collect <= book.owed, "{to_collect} of {}", book.owed);
-        for (token, amount) in kept {
-            assert!(token.balance(&w.fund.address) >= amount, "missing");
+        for ((token, amount), line) in kept.iter().zip(w.fund.reserves().iter()) {
+            assert_eq!(token.address, line.token);
+            assert_eq!(line.in_books, *amount, "not what the orders add up to");
+            assert!(line.in_contract >= *amount, "missing");
         }
     }
 }

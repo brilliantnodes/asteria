@@ -43,8 +43,9 @@ pub struct Terms {
     /// So does a price that the fund has seen unchanged for longer than this many seconds. A
     /// feed that has stopped can go on repeating its last number as if it were new.
     pub price_max_still: u64,
-    /// While the feed is silent, how far a proposed price may be from the last one that
-    /// counted. This binds all three people who sign such a NAV.
+    /// While the feed is silent, how far a proposed price may be from the last live one the
+    /// fund acted on. This binds all three people who sign such a NAV. If only some of an
+    /// asset's feeds are silent, it binds the others.
     pub silent_move_bps: u32,
     /// Most that one period pays to redeemers, as a share of NAV.
     pub gate_bps: u32,
@@ -77,6 +78,7 @@ pub struct AssetTerms {
     pub token: Address,
     pub symbol: Symbol,
     /// Other feeds to compare with, up to two. All that answer have to agree, or none counts.
+    /// While one of them is silent, the others can move the price only by `silent_move_bps`.
     pub others: Vec<Source>,
 }
 

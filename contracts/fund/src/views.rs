@@ -38,17 +38,18 @@ pub fn reserves(e: &Env) -> Vec<Reserve> {
     let terms = store::terms(e);
     let book = store::book(e);
     let fund = e.current_contract_address();
-    let reserve = |token: Address, in_books| Reserve {
-        in_contract: TokenClient::new(e, &token).balance(&fund),
-        token,
-        in_books,
-    };
-    let dollars = book.cash + book.waiting + book.owed;
-    let mut found = Vec::from_array(e, [reserve(terms.currency, dollars)]);
-    for (asset, units) in terms.assets.iter().zip(book.units.iter()) {
-        found.push_back(reserve(asset.token, units));
-    }
-    found
+    let dollars = (terms.currency, book.cash + book.waiting + book.owed);
+    let tokens = terms.assets.iter().map(|asset| asset.token);
+    let ours = core::iter::once(dollars).chain(tokens.zip(book.units.iter()));
+    Vec::from_iter(
+        e,
+        ours.zip(book.left.iter())
+            .map(|((token, own), left)| Reserve {
+                in_contract: TokenClient::new(e, &token).balance(&fund),
+                token,
+                in_books: own + left,
+            }),
+    )
 }
 
 /// The price of one share at the latest NAV.

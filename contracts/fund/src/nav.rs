@@ -41,7 +41,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
             units,
             price: 0,
             feed_price: live.as_ref().map_or(0, |found| found.price),
-            feed_at: live.as_ref().map_or(0, |found| found.timestamp),
+            feed_at: live.as_ref().map_or(0, |found| found.at),
             value: 0,
         };
         if units > 0 {
@@ -90,7 +90,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
 }
 
 /// A live feed that disagrees always blocks a price. While the feed is silent the officer
-/// has to sign as well, and the price has to stay near the last one that counted.
+/// has to sign as well, and the price has to stay near the last live one the fund acted on.
 fn check_line(
     e: &Env,
     terms: &Terms,
@@ -131,7 +131,7 @@ fn ask_again(e: &Env, terms: &Terms, book: &mut Book, nav: &mut Nav) -> Result<b
         let live = feed::live_price(e, terms, book, i);
         silent |= live.is_none();
         line.feed_price = live.as_ref().map_or(0, |found| found.price);
-        line.feed_at = live.as_ref().map_or(0, |found| found.timestamp);
+        line.feed_at = live.as_ref().map_or(0, |found| found.at);
         check_line(e, terms, book, i, &line)?;
         nav.lines.set(i, line);
     }
@@ -182,6 +182,11 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     nav.feed_silent = ask_again(e, &terms, &mut book, &mut nav)?;
     if nav.feed_silent && !nav.officer_confirmed {
         return Err(Error::OfficerMustConfirm);
+    }
+    for (i, line) in nav.lines.iter().enumerate() {
+        if line.units > 0 && line.feed_price > 0 {
+            feed::trust(&mut book, i as u32, line.feed_price);
+        }
     }
 
     nav.approved_at = e.ledger().timestamp();

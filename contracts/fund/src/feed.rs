@@ -26,17 +26,36 @@ pub trait Feed {
     fn lastprice(e: Env, asset: FeedAsset) -> Option<PriceData>;
 }
 
+/// A price that counts.
+pub struct Live {
+    pub price: i128,
+    pub at: u64,
+    /// Whether every feed of the asset stands behind it.
+    pub by_all: bool,
+}
+
 /// The price of one asset that counts now, or nothing if the feeds are silent. The fund
 /// remembers what it heard, so the book has to be saved afterwards.
-pub fn live_price(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Option<PriceData> {
+pub fn live_price(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Option<Live> {
     ask_all(e, terms, book, asset).0
+}
+
+/// Remembers a price that the fund has acted on. While feeds are missing, new prices are
+/// compared with this one. Only prices that two people signed for get here, so nobody can
+/// make the fund remember a wrong one just by asking the feeds at the right moment.
+pub fn trust(book: &mut Book, asset: u32, price: i128) {
+    let mut seen = book.seen.get_unchecked(asset);
+    seen.trusted = price;
+    book.seen.set(asset, seen);
 }
 
 /// Asks every feed of an asset. Returns the price that counts, and each feed's own answer.
 ///
 /// A feed counts unless its price is too old or has not moved for too long. The first one
-/// that counts gives the price, and all the others that count have to agree with it.
-fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<PriceData>, Vec<i128>) {
+/// that counts gives the price, and all the others that count have to agree with it. If any
+/// feed is missing, the others cannot move the price far without it: it has to stay near the
+/// last one the fund acted on, as when all of them are silent.
+fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>, Vec<i128>) {
     let AssetTerms {
         symbol, mut others, ..
     } = terms.assets.get_unchecked(asset);
@@ -45,7 +64,7 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Price
     let mut seen = book.seen.get_unchecked(asset);
     let now = e.ledger().timestamp();
     let mut found: Option<PriceData> = None;
-    let mut agreed = true;
+    let (mut by_all, mut agreed) = (true, true);
     let mut answers = Vec::new(e);
     for (i, source) in others.iter().enumerate() {
         let mut heard = seen.heard.get_unchecked(i as u32);
@@ -58,6 +77,7 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Price
         });
         seen.heard.set(i as u32, heard);
         answers.push_back(answer.as_ref().map_or(0, |answer| answer.price));
+        by_all &= answer.is_some();
         match (&found, answer) {
             (Some(first), Some(other)) => {
                 agreed &= is_near(e, other.price, first.price, terms.tolerance_bps);
@@ -66,12 +86,19 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Price
             _ => {}
         }
     }
-    let counts = found.filter(|_| agreed);
-    if let Some(price) = &counts {
-        seen.trusted = price.price;
-    }
+    // Before its first trade in an asset the fund has nothing to compare with.
+    let last = seen.trusted;
+    let is_bound = !by_all && last > 0;
+    let counts = found.filter(|found| {
+        agreed && (!is_bound || is_near(e, found.price, last, terms.silent_move_bps))
+    });
     book.seen.set(asset, seen);
-    (counts, answers)
+    let live = counts.map(|found| Live {
+        price: found.price,
+        at: found.timestamp,
+        by_all,
+    });
+    (live, answers)
 }
 
 /// Asks the feeds about every asset and remembers the answers.

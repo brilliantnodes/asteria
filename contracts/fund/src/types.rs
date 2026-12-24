@@ -26,6 +26,9 @@ pub struct Book {
     pub owed: i128,
     /// Units held of each asset, in the order of the terms.
     pub units: Vec<i128>,
+    /// Tokens that investors left behind and may still collect: dollars first, then each
+    /// asset. Not part of the fund.
+    pub left: Vec<i128>,
     /// What the feeds last said about each asset, in the same order.
     pub seen: Vec<Seen>,
     /// Shares in issue, including those handed in and not yet cancelled.
@@ -57,7 +60,7 @@ pub struct Book {
 pub struct Seen {
     /// The latest answer of each of its feeds, the first one first.
     pub heard: Vec<Heard>,
-    /// The latest price that counted. Zero until there is one.
+    /// The latest live price the fund acted on, in a NAV or a trade. Zero until there is one.
     pub trusted: i128,
 }
 
@@ -329,7 +332,8 @@ pub struct Factsheet {
     pub share_price: i128,
 }
 
-/// One token: what the books say, and what the contract really holds.
+/// One token: what the books say must be there, for the fund and for investors who still have
+/// something to collect, and what the contract really holds.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Reserve {

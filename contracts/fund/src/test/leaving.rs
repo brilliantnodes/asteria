@@ -257,6 +257,31 @@ fn dollars_left_behind_wait_with_what_the_order_had_earned() {
     w.check_promises();
 }
 
+/// If a token's issuer takes some back, it has to show before the first investor collects.
+#[test]
+fn the_reserves_include_what_was_left_behind() {
+    let (w, leaver, _, order) = invested();
+    let e = &w.e;
+    w.pass(90 * DAY);
+    let (gold, dollar) = (&w.gold.address, &w.dollar.address);
+    let sums = || Vec::from_iter(e, w.fund.reserves().iter().map(|line| line.in_books));
+    let before = sums();
+    let without = vec![e, gold.clone(), dollar.clone()];
+    let slice = w.fund.leave_in_kind(&leaver, &order, &without);
+    let left = vec![e, slice.cash, slice.units.get_unchecked(0), 0];
+    assert_eq!(w.book().left, left);
+    let gone = vec![e, 0, 0, slice.units.get_unchecked(1)];
+    let after = before.iter().zip(gone.iter()).map(|(sum, gone)| sum - gone);
+    assert_eq!(sums(), Vec::from_iter(e, after));
+    for line in w.fund.reserves().iter() {
+        assert_eq!(line.in_contract, line.in_books);
+    }
+    w.fund.collect_left(&leaver, &order, gold);
+    w.fund.collect_left(&leaver, &order, dollar);
+    assert_eq!(w.book().left, vec![e, 0, 0, 0]);
+    w.check_promises();
+}
+
 #[test]
 fn a_frozen_wallet_waits_for_what_it_left_behind() {
     let (w, leaver, _, order) = invested();

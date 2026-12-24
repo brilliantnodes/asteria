@@ -1,5 +1,5 @@
 //! What the fund writes down. Amounts have seven decimals, like every Stellar asset.
-pub use fund_terms::{AssetTerms, Roles, Terms};
+pub use fund_terms::{AssetTerms, Roles, Source, Terms};
 use soroban_sdk::{contracttype, Address, BytesN, String, Symbol, Vec};
 
 #[contracttype]
@@ -26,6 +26,8 @@ pub struct Book {
     pub owed: i128,
     /// Units held of each asset, in the order of the terms.
     pub units: Vec<i128>,
+    /// What the feeds last said about each asset, in the same order.
+    pub seen: Vec<Seen>,
     /// Shares in issue, including those handed in and not yet cancelled.
     pub shares: i128,
     pub fees_due: i128,
@@ -47,6 +49,18 @@ pub struct Book {
     /// The seal on the history. Each step is hashed together with the seal before it, so
     /// whoever has all the steps can prove that none is missing or changed.
     pub seal: BytesN<32>,
+}
+
+/// What the fund remembers of an asset's price, to notice a feed that has stopped moving.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Seen {
+    /// The latest answer of the first feed.
+    pub price: i128,
+    /// When the fund first saw exactly this number.
+    pub since: u64,
+    /// The latest price that counted. Zero until there is one.
+    pub trusted: i128,
 }
 
 #[contracttype]
@@ -83,7 +97,7 @@ pub struct WalletFile {
     /// The copies of the sanctions lists it was checked against.
     pub lists: Vec<u32>,
     pub decided_at: u64,
-    /// The wallet cannot subscribe after this time.
+    /// From this time on the wallet cannot subscribe, and anyone may lock it. It can still leave.
     pub valid_until: u64,
     /// How many orders it has placed. Orders are numbered from one for each wallet.
     pub orders: u32,
@@ -138,6 +152,8 @@ pub enum OrderStatus {
     Cancelled = 2,
     /// Taken back after the fund stalled.
     Reclaimed = 3,
+    /// Paid with a slice of everything the fund holds.
+    InKind = 4,
 }
 
 #[contracttype]
@@ -151,6 +167,19 @@ pub struct Order {
     pub status: OrderStatus,
     /// Shares or dollars collected so far.
     pub collected: i128,
+    /// What the investor took in kind: one slice if the order ended that way, or none.
+    pub in_kind: Vec<Slice>,
+}
+
+/// One investor's exact part of what the fund holds.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Slice {
+    /// The shares handed in for it.
+    pub shares: i128,
+    pub cash: i128,
+    /// Units of each asset, in the order of the terms.
+    pub units: Vec<i128>,
 }
 
 /// One asset in a NAV: what the administrator said and what the feed said.

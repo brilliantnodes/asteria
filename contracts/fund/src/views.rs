@@ -64,7 +64,7 @@ pub fn note(e: &Env, investor: &Address, number: u32) -> Result<ContractNote, Er
     let due = if dealt {
         dealing::earned(e, &order, &period)
     } else {
-        0
+        order.collected
     };
     let still_waiting = match order.kind {
         OrderKind::Redeem if order.status == OrderStatus::Live => {
@@ -78,7 +78,7 @@ pub fn note(e: &Env, investor: &Address, number: u32) -> Result<ContractNote, Er
         priced: nav.is_some(),
         share_price: nav.map_or(0, |nav| nav.share_price),
         due,
-        to_collect: due - if dealt { order.collected } else { 0 },
+        to_collect: due - order.collected,
         still_waiting,
         order,
     })

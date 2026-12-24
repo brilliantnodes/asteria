@@ -17,37 +17,50 @@ const MOST: u32 = 8;
 const TEN_YEARS: u64 = 10 * 365 * 24 * 60 * 60;
 /// Most decimals a price feed may have. Reflector has fourteen.
 const MOST_DECIMALS: u32 = 18;
+/// Most feeds an asset is checked against, besides the first.
+const MOST_OTHERS: u32 = 2;
 
 pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     if !are_sound(e, &terms) {
         return Err(Error::BadTerms);
     }
-    let outsiders = [&terms.desk, &e.current_contract_address()];
-    let clash = outsiders
-        .iter()
-        .any(|who| people::role_of(&roles, who).is_some());
-    let paid = terms
-        .payees
-        .iter()
-        .any(|who| people::role_of(&roles, &who).is_some());
-    if clash || paid || !people::are_distinct(&roles) {
+    let fund = e.current_contract_address();
+    if people::is_paid(&terms, &fund) {
+        return Err(Error::BadTerms); // the money would drop out of the books
+    }
+    let clash = people::ALL.into_iter().any(|role| {
+        let who = people::holder(&roles, role);
+        who == terms.desk || who == fund || people::is_paid(&terms, &who)
+    });
+    if clash || !people::are_distinct(&roles) {
         return Err(Error::RolesNotDistinct);
     }
     let decimals = FeedClient::new(e, &terms.feed).decimals();
-    if decimals > MOST_DECIMALS {
+    let alike = terms.assets.iter().all(|asset| {
+        let mut others = asset.others.iter();
+        asset.others.len() <= MOST_OTHERS
+            && others.all(|other| FeedClient::new(e, &other.feed).decimals() == decimals)
+    });
+    if decimals > MOST_DECIMALS || !alike {
         return Err(Error::BadTerms);
     }
     take_over_share(e, &terms)?;
 
-    let mut units = Vec::new(e);
+    let (mut units, mut seen) = (Vec::new(e), Vec::new(e));
     for _ in terms.assets.iter() {
         units.push_back(0);
+        seen.push_back(Seen {
+            price: 0,
+            since: 0,
+            trusted: 0,
+        });
     }
     let mut book = Book {
         cash: 0,
         waiting: 0,
         owed: 0,
         units,
+        seen,
         shares: 0,
         fees_due: 0,
         fees_until: e.ledger().timestamp(),
@@ -65,7 +78,6 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     store::put(e, &Key::Terms, &terms);
     store::put(e, &Key::Roles, &roles);
     store::save(e, &Key::Period(1), &dealing::new_period(e, 1));
-    let fund = e.current_contract_address();
     store::record(
         e,
         &mut book,
@@ -82,6 +94,8 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
     let times = [
         terms.period,
         terms.price_max_age,
+        terms.price_max_still,
+        terms.exit_after,
         terms.max_approval,
         terms.stall,
         terms.key_notice,
@@ -104,6 +118,7 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
         && terms.gate_max_wait > 0
         && terms.min_period <= terms.period
         && terms.tolerance_bps < WHOLE
+        && terms.silent_move_bps < WHOLE
         && (1..=WHOLE).contains(&terms.gate_bps)
         && (1..=WHOLE).contains(&terms.max_holding_bps)
         && terms.cost_cap_bps < WHOLE

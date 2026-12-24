@@ -37,12 +37,21 @@ pub struct Terms {
     pub tolerance_bps: u32,
     /// A feed price older than this many seconds counts as silent.
     pub price_max_age: u64,
+    /// So does a price that the fund has seen unchanged for longer than this many seconds. A
+    /// feed that has stopped can go on repeating its last number as if it were new.
+    pub price_max_still: u64,
+    /// While the feed is silent, how far a proposed price may be from the last one that
+    /// counted. This binds all three people who sign such a NAV.
+    pub silent_move_bps: u32,
     /// Most that one period pays to redeemers, as a share of NAV.
     pub gate_bps: u32,
     /// The gate never holds back less than this amount.
     pub gate_floor: i128,
     /// After waiting this many periods, a redemption is no longer gated.
     pub gate_max_wait: u32,
+    /// After this many seconds, a redemption that is not fully paid can be taken in kind. The
+    /// investor signs alone. Long enough for an ordinary redemption to be paid first.
+    pub exit_after: u64,
     /// Largest part of the fund one asset may be, measured after a purchase.
     pub max_holding_bps: u32,
     /// Most that expenses and trading costs may add up to between two NAVs, as a share of
@@ -63,6 +72,16 @@ pub struct Terms {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetTerms {
     pub token: Address,
+    pub symbol: Symbol,
+    /// Other feeds to compare with, up to two. All that answer have to agree, or none counts.
+    pub others: Vec<Source>,
+}
+
+/// One more price feed, and the symbol it knows the asset by.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Source {
+    pub feed: Address,
     pub symbol: Symbol,
 }
 

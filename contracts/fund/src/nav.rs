@@ -35,7 +35,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
     for (i, asset) in terms.assets.iter().enumerate() {
         let i = i as u32;
         let units = book.units.get_unchecked(i);
-        let live = feed::live_price(e, &terms, &asset.symbol);
+        let live = feed::live_price(e, &terms, &mut book, i);
         let mut line = NavLine {
             symbol: asset.symbol,
             units,
@@ -49,7 +49,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
             if line.price <= 0 {
                 return Err(Error::BadPrices);
             }
-            check_line(e, &terms, &line)?;
+            check_line(e, &terms, &book, i, &line)?;
             feed_silent |= live.is_none();
             line.value = mul_div(e, units, line.price, scale);
             gross += line.value;
@@ -89,13 +89,22 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
     Ok(proposal)
 }
 
-/// A live feed that disagrees always blocks a price. A silent one does not, but then the
-/// officer has to sign as well.
-fn check_line(e: &Env, terms: &Terms, line: &NavLine) -> Result<(), Error> {
-    if line.feed_price > 0 && !is_near(e, line.price, line.feed_price, terms.tolerance_bps) {
-        return Err(Error::PriceOutsideTolerance);
+/// A live feed that disagrees always blocks a price. While the feed is silent the officer
+/// has to sign as well, and the price has to stay near the last one that counted.
+fn check_line(
+    e: &Env,
+    terms: &Terms,
+    book: &Book,
+    asset: u32,
+    line: &NavLine,
+) -> Result<(), Error> {
+    if line.feed_price > 0 {
+        let near = is_near(e, line.price, line.feed_price, terms.tolerance_bps);
+        return near.then_some(()).ok_or(Error::PriceOutsideTolerance);
     }
-    Ok(())
+    let last = book.seen.get_unchecked(asset).trusted;
+    let near = is_near(e, line.price, last, terms.silent_move_bps);
+    near.then_some(()).ok_or(Error::TooFarFromLastPrice)
 }
 
 /// The waiting proposal, if it is the one being signed.
@@ -112,18 +121,19 @@ fn waiting(e: &Env, amount: i128) -> Result<Nav, Error> {
 
 /// Asks the feed again, because the market may have moved since the proposal, and writes
 /// down what it says now. Returns true if it is silent about anything the fund holds.
-fn ask_again(e: &Env, terms: &Terms, nav: &mut Nav) -> Result<bool, Error> {
+fn ask_again(e: &Env, terms: &Terms, book: &mut Book, nav: &mut Nav) -> Result<bool, Error> {
     let mut silent = false;
     for (i, mut line) in nav.lines.clone().iter().enumerate() {
+        let i = i as u32;
         if line.units == 0 {
             continue;
         }
-        let live = feed::live_price(e, terms, &line.symbol);
+        let live = feed::live_price(e, terms, book, i);
         silent |= live.is_none();
         line.feed_price = live.as_ref().map_or(0, |found| found.price);
         line.feed_at = live.as_ref().map_or(0, |found| found.timestamp);
-        check_line(e, terms, &line)?;
-        nav.lines.set(i as u32, line);
+        check_line(e, terms, book, i, &line)?;
+        nav.lines.set(i, line);
     }
     Ok(silent)
 }
@@ -132,14 +142,14 @@ fn ask_again(e: &Env, terms: &Terms, nav: &mut Nav) -> Result<bool, Error> {
 pub fn confirm_without_feed(e: &Env, caller: &Address, amount: i128) -> Result<(), Error> {
     people::only(e, caller, Role::Officer)?;
     let mut proposal = waiting(e, amount)?;
-    let silent = ask_again(e, &store::terms(e), &mut proposal)?;
+    let mut book = store::book(e);
+    let silent = ask_again(e, &store::terms(e), &mut book, &mut proposal)?;
     if !silent || proposal.officer_confirmed {
         return Err(Error::ConfirmationNotNeeded);
     }
     proposal.officer_confirmed = true;
     store::save(e, &Key::Proposal, &proposal);
     let number = proposal.period;
-    let mut book = store::book(e);
     store::record(e, &mut book, caller, "nav_confirmed", number, None, None);
     Ok(())
 }
@@ -168,7 +178,8 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     people::only(e, caller, Role::Reviewer)?;
     let mut nav = waiting(e, amount)?;
     let terms = store::terms(e);
-    nav.feed_silent = ask_again(e, &terms, &mut nav)?;
+    let mut book = store::book(e);
+    nav.feed_silent = ask_again(e, &terms, &mut book, &mut nav)?;
     if nav.feed_silent && !nav.officer_confirmed {
         return Err(Error::OfficerMustConfirm);
     }
@@ -176,10 +187,16 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     nav.approved_at = e.ledger().timestamp();
     store::remove(e, &Key::Proposal);
     store::save(e, &Key::Nav(nav.period), &nav);
-    let mut book = store::book(e);
-    book.fees_due = nav.fees_due;
+    // Investors may have left in kind since the proposal. Each took an exact slice, so a share
+    // is still worth the same, and the totals shrank with the number of shares.
+    let left = |total: i128| match nav.shares {
+        0 => total,
+        shares => mul_div(e, total, book.shares, shares),
+    };
+    let (fee, net_assets) = (left(nav.fee), left(nav.nav));
+    book.fees_due += fee;
     book.fees_until = nav.proposed_at;
-    book.net_assets = nav.nav;
+    book.net_assets = net_assets;
     book.spent = 0;
     book.priced = nav.period;
     deal(e, &terms, &mut book, &nav);
@@ -193,6 +210,7 @@ fn deal(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) {
     let share = StellarAssetClient::new(e, &terms.share);
     let fund = e.current_contract_address();
 
+    let gate = part(e, book.net_assets, terms.gate_bps).max(terms.gate_floor);
     let mut period = store::period(e, nav.period);
     if period.subscribed > 0 {
         period.issued = if nav.shares > 0 {
@@ -208,7 +226,7 @@ fn deal(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) {
         share.mint(&fund, &period.issued);
     }
 
-    let cancelled = pay_redemptions(e, terms, book, nav);
+    let cancelled = pay_redemptions(e, terms, book, nav, gate);
     if cancelled > 0 {
         share.burn(&fund, &cancelled);
     }
@@ -219,8 +237,7 @@ fn deal(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) {
 ///
 /// The gate limits what one NAV pays. A period that has waited long enough passes the gate
 /// and is limited only by the cash the fund has.
-fn pay_redemptions(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) -> i128 {
-    let mut gate = part(e, nav.nav, terms.gate_bps).max(terms.gate_floor);
+fn pay_redemptions(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav, mut gate: i128) -> i128 {
     let mut cancelled = 0;
     let last = nav.period.min(book.queue_from.saturating_add(MAX_PAID - 1));
     while book.queue_from <= last {

@@ -33,10 +33,12 @@ fn one_person_cannot_hold_two_roles() {
     assert!(!opens(|p| p.roles.agent = p.roles.officer.clone()));
     assert!(!opens(|p| p.roles.manager = p.terms.desk.clone()));
     assert!(!opens(|p| p.roles.manager = p.address.clone()));
+    // Whoever is paid by the fund does not sign for it.
     assert!(!opens(|p| p
         .terms
         .payees
         .push_back(p.roles.manager.clone())));
+    assert!(!opens(|p| p.terms.fee_payee = p.roles.reviewer.clone()));
 }
 
 #[test]
@@ -78,6 +80,20 @@ fn unsound_terms_are_refused() {
     assert!(!opens(|p| p.terms.gate_bps = 0));
     assert!(!opens(|p| p.terms.gate_bps = 10_001));
     assert!(!opens(|p| p.terms.tolerance_bps = 10_000));
+    assert!(!opens(|p| p.terms.silent_move_bps = 10_000));
+    assert!(!opens(|p| p.terms.price_max_still = 0));
+    assert!(!opens(|p| p.terms.exit_after = 0));
+    assert!(!opens(|p| p.terms.exit_after = u64::MAX));
+    // Money paid to the fund itself would drop out of its books.
+    assert!(!opens(|p| p.terms.fee_payee = p.address.clone()));
+    assert!(!opens(|p| p.terms.payees = vec![&p.e, p.address.clone()]));
+    assert!(!opens(|p| {
+        let mut asset = p.terms.assets.get_unchecked(0);
+        let (feed, symbol) = (p.terms.feed.clone(), asset.symbol.clone());
+        let source = crate::Source { feed, symbol };
+        asset.others = vec![&p.e, source.clone(), source.clone(), source];
+        p.terms.assets.set(0, asset);
+    }));
     assert!(!opens(|p| p.terms.required_lists = vec![&p.e]));
     assert!(!opens(|p| p.terms.assets = vec![&p.e]));
     assert!(!opens(|p| {

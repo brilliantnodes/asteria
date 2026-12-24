@@ -1,5 +1,8 @@
 //! Who may do what: the five roles, replacing a lost key, and screening wallets.
-use soroban_sdk::{token::StellarAssetClient, Address, BytesN, Env, String, Symbol, Vec};
+use soroban_sdk::{
+    token::{StellarAssetClient, TokenClient},
+    Address, BytesN, Env, String, Symbol, Vec,
+};
 
 use crate::errors::Error;
 use crate::store::{self, Key};
@@ -11,6 +14,11 @@ use crate::types::*;
 /// read on chain instead of a bare "not authorised".
 pub fn only(e: &Env, caller: &Address, role: Role) -> Result<(), Error> {
     caller.require_auth();
+    holds(e, caller, role)
+}
+
+/// The same for a caller whose signature was checked already.
+fn holds(e: &Env, caller: &Address, role: Role) -> Result<(), Error> {
     if holder(&store::roles(e), role) == *caller {
         return Ok(());
     }
@@ -34,7 +42,7 @@ pub fn holder(roles: &Roles, role: Role) -> Address {
     .clone()
 }
 
-const ALL: [Role; 5] = [
+pub const ALL: [Role; 5] = [
     Role::Manager,
     Role::Administrator,
     Role::Reviewer,
@@ -50,6 +58,11 @@ pub fn role_of(roles: &Roles, who: &Address) -> Option<Role> {
 pub fn are_distinct(roles: &Roles) -> bool {
     ALL.into_iter()
         .all(|role| role_of(roles, &holder(roles, role)) == Some(role))
+}
+
+/// Whether the terms let the fund pay this address.
+pub fn is_paid(terms: &Terms, who: &Address) -> bool {
+    terms.fee_payee == *who || terms.payees.contains(who)
 }
 
 /// Longest name, memo or reason the fund keeps, in bytes.
@@ -104,7 +117,10 @@ pub fn ask_screening(e: &Env, investor: &Address, name: String) -> Result<u32, E
     file.request += 1;
     file.asked_name = name;
     file.asked_at = e.ledger().timestamp();
+    // What the agent filed before was about an earlier request, perhaps under another name.
     file.screened_at = 0;
+    file.evidence = None;
+    file.lists = Vec::new(e);
     store::save(e, &Key::Wallet(investor.clone()), &file);
     let request = file.request;
     note(
@@ -177,20 +193,26 @@ fn check_lists(e: &Env, used: &Vec<u32>) -> Result<(), Error> {
     Ok(())
 }
 
-/// The officer decides on a wallet that the agent has screened. If a newer list came out
-/// in the meantime, the wallet has to be screened again first.
+/// The officer decides on a wallet that the agent has screened, and names the agent's report
+/// by its fingerprint. A report that was swapped just before the signature arrived is not
+/// approved by mistake. If a newer list came out in the meantime, the wallet has to be
+/// screened again first.
 pub fn decide(
     e: &Env,
     caller: &Address,
     wallet: &Address,
     request: u32,
+    evidence: BytesN<32>,
     approve: bool,
     valid_until: u64,
 ) -> Result<(), Error> {
     only(e, caller, Role::Officer)?;
     let file = pending(e, wallet, request)?;
-    if file.screened_at == 0 {
+    let Some(filed) = &file.evidence else {
         return Err(Error::NotScreened);
+    };
+    if *filed != evidence {
+        return Err(Error::RequestChanged);
     }
     check_lists(e, &file.lists)?;
     settle_request(e, caller, wallet, file, approve, valid_until, None)
@@ -251,6 +273,56 @@ fn settle_request(
     Ok(())
 }
 
+/// Ends an approval: the officer at any time, for instance because a new list came out, and
+/// anyone once it has run out.
+///
+/// From then on the wallet cannot receive shares, even from another investor. It can still
+/// hand in what it has, and it can ask to be screened again.
+pub fn end_approval(e: &Env, caller: &Address, wallet: &Address) -> Result<(), Error> {
+    caller.require_auth();
+    let mut file = approved(e, wallet)?;
+    if !has_ended(e, &file) {
+        holds(e, caller, Role::Officer)?;
+        file.valid_until = e.ledger().timestamp();
+        store::save(e, &Key::Wallet(wallet.clone()), &file);
+    } else if !shares(e).authorized(wallet) {
+        return Err(Error::ApprovalExpired); // and already locked
+    }
+    lock(e, wallet);
+    note(e, caller, "approval_ended", 0, Some(wallet), None);
+    Ok(())
+}
+
+/// Whether an approval has run out or was ended.
+pub fn has_ended(e: &Env, file: &WalletFile) -> bool {
+    file.valid_until <= e.ledger().timestamp()
+}
+
+/// Takes shares that an investor hands in.
+pub fn take_shares(e: &Env, investor: &Address, amount: i128) {
+    move_shares(e, investor, investor, &e.current_contract_address(), amount);
+}
+
+/// Sends an investor shares that are already theirs: bought while they were approved, or
+/// handed in and taken back.
+pub fn give_shares(e: &Env, investor: &Address, amount: i128) {
+    move_shares(e, investor, &e.current_contract_address(), investor, amount);
+}
+
+/// Moves shares between the fund and an investor. A wallet whose approval has ended is
+/// unlocked for this one transfer and locked again in the same call.
+fn move_shares(e: &Env, investor: &Address, from: &Address, to: &Address, amount: i128) {
+    let token = store::terms(e).share;
+    let ended = store::wallet(e, investor).is_some_and(|file| has_ended(e, &file));
+    if ended {
+        shares(e).set_authorized(investor, &true);
+    }
+    TokenClient::new(e, &token).transfer(from, to, &amount);
+    if ended {
+        shares(e).set_authorized(investor, &false);
+    }
+}
+
 pub fn freeze(e: &Env, caller: &Address, wallet: &Address, reason: String) -> Result<(), Error> {
     only(e, caller, Role::Officer)?;
     check_reason(&reason)?;
@@ -273,7 +345,9 @@ pub fn unfreeze(e: &Env, caller: &Address, wallet: &Address) -> Result<(), Error
     }
     file.standing = Standing::Approved;
     store::save(e, &Key::Wallet(wallet.clone()), &file);
-    shares(e).set_authorized(wallet, &true);
+    if !has_ended(e, &file) {
+        shares(e).set_authorized(wallet, &true);
+    }
     note(e, caller, "wallet_unfrozen", 0, Some(wallet), None);
     Ok(())
 }
@@ -398,6 +472,7 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
         return Err(Error::KeyInUse);
     }
     let mut roles = store::roles(e);
+    let before = holder(&roles, change.role);
     let seat = match change.role {
         Role::Manager => &mut roles.manager,
         Role::Administrator => &mut roles.administrator,
@@ -409,7 +484,15 @@ pub fn complete_key(e: &Env) -> Result<(), Error> {
     store::put(e, &Key::Roles, &roles);
     e.storage().instance().remove(&Key::Handover);
     let role = change.role as u32;
-    note(e, &change.new_key, "key_replaced", role, None, None);
+    // Naming the earlier key lets a reader find every step it took.
+    note(
+        e,
+        &change.new_key,
+        "key_replaced",
+        role,
+        Some(&before),
+        None,
+    );
     Ok(())
 }
 
@@ -438,7 +521,7 @@ fn is_unused(e: &Env, key: &Address) -> bool {
     let terms = store::terms(e);
     role_of(&store::roles(e), key).is_none()
         && store::wallet(e, key).is_none()
-        && !terms.payees.contains(key)
+        && !is_paid(&terms, key)
         && *key != terms.desk
         && *key != e.current_contract_address()
 }

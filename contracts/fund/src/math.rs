@@ -1,8 +1,10 @@
 //! Whole-number arithmetic. Every division rounds down, in favour of those who stay.
 use soroban_sdk::{Env, I256};
 
+/// Decimals of a Stellar asset.
+pub const DECIMALS: u32 = 7;
 /// One whole token, share or dollar.
-pub const UNIT: i128 = 10_000_000;
+pub const UNIT: i128 = 10i128.pow(DECIMALS);
 const BPS: i128 = 10_000;
 const YEAR: i128 = 365 * 24 * 60 * 60;
 
@@ -17,6 +19,16 @@ pub fn mul_div(e: &Env, a: i128, b: i128, c: i128) -> i128 {
         .div(&wide(c))
         .to_i128()
         .expect("result does not fit in 128 bits")
+}
+
+/// The same, rounded up: for what the fund is owed. None of the three may be negative.
+pub fn mul_div_up(e: &Env, a: i128, b: i128, c: i128) -> i128 {
+    let down = mul_div(e, a, b, c);
+    let exact = match a.checked_mul(b) {
+        Some(product) => product % c == 0,
+        None => false,
+    };
+    down + !exact as i128
 }
 
 pub fn part(e: &Env, amount: i128, bps: u32) -> i128 {

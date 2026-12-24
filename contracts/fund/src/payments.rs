@@ -177,6 +177,9 @@ fn bear_cost(e: &Env, terms: &Terms, book: &mut Book, cost: i128) -> Result<(), 
 }
 
 fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Result<i128, Error> {
+    if is_overdue(e, terms, book) {
+        return Err(Error::RedeemersFirst);
+    }
     spend_cash(book, dollars)?;
     let token = &terms.assets.get_unchecked(asset).token;
     let units = exchange(e, terms, &terms.currency, dollars, token);
@@ -184,21 +187,27 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
     book.units.set(asset, held);
 
     let scale = feed::scale(e);
-    let price = price_of(e, terms, asset)?;
+    let price = price_of(e, terms, book, asset)?;
     check_exchange(e, terms, book, dollars, mul_div(e, units, price, scale))?;
     let mut whole = book.cash;
-    for (i, units) in book
-        .units
-        .iter()
-        .enumerate()
-        .filter(|(_, units)| *units > 0)
-    {
-        whole += mul_div(e, units, price_of(e, terms, i as u32)?, scale);
+    for (i, units) in book.units.clone().iter().enumerate() {
+        if units > 0 {
+            whole += mul_div(e, units, price_of(e, terms, book, i as u32)?, scale);
+        }
     }
     if mul_div(e, held, price, scale) > part(e, whole, terms.max_holding_bps) {
         return Err(Error::OverHoldingLimit);
     }
     Ok(units)
+}
+
+/// True while a redemption that has passed the gate is still not paid in full.
+fn is_overdue(e: &Env, terms: &Terms, book: &Book) -> bool {
+    let waited = book.priced.checked_sub(book.queue_from);
+    waited.is_some_and(|periods| periods >= terms.gate_max_wait) && {
+        let oldest = store::period(e, book.queue_from);
+        oldest.redeemed < oldest.redeeming
+    }
 }
 
 fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Result<i128, Error> {
@@ -211,14 +220,13 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
     book.units.set(asset, held - units);
     book.cash += dollars;
 
-    let worth = mul_div(e, units, price_of(e, terms, asset)?, feed::scale(e));
+    let worth = mul_div(e, units, price_of(e, terms, book, asset)?, feed::scale(e));
     check_exchange(e, terms, book, worth, dollars)?;
     Ok(dollars)
 }
 
-fn price_of(e: &Env, terms: &Terms, asset: u32) -> Result<i128, Error> {
-    let symbol = terms.assets.get_unchecked(asset).symbol;
-    let found = feed::live_price(e, terms, &symbol).ok_or(Error::FeedSilent)?;
+fn price_of(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Result<i128, Error> {
+    let found = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
     Ok(found.price)
 }
 

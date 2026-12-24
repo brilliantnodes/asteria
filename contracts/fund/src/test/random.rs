@@ -33,13 +33,14 @@ struct Game {
     people: List<Address>,
     gold: i128,
     /// How often each kind of call went through.
-    done: [u32; 12],
+    done: [u32; 14],
 }
 
 impl Game {
     fn new(seed: u64) -> Game {
         let mut plan = plan();
         plan.terms.gate_max_wait = 3;
+        plan.terms.exit_after = 20 * DAY;
         plan.terms.required_lists = vec![&plan.e, symbol_short!("UN")];
         let w = plan.open();
         let investors: List<_> = (0..5).map(|_| w.investor(10_000)).collect();
@@ -53,7 +54,7 @@ impl Game {
             investors,
             people,
             gold: GOLD,
-            done: [0; 12],
+            done: [0; 14],
         }
     }
 
@@ -83,7 +84,7 @@ impl Game {
         let order = (1 + recent + self.dice.roll(placed + 1 - recent)) as u32;
         let amount = self.amount();
         let memo = self.w.text("random");
-        let kind = self.dice.roll(12) as usize;
+        let kind = self.dice.roll(14) as usize;
         let fund = FundClient::new(&self.w.e, &self.w.fund.address);
         let went_through = match kind {
             0 => ok(fund.try_subscribe(&self.caller(&investor), &amount)),
@@ -127,6 +128,18 @@ impl Game {
                     held.iter().any(|who| ok(fund.try_unfreeze(&officer, who)))
                 }
             }
+            11 => {
+                let without = match self.dice.roll(4) {
+                    0 => vec![&self.w.e, self.w.gold.address.clone()],
+                    1 => vec![&self.w.e, self.w.dollar.address.clone()],
+                    _ => vec![&self.w.e],
+                };
+                ok(fund.try_leave_in_kind(&self.caller(&investor), &order, &without))
+            }
+            12 => {
+                let caller = self.caller(&r.officer);
+                ok(fund.try_end_approval(&caller, &investor))
+            }
             _ => {
                 self.gold = self.gold * (97 + self.dice.roll(7) as i128) / 100;
                 self.w.pass(self.dice.roll(12 * DAY));
@@ -144,7 +157,7 @@ impl Game {
     fn renew(&self, investor: &Address) {
         let w = &self.w;
         let file = w.fund.wallet(investor).unwrap();
-        if file.valid_until < w.now() && file.standing == Standing::Approved {
+        if file.valid_until <= w.now() && file.standing == Standing::Approved {
             let request = w.fund.ask_screening(investor, &file.name);
             let (until, why) = (w.now() + 365 * DAY, w.text("Renewed"));
             let officer = &w.roles.officer;
@@ -201,11 +214,13 @@ fn play(seed: u64) {
         let before = game.dollars();
         let made = game.done[9];
         let before_collecting = game.done[4];
-        let taken_back = game.done[2] + game.done[3] + game.done[4];
+        let taken_back = game.done[2] + game.done[3] + game.done[4] + game.done[11];
         let priced = game.done[7];
+        let left_before = game.done[11];
         game.turn();
         game.check();
-        if game.done[7] > priced || game.done[4] > before_collecting {
+        let left = game.done[11] > left_before;
+        if game.done[7] > priced || game.done[4] > before_collecting || left {
             game.check_owed();
         }
 
@@ -215,7 +230,7 @@ fn play(seed: u64) {
             .filter(|i| after[*i] > before[*i])
             .collect();
         let countersigned = game.done[9] > made;
-        let own_money = game.done[2] + game.done[3] + game.done[4] > taken_back;
+        let own_money = game.done[2] + game.done[3] + game.done[4] + game.done[11] > taken_back;
         for i in richer {
             let is_investor = (5..10).contains(&i);
             let allowed = if is_investor {

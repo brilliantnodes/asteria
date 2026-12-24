@@ -1,7 +1,7 @@
 use soroban_sdk::symbol_short;
 
 use super::*;
-use crate::{refused, Purpose};
+use crate::{refused, Purpose, Source};
 
 /// A fund that holds cash and gold, with its period closed.
 fn ready() -> World {
@@ -154,7 +154,8 @@ fn a_live_feed_that_disagrees_blocks_even_three_signatures() {
     let w = ready();
     let r = &w.roles;
     w.feed.break_down(&true);
-    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD * 2));
+    w.fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD * 105 / 100));
     w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
     w.feed.break_down(&false);
     refused!(
@@ -268,30 +269,9 @@ fn no_fee_is_charged_on_fees_already_owed() {
 /// instructions, 200 written entries and 132,096 written bytes in one transaction.
 #[test]
 fn the_largest_nav_fits_in_one_transaction() {
-    let mut plan = plan();
+    let mut plan = widest_plan();
     let e = plan.e.clone();
-    for n in 2..8 {
-        let symbol = Symbol::new(&e, &std::format!("A{n}"));
-        let issuer = Address::generate(&e);
-        let token = e.register_stellar_asset_contract_v2(issuer).address();
-        StellarAssetClient::new(&e, &token).mint(&plan.terms.desk, &(1_000_000 * UNIT));
-        plan.terms.assets.push_back(AssetTerms { token, symbol });
-    }
     plan.terms.gate_max_wait = 1;
-    let mut sells = Map::new(&e);
-    for asset in plan.terms.assets.iter() {
-        TestFeedClient::new(&e, &plan.terms.feed).set(&asset.symbol, &GOLD);
-        sells.set(asset.token, asset.symbol);
-    }
-    let currency = plan.terms.currency.clone();
-    let desk = e.register(
-        TestDesk,
-        (plan.terms.feed.clone(), vec![&e, currency], sells, 0u32),
-    );
-    for asset in plan.terms.assets.iter() {
-        StellarAssetClient::new(&e, &asset.token).mint(&desk, &(1_000 * UNIT));
-    }
-    plan.terms.desk = desk;
     let w = plan.open_compiled();
     let r = w.roles.clone();
     let same = Vec::from_array(&e, [GOLD; 8]);
@@ -328,4 +308,130 @@ fn the_largest_nav_fits_in_one_transaction() {
     assert!(used.instructions < 40_000_000);
     assert!(used.memory_read_entries + used.write_entries < 80);
     assert!(used.write_entries < 40 && used.write_bytes < 40_000);
+}
+
+#[test]
+fn a_price_that_stands_still_too_long_counts_as_silent() {
+    let mut plan = plan();
+    plan.terms.price_max_still = 4 * DAY;
+    let w = plan.open();
+    w.holder(1_000);
+    w.pay(Purpose::Buy(0), 400 * UNIT);
+    let r = &w.roles;
+    // The feed repeats itself with a fresh time, as a broken one did on the test network.
+    w.pass(4 * DAY);
+    w.close();
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(!nav.feed_silent, "a long weekend is fine");
+    w.pass(1);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
+        OfficerMustConfirm
+    );
+    refused!(
+        w.fund
+            .try_approve_payment(&r.reviewer, &w.propose(Purpose::Buy(0), UNIT)),
+        NavIsWaiting
+    );
+    // One small move shows that it is alive again.
+    w.set_prices(GOLD + 1, EURO);
+    assert!(!w.fund.approve_nav(&r.reviewer, &nav.nav).feed_silent);
+}
+
+#[test]
+fn without_a_feed_a_price_stays_near_the_last_one() {
+    let w = ready();
+    let r = &w.roles;
+    w.feed.break_down(&true);
+    for far in [GOLD * 111 / 100, GOLD * 89 / 100, GOLD * 1_000] {
+        refused!(
+            w.fund.try_propose_nav(&r.administrator, &prices(&w, far)),
+            TooFarFromLastPrice
+        );
+    }
+    // The limit counts from the last price a feed gave, so it cannot be walked away step by step.
+    for refused in [false, true] {
+        let next = GOLD * if refused { 118 } else { 109 } / 100;
+        let attempt = w.fund.try_propose_nav(&r.administrator, &prices(&w, next));
+        if refused {
+            refused!(attempt, TooFarFromLastPrice);
+            continue;
+        }
+        w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
+        w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+        w.close();
+    }
+}
+
+/// A fund whose gold is checked against a second feed, which calls it by another name.
+fn with_second_feed() -> (World, TestFeedClient<'static>) {
+    let mut plan = plan();
+    let feed = plan.e.register(TestFeed, ());
+    let second = TestFeedClient::new(&plan.e, &feed);
+    let symbol = symbol_short!("GOLD");
+    second.set(&symbol, &GOLD);
+    let mut gold = plan.terms.assets.get_unchecked(0);
+    gold.others = vec![&plan.e, Source { feed, symbol }];
+    plan.terms.assets.set(0, gold);
+    let w = plan.open();
+    w.holder(1_000);
+    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.close();
+    (w, second)
+}
+
+#[test]
+fn two_feeds_that_disagree_count_as_none() {
+    let (w, second) = with_second_feed();
+    let r = &w.roles;
+    second.set(&symbol_short!("GOLD"), &(GOLD * 102 / 100));
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(nav.feed_silent);
+    refused!(
+        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
+        OfficerMustConfirm
+    );
+    second.set(&symbol_short!("GOLD"), &(GOLD * 1_005 / 1_000));
+    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert!(!nav.feed_silent);
+    assert_eq!(nav.lines.get_unchecked(0).feed_price, GOLD);
+}
+
+#[test]
+fn nothing_is_bought_while_two_feeds_disagree() {
+    let (w, second) = with_second_feed();
+    let nav = w
+        .fund
+        .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
+    second.set(&symbol_short!("GOLD"), &(GOLD / 2));
+    let number = w.propose(Purpose::Buy(0), 10 * UNIT);
+    refused!(
+        w.fund.try_approve_payment(&w.roles.reviewer, &number),
+        FeedSilent
+    );
+}
+
+#[test]
+fn a_second_feed_stands_in_for_the_first() {
+    let (w, second) = with_second_feed();
+    let r = &w.roles;
+    w.feed.forget(&symbol_short!("XAU"));
+    second.set(&symbol_short!("GOLD"), &(GOLD * 105 / 100));
+    refused!(
+        w.fund.try_propose_nav(&r.administrator, &prices(&w, GOLD)),
+        PriceOutsideTolerance
+    );
+    let nav = w
+        .fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD * 105 / 100));
+    assert!(!nav.feed_silent);
+    // With both gone, the price that counted last is the second feed's.
+    second.break_down(&true);
+    w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+    refused!(
+        w.fund
+            .try_propose_nav(&r.administrator, &prices(&w, GOLD * 94 / 100)),
+        TooFarFromLastPrice
+    );
 }

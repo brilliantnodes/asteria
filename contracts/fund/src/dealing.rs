@@ -3,7 +3,7 @@
 //! Every order of a period is dealt at the one NAV set after the period closes. Investors
 //! are never looped over: the period keeps totals, and each order works out its own part
 //! when it is collected.
-use soroban_sdk::{token::TokenClient, Address, Env};
+use soroban_sdk::{token::TokenClient, Address, Env, Vec};
 
 use crate::errors::Error;
 use crate::math::mul_div;
@@ -31,7 +31,7 @@ pub fn subscribe(e: &Env, investor: &Address, amount: i128) -> Result<u32, Error
     investor.require_auth();
     let terms = store::terms(e);
     let file = people::approved(e, investor)?;
-    if file.valid_until < e.ledger().timestamp() {
+    if people::has_ended(e, &file) {
         return Err(Error::ApprovalExpired);
     }
     if amount < terms.min_subscription {
@@ -60,11 +60,7 @@ pub fn redeem(e: &Env, investor: &Address, amount: i128) -> Result<u32, Error> {
     period.redeeming += amount;
     let kind = OrderKind::Redeem;
     let number = place(e, book, period, investor, file, kind, amount);
-    TokenClient::new(e, &store::terms(e).share).transfer(
-        investor,
-        e.current_contract_address(),
-        &amount,
-    );
+    people::take_shares(e, investor, amount);
     Ok(number)
 }
 
@@ -86,6 +82,7 @@ fn place(
         placed_at: e.ledger().timestamp(),
         status: OrderStatus::Live,
         collected: 0,
+        in_kind: Vec::new(e),
     };
     store::save(e, &Key::Order(investor.clone(), number), &order);
     store::save(e, &Key::Period(period.number), &period);
@@ -119,7 +116,7 @@ pub fn reclaim(e: &Env, investor: &Address, number: u32) -> Result<(), Error> {
     hand_back(e, investor, number, order, OrderStatus::Reclaimed)
 }
 
-fn own_order(e: &Env, investor: &Address, number: u32) -> Result<Order, Error> {
+pub fn own_order(e: &Env, investor: &Address, number: u32) -> Result<Order, Error> {
     investor.require_auth();
     people::approved(e, investor)?;
     let order = store::order(e, investor, number)?;
@@ -139,18 +136,14 @@ fn hand_back(
     let terms = store::terms(e);
     let mut book = store::book(e);
     let mut period = store::period(e, order.period);
-    let token = match order.kind {
+    match order.kind {
         OrderKind::Subscribe => {
             period.subscribed -= order.amount;
             period.subscribers -= 1;
             book.waiting -= order.amount;
-            terms.currency
         }
-        OrderKind::Redeem => {
-            period.redeeming -= order.amount;
-            terms.share
-        }
-    };
+        OrderKind::Redeem => period.redeeming -= order.amount,
+    }
     order.status = status;
     store::save(e, &Key::Order(investor.clone(), number), &order);
     store::save(e, &Key::Period(period.number), &period);
@@ -160,7 +153,10 @@ fn hand_back(
         "order_reclaimed"
     };
     store::record(e, &mut book, investor, what, number, Some(investor), None);
-    pay_out(e, &token, investor, order.amount);
+    match order.kind {
+        OrderKind::Subscribe => pay_out(e, &terms.currency, investor, order.amount),
+        OrderKind::Redeem => people::give_shares(e, investor, order.amount),
+    }
     Ok(())
 }
 
@@ -206,15 +202,14 @@ pub fn collect(e: &Env, investor: &Address, number: u32) -> Result<i128, Error> 
     if period.number > book.priced {
         return Err(Error::NothingToCollect);
     }
-    let terms = store::terms(e);
     let amount = earned(e, &order, &period) - order.collected;
-    let (token, what) = match order.kind {
+    let what = match order.kind {
         OrderKind::Subscribe => {
             period.subscribers -= 1;
             period.issued_left -= amount;
             order.status = OrderStatus::Settled;
             store::save(e, &Key::Period(period.number), &period);
-            (terms.share, "shares_collected")
+            "shares_collected"
         }
         OrderKind::Redeem => {
             let paid_in_full = period.redeemed == period.redeeming;
@@ -225,13 +220,16 @@ pub fn collect(e: &Env, investor: &Address, number: u32) -> Result<i128, Error> 
                 order.status = OrderStatus::Settled;
             }
             book.owed -= amount;
-            (terms.currency, "money_collected")
+            "money_collected"
         }
     };
     order.collected += amount;
     store::save(e, &Key::Order(investor.clone(), number), &order);
     store::record(e, &mut book, investor, what, number, Some(investor), None);
-    pay_out(e, &token, investor, amount);
+    match order.kind {
+        OrderKind::Subscribe => people::give_shares(e, investor, amount),
+        OrderKind::Redeem => pay_out(e, &store::terms(e).currency, investor, amount),
+    }
     Ok(amount)
 }
 

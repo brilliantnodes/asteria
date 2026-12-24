@@ -7,9 +7,11 @@ extern crate std;
 
 mod dealing;
 mod keys;
+mod leaving;
 mod nav;
 mod opening;
 mod payments;
+mod quote;
 mod random;
 mod screening;
 
@@ -110,10 +112,12 @@ pub fn plan() -> Plan {
             AssetTerms {
                 token: gold,
                 symbol: gold_symbol,
+                others: Vec::new(&e),
             },
             AssetTerms {
                 token: euro,
                 symbol: euro_symbol,
+                others: Vec::new(&e),
             },
         ],
         payees: vec![&e, Address::generate(&e)],
@@ -125,9 +129,12 @@ pub fn plan() -> Plan {
         min_period: 0,
         tolerance_bps: 100,
         price_max_age: 900,
+        price_max_still: 3_650 * DAY,
+        silent_move_bps: 1_000,
         gate_bps: 1_000,
         gate_floor: 10 * UNIT,
         gate_max_wait: 12,
+        exit_after: 90 * DAY,
         max_holding_bps: 5_000,
         cost_cap_bps: 100,
         fee_bps: 100,
@@ -149,6 +156,38 @@ pub fn plan() -> Plan {
         terms,
         roles,
     }
+}
+
+/// A plan with as many assets as a fund can hold, and a desk that sells them all.
+pub fn widest_plan() -> Plan {
+    let mut plan = plan();
+    let e = plan.e.clone();
+    for n in 2..8 {
+        let symbol = Symbol::new(&e, &std::format!("A{n}"));
+        let issuer = Address::generate(&e);
+        let token = e.register_stellar_asset_contract_v2(issuer).address();
+        StellarAssetClient::new(&e, &token).mint(&plan.terms.desk, &(1_000_000 * UNIT));
+        plan.terms.assets.push_back(AssetTerms {
+            token,
+            symbol,
+            others: Vec::new(&e),
+        });
+    }
+    let mut sells = Map::new(&e);
+    for asset in plan.terms.assets.iter() {
+        TestFeedClient::new(&e, &plan.terms.feed).set(&asset.symbol, &GOLD);
+        sells.set(asset.token, asset.symbol);
+    }
+    let currency = plan.terms.currency.clone();
+    let desk = e.register(
+        TestDesk,
+        (plan.terms.feed.clone(), vec![&e, currency], sells, 0u32),
+    );
+    for asset in plan.terms.assets.iter() {
+        StellarAssetClient::new(&e, &asset.token).mint(&desk, &(1_000 * UNIT));
+    }
+    plan.terms.desk = desk;
+    plan
 }
 
 const COMPILED: &str = concat!(
@@ -247,8 +286,14 @@ impl World {
         self.fund
             .recommend(agent, &wallet, &request, &self.print(9), &lists);
         let until = self.now() + 365 * DAY;
-        self.fund
-            .decide(&self.roles.officer, &wallet, &request, &true, &until);
+        self.fund.decide(
+            &self.roles.officer,
+            &wallet,
+            &request,
+            &self.print(9),
+            &true,
+            &until,
+        );
         wallet
     }
 
@@ -258,18 +303,26 @@ impl World {
 
     /// Closes the period and has its NAV proposed and approved at the feed's prices.
     pub fn price_period(&self) -> crate::Nav {
+        self.price_period_at(&vec![&self.e, GOLD, EURO])
+    }
+
+    fn price_period_at(&self, prices: &Vec<i128>) -> crate::Nav {
         self.close();
-        let prices = vec![&self.e, GOLD, EURO];
-        self.fund.propose_nav(&self.roles.administrator, &prices);
+        self.fund.propose_nav(&self.roles.administrator, prices);
         self.fund
             .approve_nav(&self.roles.reviewer, &self.waiting_nav())
     }
 
     /// An investor who has put this much in and collected the shares.
     pub fn holder(&self, dollars: i128) -> Address {
+        self.holder_at(dollars, &vec![&self.e, GOLD, EURO])
+    }
+
+    /// The same, for a fund with other assets.
+    pub fn holder_at(&self, dollars: i128, prices: &Vec<i128>) -> Address {
         let wallet = self.investor(dollars);
         let order = self.fund.subscribe(&wallet, &(dollars * UNIT));
-        self.price_period();
+        self.price_period_at(prices);
         self.fund.collect(&wallet, &order);
         wallet
     }

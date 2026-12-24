@@ -6,17 +6,21 @@
 //! * Two people sign every NAV and every payment ([`nav`], [`payments`]).
 //! * Only wallets the compliance officer approved can hold shares ([`people`]).
 //! * Every order of a period is dealt at one NAV, and investors collect ([`dealing`]).
+//! * An investor who has waited too long can leave without anybody ([`leaving`]).
+//! * Other contracts can read the share price like any other price feed ([`quote`]).
 #![no_std]
 
 mod dealing;
 mod errors;
 mod events;
 mod feed;
+mod leaving;
 mod math;
 mod nav;
 mod opening;
 mod payments;
 mod people;
+mod quote;
 mod store;
 #[cfg(test)]
 mod test;
@@ -26,6 +30,7 @@ mod views;
 use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, String, Symbol, Vec};
 
 pub use errors::Error;
+pub use feed::{FeedAsset, PriceData};
 pub use types::*;
 
 #[contract]
@@ -73,6 +78,17 @@ impl Fund {
         dealing::collect(&e, &investor, order)
     }
 
+    /// Ends a redemption that has waited too long, with an exact slice of everything the fund
+    /// holds. The investor signs alone. `without` names tokens the investor gives up.
+    pub fn leave_in_kind(
+        e: Env,
+        investor: Address,
+        order: u32,
+        without: Vec<Address>,
+    ) -> Result<Slice, Error> {
+        leaving::leave(&e, &investor, order, without)
+    }
+
     // ---- The agent, which can only recommend ----
 
     /// Publishes the fingerprint of a sanctions list. Returns the list number.
@@ -100,16 +116,25 @@ impl Fund {
 
     // ---- The compliance officer ----
 
-    /// Approves or refuses a wallet the agent has screened.
+    /// Approves or refuses a wallet the agent has screened, on exactly this report.
     pub fn decide(
         e: Env,
         officer: Address,
         wallet: Address,
         request: u32,
+        evidence: BytesN<32>,
         approve: bool,
         valid_until: u64,
     ) -> Result<(), Error> {
-        people::decide(&e, &officer, &wallet, request, approve, valid_until)
+        people::decide(
+            &e,
+            &officer,
+            &wallet,
+            request,
+            evidence,
+            approve,
+            valid_until,
+        )
     }
 
     /// Approves or refuses a wallet without the agent. The reason is public.
@@ -123,6 +148,12 @@ impl Fund {
         reason: String,
     ) -> Result<(), Error> {
         people::decide_unscreened(&e, &officer, &wallet, request, approve, valid_until, reason)
+    }
+
+    /// Ends an approval, so that the wallet can only leave. For the officer at any time, and
+    /// for anyone once the approval has run out.
+    pub fn end_approval(e: Env, caller: Address, wallet: Address) -> Result<(), Error> {
+        people::end_approval(&e, &caller, &wallet)
     }
 
     /// Stops a wallet from receiving, sending or collecting. The reason is public.
@@ -267,5 +298,40 @@ impl Fund {
     /// What one person did, from their own step number `first` on.
     pub fn trail(e: Env, who: Address, first: u32) -> Vec<Step> {
         views::trail(&e, &who, first)
+    }
+
+    // ---- The share price, for other contracts (SEP-40) ----
+
+    /// What prices are counted in: the fund's dollar.
+    pub fn base(e: Env) -> FeedAsset {
+        FeedAsset::Stellar(store::terms(&e).currency)
+    }
+
+    /// The one asset priced here: the fund's share.
+    pub fn assets(e: Env) -> Vec<FeedAsset> {
+        Vec::from_array(&e, [FeedAsset::Stellar(store::terms(&e).share)])
+    }
+
+    pub fn decimals(_e: Env) -> u32 {
+        math::DECIMALS
+    }
+
+    /// The usual time between two prices, in seconds.
+    pub fn resolution(e: Env) -> u32 {
+        u32::try_from(store::terms(&e).period).unwrap_or(u32::MAX)
+    }
+
+    pub fn lastprice(e: Env, asset: FeedAsset) -> Option<PriceData> {
+        quote::latest(&e, &asset)
+    }
+
+    /// The price that counted at this time.
+    pub fn price(e: Env, asset: FeedAsset, timestamp: u64) -> Option<PriceData> {
+        quote::at(&e, &asset, timestamp)
+    }
+
+    /// The latest prices, the newest first, up to twenty.
+    pub fn prices(e: Env, asset: FeedAsset, records: u32) -> Option<Vec<PriceData>> {
+        quote::last(&e, &asset, records)
     }
 }

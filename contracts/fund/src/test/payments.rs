@@ -288,3 +288,32 @@ fn the_books_can_be_held_against_the_ledger() {
     assert_eq!(gold.in_books, gold.in_contract);
     assert_eq!(found.len(), 3);
 }
+
+#[test]
+fn an_overdue_redemption_comes_before_new_purchases() {
+    let mut plan = plan();
+    plan.terms.gate_max_wait = 3;
+    let w = plan.open();
+    let ada = w.holder(1_000);
+    w.pay(Purpose::Buy(0), 490 * UNIT);
+    w.pay(Purpose::Buy(1), 490 * UNIT);
+    let order = w.fund.redeem(&ada, &(w.share.balance(&ada) / 2));
+    for _ in 0..4 {
+        w.pass(PERIOD);
+        w.price_period();
+    }
+    assert!(w.fund.note(&ada, &order).still_waiting > 0);
+    // The manager may sell to pay her, but not buy.
+    w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0) / 2);
+    let number = w.propose(Purpose::Buy(1), 10 * UNIT);
+    refused!(
+        w.fund.try_approve_payment(&w.roles.reviewer, &number),
+        RedeemersFirst
+    );
+    w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0));
+    w.pay(Purpose::Sell(1), w.book().units.get_unchecked(1));
+    w.pass(PERIOD);
+    w.price_period();
+    assert_eq!(w.fund.note(&ada, &order).still_waiting, 0);
+    w.fund.approve_payment(&w.roles.reviewer, &number);
+}

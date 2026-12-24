@@ -23,6 +23,9 @@ fn two_others_replace_a_lost_key_after_the_notice() {
     w.pass(1);
     w.fund.complete_key();
     assert_eq!(w.e.auths()[0].0, new, "the new key signs for itself");
+    let step = w.fund.trail(&new, &1).get_unchecked(0);
+    let before = Some(r.reviewer.clone());
+    assert_eq!(step.wallet, before, "the history names the earlier key");
 
     assert_eq!(w.fund.factsheet().roles.reviewer, new);
     w.close();
@@ -85,6 +88,7 @@ fn a_new_key_must_be_nobody_the_fund_knows() {
         &r.manager,
         &w.terms.desk,
         &w.payee,
+        &w.terms.fee_payee,
         &w.fund.address,
         &ada,
     ] {

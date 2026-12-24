@@ -49,7 +49,8 @@ pub enum Error {
     BadExpiry = 27,
     /// The reason is empty, or a text is longer than the fund keeps.
     BadText = 28,
-    /// The investor has asked again since, so this is about a request that is gone.
+    /// The investor has asked again since, or the agent has filed another report, so this is
+    /// about a request that is gone.
     RequestChanged = 29,
 
     // Dealing
@@ -91,6 +92,8 @@ pub enum Error {
     NavNotPositive = 47,
     /// The NAV being signed is not the one that is waiting.
     NavChanged = 48,
+    /// The price feed is silent, and this price is too far from the last one that counted.
+    TooFarFromLastPrice = 49,
 
     // Payments
     /// There is no payment with that number.
@@ -115,6 +118,8 @@ pub enum Error {
     OverHoldingLimit = 59,
     /// No money moves while a net asset value is waiting for approval.
     NavIsWaiting = 60,
+    /// A redemption is overdue, so the fund cannot invest before it is paid.
+    RedeemersFirst = 61,
 
     // Replacing a key
     /// The fund already knows this address, so it cannot take a role.
@@ -127,4 +132,10 @@ pub enum Error {
     NoticeNotOver = 73,
     /// The change being signed is not the one that is waiting.
     KeyChangeDiffers = 74,
+
+    // Leaving without anybody's help
+    /// This redemption has not waited long enough to be taken in kind.
+    StillInLine = 80,
+    /// Only a redemption that is not fully paid can be taken in kind.
+    NothingWaiting = 81,
 }

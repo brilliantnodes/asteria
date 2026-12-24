@@ -21,7 +21,8 @@ fn ask_screen_decide() {
     assert_eq!(file.lists, lists);
 
     let until = w.now() + 30 * DAY;
-    w.fund.decide(&w.roles.officer, &ada, &1, &true, &until);
+    w.fund
+        .decide(&w.roles.officer, &ada, &1, &w.print(9), &true, &until);
     let file = w.fund.wallet(&ada).unwrap();
     assert_eq!(file.standing, Standing::Approved);
     assert_eq!(file.valid_until, until);
@@ -39,7 +40,10 @@ fn only_the_officer_decides() {
     let until = w.now() + DAY;
     let r = &w.roles;
     for who in [&r.agent, &r.manager, &r.administrator, &r.reviewer, &ada] {
-        refused!(w.fund.try_decide(who, &ada, &1, &true, &until), NotOfficer);
+        refused!(
+            w.fund.try_decide(who, &ada, &1, &w.print(9), &true, &until),
+            NotOfficer
+        );
         let why = w.text("because");
         refused!(
             w.fund
@@ -58,9 +62,14 @@ fn a_role_needs_its_own_signature() {
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     w.e.set_auths(&[]);
     // Naming the officer without the officer's signature gets nowhere.
-    let attempt = w
-        .fund
-        .try_decide(&w.roles.officer, &ada, &1, &true, &(w.now() + 1));
+    let attempt = w.fund.try_decide(
+        &w.roles.officer,
+        &ada,
+        &1,
+        &w.print(9),
+        &true,
+        &(w.now() + 1),
+    );
     assert!(attempt.is_err());
     assert!(w.fund.try_close_period(&w.roles.administrator).is_err());
     assert!(w
@@ -92,12 +101,14 @@ fn the_officer_waits_for_the_agent_or_gives_a_reason() {
     let officer = &w.roles.officer;
     let until = w.now() + DAY;
     refused!(
-        w.fund.try_decide(officer, &ada, &1, &true, &until),
+        w.fund
+            .try_decide(officer, &ada, &1, &w.print(9), &true, &until),
         NothingAsked
     );
     w.fund.ask_screening(&ada, &w.text("Ada Example"));
     refused!(
-        w.fund.try_decide(officer, &ada, &1, &true, &until),
+        w.fund
+            .try_decide(officer, &ada, &1, &w.print(9), &true, &until),
         NotScreened
     );
     refused!(
@@ -320,7 +331,8 @@ fn nobody_can_change_their_name_after_being_screened() {
     let second = w.fund.ask_screening(&ada, &w.text("Listed Example"));
     assert_eq!((first, second), (1, 2));
     refused!(
-        w.fund.try_decide(officer, &ada, &first, &true, &until),
+        w.fund
+            .try_decide(officer, &ada, &first, &w.print(9), &true, &until),
         RequestChanged
     );
     refused!(
@@ -329,7 +341,8 @@ fn nobody_can_change_their_name_after_being_screened() {
         RequestChanged
     );
     refused!(
-        w.fund.try_decide(officer, &ada, &second, &true, &until),
+        w.fund
+            .try_decide(officer, &ada, &second, &w.print(9), &true, &until),
         NotScreened
     );
 }
@@ -360,11 +373,13 @@ fn a_newer_list_means_a_new_screening() {
     w.fund.recommend(agent, &ada, &request, &w.print(9), &old);
     let new = w.post_lists();
     refused!(
-        w.fund.try_decide(officer, &ada, &request, &true, &until),
+        w.fund
+            .try_decide(officer, &ada, &request, &w.print(9), &true, &until),
         ListsNotCurrent
     );
     w.fund.recommend(agent, &ada, &request, &w.print(9), &new);
-    w.fund.decide(officer, &ada, &request, &true, &until);
+    w.fund
+        .decide(officer, &ada, &request, &w.print(9), &true, &until);
 }
 
 #[test]
@@ -397,4 +412,94 @@ fn texts_have_a_limit() {
             .try_propose_payment(manager, &fee, &UNIT, &w.text(&long)),
         BadText
     );
+}
+
+#[test]
+fn the_officer_signs_one_report_only() {
+    let w = World::new();
+    let (ada, r) = (w.stranger(100), &w.roles);
+    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let lists = w.post_lists();
+    w.fund
+        .recommend(&r.agent, &ada, &request, &w.print(9), &lists);
+    // The agent files another report just before the officer signs the first.
+    w.fund
+        .recommend(&r.agent, &ada, &request, &w.print(8), &lists);
+    let until = w.now() + DAY;
+    let decide = |print| {
+        w.fund
+            .try_decide(&r.officer, &ada, &request, &w.print(print), &true, &until)
+    };
+    refused!(decide(9), RequestChanged);
+    assert!(decide(8).is_ok());
+}
+
+#[test]
+fn a_new_request_starts_without_the_old_report() {
+    let w = World::new();
+    let ada = w.investor(100);
+    assert!(w.fund.wallet(&ada).unwrap().evidence.is_some());
+    w.fund.ask_screening(&ada, &w.text("Ada Byron"));
+    let file = w.fund.wallet(&ada).unwrap();
+    assert_eq!(file.evidence, None);
+    assert_eq!(file.lists.len(), 0);
+}
+
+#[test]
+fn an_ended_approval_leaves_only_the_way_out() {
+    let w = World::new();
+    let ada = w.holder(100);
+    let ben = w.holder(100);
+    let (officer, half) = (&w.roles.officer, w.share.balance(&ada) / 2);
+    for who in [&ada, &ben, &w.roles.manager, &w.roles.agent] {
+        refused!(w.fund.try_end_approval(who, &ada), NotOfficer);
+    }
+    w.fund.end_approval(officer, &ada);
+    refused!(w.fund.try_end_approval(officer, &ada), ApprovalExpired);
+    refused!(w.fund.try_subscribe(&ada, &(20 * UNIT)), ApprovalExpired);
+    // Stellar itself refuses to move shares to her or from her.
+    assert!(w.share.try_transfer(&ben, &ada, &UNIT).is_err());
+    assert!(w.share.try_transfer(&ada, &ben, &UNIT).is_err());
+
+    // She can still hand her shares in, take them back, and be paid.
+    let first = w.fund.redeem(&ada, &half);
+    w.fund.cancel(&ada, &first);
+    assert_eq!(w.share.balance(&ada), 2 * half);
+    let order = w.fund.redeem(&ada, &half);
+    w.price_period();
+    assert!(w.fund.collect(&ada, &order) > 0);
+    assert!(w.share.try_transfer(&ben, &ada, &UNIT).is_err());
+
+    // A new screening opens the wallet again.
+    let request = w.fund.ask_screening(&ada, &w.text("Ada Example"));
+    let (until, why) = (w.now() + DAY, w.text("Seen in person"));
+    w.fund
+        .decide_unscreened(officer, &ada, &request, &true, &until, &why);
+    w.share.transfer(&ben, &ada, &UNIT);
+}
+
+#[test]
+fn anyone_may_lock_a_wallet_whose_time_is_up() {
+    let w = World::new();
+    let ada = w.holder(100);
+    let ben = w.investor(100);
+    w.pass(365 * DAY - 1);
+    refused!(w.fund.try_end_approval(&ben, &ada), NotOfficer);
+    w.pass(1);
+    w.fund.end_approval(&ben, &ada);
+    refused!(w.fund.try_end_approval(&ben, &ada), ApprovalExpired);
+    let last = w.fund.trail(&ben, &1).last().unwrap();
+    assert_eq!(last.what, Symbol::new(&w.e, "approval_ended"));
+}
+
+#[test]
+fn shares_bought_in_time_arrive_after_the_end() {
+    let w = World::new();
+    let ada = w.investor(100);
+    let order = w.fund.subscribe(&ada, &(100 * UNIT));
+    w.fund.end_approval(&w.roles.officer, &ada);
+    w.price_period();
+    let shares = w.fund.collect(&ada, &order);
+    assert_eq!(w.share.balance(&ada), shares);
+    assert!(w.share.try_transfer(&ada, &w.fund.address, &1).is_err());
 }

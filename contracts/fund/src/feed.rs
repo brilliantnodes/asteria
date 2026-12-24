@@ -55,9 +55,9 @@ pub fn trust(book: &mut Book, asset: u32, price: i128) {
 /// feed is missing, the others cannot move the price far without it: it has to stay near the
 /// one the fund remembers, as when all of them are silent.
 ///
-/// The fund remembers a new price without a signature only if it can hardly be wrong: two feeds
-/// agree on it, or the only feed there is has moved a little. One wrong number, heard at the
-/// right moment, must not make it refuse honest prices later.
+/// The fund remembers a new price without a signature only if it is likely to be right: all of
+/// an asset's feeds agree on it, or the only feed there is has moved a little. A number that is
+/// far off, heard at the wrong moment, must not make it refuse honest prices later.
 fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>, Vec<i128>) {
     let AssetTerms {
         symbol, mut others, ..

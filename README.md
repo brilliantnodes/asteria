@@ -250,11 +250,18 @@ unless somebody pays for more time, so `npm run keep-alive` pays for almost half
 - The fund counts that day from the moment it first hears the price. If nobody makes it listen between two
   prices, a feed that stopped weeks ago looks alive once.
 - While one of the euro's two feeds is silent, the other one can move the price by up to 10% with each NAV, and the
-  officer does not have to sign. For the very first trade one feed is enough.
+  officer does not have to sign. This holds only while the fund owns euro, because a NAV remembers no price for
+  an asset that the fund does not hold. For the very first trade one feed is enough.
 - If the market moves by more than 10% while a feed is silent, the fund accepts no honest price until the feed returns.
   Otherwise three people could walk the price anywhere. Investors can still take back an order that was not
-  priced, or leave in kind. The 10% counts from the last live price that both feeds agreed on or that the
-  fund used in a NAV or a trade. Gold has one feed, so a jump of more than 10% counts only once it was used.
+  priced, or leave in kind. The 10% counts from the last live price that both feeds agreed on or that a NAV
+  used. A trade sets it too, but not while one of two feeds is silent. Gold has one feed, so a jump of more
+  than 10% counts only once a NAV or a trade used it.
+- One wrong gold price can have the same effect. If the feed once reports a price between 9.1% and 10% too low while
+  the fund listens, the fund remembers it. Should the feed then fall silent before the next NAV or
+  trade, honest prices are refused until it returns.
+- A feed that fails does not stop the fund, but one that uses up all the computing a transaction may do
+  stops every NAV and trade until it is repaired. Leaving in kind still works, because it asks no feed.
 - The limit on trading costs compares each trade with the feeds. A manager and a reviewer who can also push the only
   feed that is left could buy high and sell low without reaching it.
 - Nobody who has held a role in a fund can be given another one, so that no one signs twice. The contract

@@ -7,6 +7,8 @@ Investors find out later. Asteria is an investment fund whose rules are a Stella
 Every price needs two people, every payment needs two people, and only wallets that a compliance
 officer approved can hold a share. The ledger refuses anything else, and keeps the refusal.
 
+<img src="docs/refused.png" width="718" alt="A payment to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
+
 Everything here runs on Stellar's test network with money that is worth nothing.
 
 ## Who it is for
@@ -15,6 +17,19 @@ Everything here runs on Stellar's test network with money that is worth nothing.
 - **Fund administrators and compliance officers**, who sign with their own key instead of being
   copied on an email.
 - **Investors**, who can check the price, the cash and every refused attempt themselves.
+
+## Why it matters
+
+- **Funds fail because of how they are run, more than because of markets.** Research on hedge funds found
+  that operational risk explains failure better than financial risk
+  ([Financial Analysts Journal, 2009](https://rpc.cfainstitute.org/research/financial-analysts-journal/2009/estimating-operational-risk-for-hedge-funds-the-score)).
+  An earlier count of 100 failures put half of them down to operations alone, and most of those involved
+  false valuations, misused money or unauthorised trades
+  ([Capco, 2003](https://hedgeweek.com/news/study-shows-operational-risk-key-factor-hedge-fund-failures)).
+- **Funds are already moving to Stellar.** Tokenized real-world assets there grew from $0.9 billion at the
+  end of 2025 to $4.0 billion in August 2026
+  ([Cointelegraph](https://cointelegraph.com/news/stellar-tokenized-rwa-market-nears-4b-after-fourfold-2026-growth)).
+  Asteria adds what a small manager lacks: a second person that the manager cannot skip.
 
 ## How to run
 
@@ -62,7 +77,9 @@ Sign from the right seat and it works. Sign from the wrong seat and the ledger r
 - **A history that shows gaps.** Every step is chained to the one before, so a missing or changed
   step shows.
 
-These numbers are the demo fund's own terms. Each fund sets its own when it opens.
+These numbers are the demo fund's own terms. Each fund sets its own when it opens. The demo fund may
+close a period at once, so that nobody has to wait. A real fund sets a minimum, because rushing
+through periods would get around the gate.
 
 ## What it uses from Stellar
 
@@ -70,8 +87,8 @@ These numbers are the demo fund's own terms. Each fund sets its own when it open
    transfer to a wallet nobody approved, even when the fund's contract is not involved.
 2. **Money comes in as a Stellar dollar**: a test dollar in the demo, or Circle's testnet USDC.
 3. **Reflector** checks the proposed prices of gold and euro inside the contract.
-4. **The agent has a smart account** that the officer owns. Its key can only recommend, and the officer
-   can switch it off at once.
+4. **The agent has a smart account** that the officer owns. Its key can post the fingerprints of the
+   lists and recommend, nothing else, and the officer can switch it off at once.
 5. **Buying is one transaction**: the money leaves and the asset arrives together, or neither does.
 6. **Many funds from one deployment**: the registry opens each fund as its own contract. Nobody
    owns the registry.
@@ -100,9 +117,14 @@ A complete demo run is in [`CC2S34Y7GPA3VOXM4OOKCVKFYKFARQYZ6RHNZA7RHZTJKQBE2FBX
 | **Refused:** a gold price 5% away from Reflector | [`df18fdc0…`](https://stellar.expert/explorer/testnet/tx/df18fdc0de770e28a6e4ab2c5d15a79c726c3848ea3a786e983728e55f2be0d8) |
 | The reviewer approves the price of period 2 | [`14744f88…`](https://stellar.expert/explorer/testnet/tx/14744f8846734e155b2bcd24795d0df819c3e0b63020292942b26b80091c2ae8) |
 
+A second fund, [`CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV`](https://stellar.expert/explorer/testnet/contract/CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV),
+has been through eight periods with three investors. Its terms hold every period open for at least five
+minutes. The web page's start page links to it, and `npm run long-run` runs another in about an hour.
+
 The hash of the code every fund runs is `84a2a66f694d6d33de9745f4acb631d8ba4213fa83b129dfcb519c9af0c446cb`.
-Build the contracts as described below, and `sha256sum target/wasm32v1-none/release/fund.wasm` gives
-the same hash: the code here is the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
+Build the contracts as described below, and `npm run check-code` compares your build of all six
+contracts with the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
+The web page asks the ledger the same question, and shows no contract that runs other code.
 In the same way, `sha256sum app/lists/ofac.json` gives the fingerprint that the agent posts for that list.
 All addresses and hashes are in [`app/deployment.json`](app/deployment.json).
 
@@ -116,10 +138,12 @@ stellar contract build --optimize
 cargo test
 (cd agent && stellar contract build --optimize && cargo test)
 npm test
+npm run check-code
 ```
 
 Build first: some tests run the compiled contracts. The tests include 8,000 random calls, after
-which the fund's books must still equal what it holds.
+which the fund's books must still equal what it holds. GitHub does all of this on every change, on a
+clean machine.
 
 `npm run deploy` puts new shared contracts on the test network and rewrites
 `app/deployment.json`. It is needed only after Stellar resets the test network.
@@ -133,9 +157,11 @@ which the fund's books must still equal what it holds.
 | `contracts/test-desk`, `test-feed`, `witness` | helpers for the test network and the tests |
 | `agent` | the agent's smart account and the rule that it can only recommend |
 | `packages/fund-terms` | the terms and roles that the fund and the registry share |
-| `app/demo.js`, `app/lib` | the demo, and the code it shares with the web page |
+| `app/demo.js`, `app/long-run.js` | the demo, and the run through eight periods |
+| `app/lib` | the code they share with the web page |
 | `app/page` | the web page |
 | `app/lists`, `app/update-lists.js` | the sanctions lists, and how they are fetched |
+| `docs` | the picture on this page |
 
 ## What it does not do
 
@@ -144,12 +170,15 @@ which the fund's books must still equal what it holds.
   fetches the newest. A third, short list of made-up names lets you see a match on the web page
   without naming a real person.
 - The name check compares letters. It holds up some people with common names, which is why a person
-  decides, and it can miss a spelling that is very different.
+  decides, and it can miss a spelling that is very different. A name that is not in Latin letters
+  cannot be compared, so the agent never recommends it.
 - OFAC lists crypto wallets, but none on Stellar so far, so today only names can match.
 - It counts one dollar token as one US dollar.
 - Names given for screening are public. Use a reference, not a legal name.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.
+- After a role changes hands, the web page no longer finds the steps of the person before, and says
+  that the history is not complete. Those steps stay on the ledger, under the earlier address.
 - The web page's wallet button is written for Varial (formerly Freighter). It has been tested with a
   stand-in for the wallet, not yet with the real extension.
 

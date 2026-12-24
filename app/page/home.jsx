@@ -45,6 +45,7 @@ export function Home() {
         <dl class="checks">
           <div><dt>Registry that opens the funds</dt><dd><a href={contractPage(deployment.registry)} target="_blank" rel="noreferrer">{short(deployment.registry)}</a>, with no owner</dd></div>
           <div><dt>Code every fund runs</dt><dd><code>{deployment.code.fund}</code></dd></div>
+          <div><dt>A fund with eight periods behind it</dt><dd><a href={`#/fund/${example.history}`}>{short(example.history)}</a>, open to read</dd></div>
           <div><dt>Live prices</dt><dd><a href={contractPage(deployment.feed)} target="_blank" rel="noreferrer">Reflector</a>, gold and euro</dd></div>
         </dl>
         <p class="small">Everything here runs on a test network with money that is worth nothing. It is not an

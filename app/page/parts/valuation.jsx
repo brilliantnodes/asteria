@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { feedPrice } from "../../lib/network.js";
+import { freshPrices } from "../../lib/network.js";
 import { dollars, feedDollars, units, when } from "../format.js";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -29,9 +29,7 @@ function Proposal({ desk, terms, book, period, latest }) {
   const [feed, setFeed] = useState(null);
   const [off, setOff] = useState(0);
   useEffect(() => {
-    // A feed that does not answer counts as silent, here as in the fund.
-    Promise.all(terms.assets.map(({ symbol }) => feedPrice(terms.feed, symbol).catch(() => null)))
-      .then(setFeed);
+    freshPrices(terms.feed, terms.assets.map(({ symbol }) => symbol), terms.price_max_age).then(setFeed);
   }, [period]);
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
   // Without a live price the administrator starts from the latest one the fund knows.
@@ -69,15 +67,23 @@ function Proposal({ desk, terms, book, period, latest }) {
 
 function WaitingNav({ desk, view }) {
   const { house, people } = desk;
-  const { waitingNav: nav, roles } = view;
+  const { waitingNav: nav, roles, terms } = view;
+  // The fund asks the feed again at every signature, so the page keeps asking too: the feed can
+  // fall silent, or come back, while a NAV waits.
+  const [silent, setSilent] = useState(nav.feed_silent);
+  useEffect(() => {
+    const held = nav.lines.filter((line) => line.units > 0n).map(({ symbol }) => symbol);
+    freshPrices(terms.feed, held, terms.price_max_age)
+      .then((found) => setSilent(found.includes(null)), () => {});
+  }, [view]);
   return (
     <>
       <NavTable nav={nav} />
       <Signed role="administrator" address={roles.administrator} note={`proposed ${when(nav.proposed_at)}`} />
-      {nav.feed_silent && !nav.officer_confirmed && (
+      {silent && !nav.officer_confirmed && (
         <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
           act={(person) => house.attempt(person, "confirm_without_feed", { officer: person.address, nav: nav.nav })}>
-          <p>The price feed was silent, so this NAV needs a third signature.</p>
+          <p>The price feed is silent, so this NAV needs a third signature.</p>
         </SignLine>
       )}
       <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"

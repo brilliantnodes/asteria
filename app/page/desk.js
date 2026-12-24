@@ -38,7 +38,8 @@ export function useDesk(address) {
       contract.current = await LiveContract.at(address, deployment.code.fund);
     }
     const seen = await readFund(contract.current, investor?.address);
-    setView(seen);
+    // Two readings can overlap. The one that saw less of the fund's history is the older one.
+    setView((shown) => (shown && shown.book.steps > seen.book.steps ? shown : seen));
     return seen;
   }, [address]);
 
@@ -51,6 +52,9 @@ export function useDesk(address) {
         setPeople(kept.house.people);
         setLists(kept.lists);
         setLog(kept.log);
+        // The agent account remembers whether the officer switched the agent off.
+        const appointment = await kept.house.account.read("appointment", { fund: address });
+        setAgentOff(!appointment);
       }
       const seen = await refresh(kept?.house.people.investor);
       placesSeen.current = seen.book.steps;

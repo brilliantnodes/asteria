@@ -79,8 +79,9 @@ function inTurn(who, task) {
   return turn;
 }
 
+const VALID_FOR = 120; // seconds in which the ledger may still take a transaction
 const builder = (account) =>
-  new TransactionBuilder(account, { fee: "1000000", networkPassphrase: NETWORK }).setTimeout(120);
+  new TransactionBuilder(account, { fee: "1000000", networkPassphrase: NETWORK }).setTimeout(VALID_FOR);
 
 // The network's nodes are not always equally up to date, and an old account number makes a
 // transaction fail. So the last number that reached the ledger is remembered here.
@@ -107,7 +108,9 @@ async function send(who, transaction, alsoSigning = []) {
   if (sent.status === "ERROR") {
     throw new Error(`Stellar would not take the transaction: ${sent.errorResult?.toXDR("base64")}`);
   }
-  for (let i = 0; i < 90; i++) {
+  // Giving up any sooner would invite a second try while the first can still go through.
+  const giveUpAt = Date.now() + (VALID_FOR + 15) * 1000;
+  for (let i = 0; Date.now() < giveUpAt; i++) {
     // A node can lose a transaction it accepted. Sending the same one again is harmless:
     // it has the same hash, so the ledger takes it only once.
     if (i % 12 === 11) await node.sendTransaction(signed).catch(() => {});
@@ -120,7 +123,7 @@ async function send(who, transaction, alsoSigning = []) {
     }
     await sleep(700);
   }
-  throw new Error(`No answer from the ledger for transaction ${sent.hash}`);
+  throw new Error(`No answer from the ledger. Before you try again, see whether it went through: ${transactionPage(sent.hash)}`);
 }
 
 const isContractCall = (operation) => operation.body.type === "invokeHostFunction";
@@ -211,12 +214,28 @@ export async function feedPrice(feed, symbol) {
   return scValToNative(await readRaw(feed, "lastprice", asset)) ?? null;
 }
 
-/** The latest price of every asset in a deployment. Says so if the feed has none. */
-export const livePrices = ({ feed, assets }) => Promise.all(assets.map(async ({ name, symbol }) => {
-  const found = await feedPrice(feed, symbol);
-  if (!found) throw new Error(`Reflector has no price for ${name.toLowerCase()} at the moment. Try again later.`);
-  return found.price;
-}));
+/** Whether a feed's answer counts at this moment, by the same rule as in the fund. */
+export const isFresh = (found, maxAge, now) =>
+  Boolean(found) && Number(found.timestamp) + Number(maxAge) >= now;
+
+/** The latest price of each symbol, or null where the feed is silent or its answer is too old. */
+export async function freshPrices(feed, symbols, maxAge) {
+  const now = Number((await ask(() => node.getLatestLedger())).closeTime);
+  return Promise.all(symbols.map(async (symbol) => {
+    const found = await feedPrice(feed, symbol).catch(() => null);
+    return isFresh(found, maxAge, now) ? found : null;
+  }));
+}
+
+/** The latest price of every asset in a deployment. Says so if one is missing or too old. */
+export async function livePrices({ feed, assets }, maxAge) {
+  const found = await freshPrices(feed, assets.map(({ symbol }) => symbol), maxAge);
+  const missing = assets.find((_, i) => !found[i]);
+  if (missing) {
+    throw new Error(`Reflector has no fresh price for ${missing.name.toLowerCase()} at the moment, and the fund does not invest without one. Try again later.`);
+  }
+  return found.map(({ price }) => price);
+}
 
 /** A map keyed by addresses, in the byte order that Stellar insists on. */
 export const byAddress = (entries) => new Map(entries.sort(([a], [b]) => {

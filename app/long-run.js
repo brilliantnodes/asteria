@@ -2,7 +2,7 @@
 // history to read on the web page. The contract itself holds every period open for five
 // minutes, so this takes about an hour. The keys are gone when it ends.
 import { readFileSync } from "node:fs";
-import { openHouse } from "./lib/house.js";
+import { openHouse, PRICE_MAX_AGE } from "./lib/house.js";
 import { loadLists } from "./lib/lists.js";
 import { contractPage, livePrices, UNIT } from "./lib/network.js";
 import { screen } from "./lib/screening.js";
@@ -70,7 +70,7 @@ async function closeAndPrice() {
   await does("the administrator closes the period", administrator, "close_period",
     { caller: administrator.address });
   const { nav } = await does("the administrator proposes the NAV", administrator, "propose_nav",
-    { administrator: administrator.address, prices: await livePrices(deployment) });
+    { administrator: administrator.address, prices: await livePrices(deployment, PRICE_MAX_AGE) });
   const { share_price: price } = await does("the reviewer approves it", reviewer, "approve_nav",
     { reviewer: reviewer.address, nav });
   say(`a share is worth ${units(price)} dollars`);

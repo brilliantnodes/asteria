@@ -3,7 +3,7 @@
 // transaction, including the calls that are refused.
 import { readFileSync } from "node:fs";
 import { isComplete, readHistory } from "./lib/history.js";
-import { openHouse } from "./lib/house.js";
+import { openHouse, PRICE_MAX_AGE } from "./lib/house.js";
 import { loadLists, sizeOf } from "./lib/lists.js";
 import {
   act, contractPage, livePrices, Operation, refusedPayment, transactionPage, UNIT,
@@ -20,6 +20,9 @@ const refused = (text, why, hash) => {
   refusals += 1;
   console.log(`  refused  ${text}\n           ${why}${hash ? `\n           ${transactionPage(hash)}` : ""}`);
 };
+
+// The demo invests, so it needs live prices. Better to know now than halfway through.
+await livePrices(deployment, PRICE_MAX_AGE);
 
 title("Opening the fund");
 const house = await openHouse(deployment, {
@@ -88,7 +91,7 @@ const [adaOrder, benOrder] = await Promise.all([[Ada, 600n], [Ben, 400n]].map(([
 async function closeAndPrice({ tryCheating = false } = {}) {
   await does("the administrator closes the period", administrator, "close_period",
     { caller: administrator.address });
-  const prices = await livePrices(deployment);
+  const prices = await livePrices(deployment, PRICE_MAX_AGE);
   const proposal = (list) => ({ administrator: administrator.address, prices: list });
   if (tryCheating) {
     await cannot("a gold price 5% above Reflector", administrator, "propose_nav",

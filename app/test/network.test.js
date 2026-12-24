@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ask } from "../lib/network.js";
+import { ask, isFresh } from "../lib/network.js";
 
 test("a busy node is asked again", async () => {
   let asked = 0;
@@ -12,4 +12,11 @@ test("a busy node is asked again", async () => {
   });
   assert.equal(answer, "ready");
   assert.equal(asked, 3);
+});
+
+test("a price counts only while it is recent, by the same rule as in the fund", () => {
+  const found = { price: 1n, timestamp: 1_000n };
+  assert.equal(isFresh(found, 900n, 1_900), true);
+  assert.equal(isFresh(found, 900n, 1_901), false);
+  assert.equal(isFresh(null, 900n, 1_000), false);
 });

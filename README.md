@@ -174,6 +174,13 @@ clean machine.
   cannot be compared, so the agent never recommends it.
 - OFAC lists crypto wallets, but none on Stellar so far, so today only names can match.
 - It counts one dollar token as one US dollar.
+- Nobody can take the money alone, but an investor can be kept waiting for it. Paying people out needs
+  cash, and only the manager can propose a sale. If the manager never sells, or the price feed stops for
+  good, a redemption can wait without end.
+- The fund checks how old a price from the feed is, not whether it moves. On 23 and 24 December 2026
+  Reflector's test feed repeated one gold price for more than twenty hours, each time as if it were new.
+- A wallet whose approval has run out cannot put money in, but another approved wallet can still send it
+  shares.
 - Names given for screening are public. Use a reference, not a legal name.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.

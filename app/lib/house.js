@@ -12,6 +12,8 @@ import {
 export const SEATS = ["manager", "administrator", "reviewer", "officer", "agent"];
 const OTHERS = ["issuer", "company", "auditor"];
 const DAY = 86_400n;
+/** A feed price older than this many seconds does not count. */
+export const PRICE_MAX_AGE = 900n;
 const LEDGERS_IN_A_DAY = 17_280;
 
 const termsFor = (deployment, { name, currency, share, people, terms }) => ({
@@ -29,7 +31,7 @@ const termsFor = (deployment, { name, currency, share, people, terms }) => ({
   period: 600n,
   min_period: 0n, // practice cannot wait; a real fund would
   tolerance_bps: 100,
-  price_max_age: 900n,
+  price_max_age: PRICE_MAX_AGE,
   gate_bps: 1000,
   gate_floor: 10n * UNIT,
   gate_max_wait: 12,

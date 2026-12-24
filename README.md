@@ -175,8 +175,8 @@ npm run check-lists
 ```
 
 Build first: some tests run the compiled contracts. The tests include 8,000 random calls, after
-which the fund's books must still equal what it holds. GitHub does all of this on every change, on a
-clean machine.
+which the fund's books must still equal what it holds. GitHub builds and tests everything on every change,
+on a clean machine, and compares the contracts with the ledger.
 
 `npm run deploy` puts new shared contracts on the test network and rewrites
 `app/deployment.json`. It is needed only after Stellar resets the test network.

@@ -1,6 +1,6 @@
 {
   "name": "asteria",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -17,6 +17,7 @@
     "check-code": "node app/check-code.js",
     "check-lists": "node app/check-lists.js",
     "check-fund": "node app/check-fund.js",
+    "listen": "node app/listen.js",
     "keep-alive": "node app/keep-alive.js",
     "deploy": "node app/deploy.js && node app/keep-alive.js"
   },

@@ -1,6 +1,6 @@
 //! Opening a fund: checking the terms, and testing that the share asset really does
 //! refuse wallets nobody approved.
-use soroban_sdk::{token::StellarAssetClient, BytesN, Env, Vec};
+use soroban_sdk::{token::StellarAssetClient, BytesN, Env, Executable, Vec};
 
 use crate::dealing;
 use crate::errors::Error;
@@ -47,11 +47,12 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     take_over_share(e, &terms)?;
 
     let (mut units, mut seen) = (Vec::new(e), Vec::new(e));
-    for _ in terms.assets.iter() {
+    for asset in terms.assets.iter() {
         units.push_back(0);
+        let never = Heard { price: 0, since: 0 };
+        let feeds = 1 + asset.others.len();
         seen.push_back(Seen {
-            price: 0,
-            since: 0,
+            heard: Vec::from_iter(e, (0..feeds).map(|_| never.clone())),
             trusted: 0,
         });
     }
@@ -127,11 +128,17 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
 
 /// Checks that the fund administers its share asset, and tries the lock both ways.
 ///
+/// The share has to be Stellar's own asset contract. Any other could answer these questions
+/// well and still hand out shares as it likes.
+///
 /// A new address must start locked, which is how Stellar treats an asset whose issuer
 /// requires authorization. And the lock must close again after it was opened, or the
 /// officer could never freeze anyone.
 fn take_over_share(e: &Env, terms: &Terms) -> Result<(), Error> {
     let fund = e.current_contract_address();
+    if terms.share.executable() != Some(Executable::StellarAsset) {
+        return Err(Error::ShareNotRestricted);
+    }
     let share = StellarAssetClient::new(e, &terms.share);
     if share.admin() != fund {
         return Err(Error::ShareNotOurs);

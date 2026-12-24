@@ -1,7 +1,8 @@
 use soroban_sdk::{
+    contract, contractimpl,
     testutils::{Address as _, IssuerFlags},
     token::StellarAssetClient,
-    vec, Address,
+    vec, Address, Env,
 };
 
 use super::*;
@@ -58,8 +59,39 @@ fn a_share_asset_that_anyone_could_hold_is_refused() {
     assert!(!share_with(Some(IssuerFlags::RevocableFlag)), "no lock");
 }
 
+/// Says that it is locked and that the fund is in charge, and keeps its own rules.
+#[contract]
+struct FakeShare;
+
+#[contractimpl]
+impl FakeShare {
+    pub fn set_admin(e: Env, admin: Address) {
+        e.storage().instance().set(&0, &admin);
+    }
+
+    pub fn admin(e: Env) -> Address {
+        e.storage().instance().get(&0).unwrap()
+    }
+
+    pub fn set_authorized(e: Env, wallet: Address, authorized: bool) {
+        e.storage().instance().set(&wallet, &authorized);
+    }
+
+    pub fn authorized(e: Env, wallet: Address) -> bool {
+        e.storage().instance().get(&wallet).unwrap_or(false)
+    }
+}
+
 #[test]
-#[should_panic(expected = "Error(Contract, #13)")]
+#[should_panic(expected = "Error(Contract, #16)")]
+fn a_share_with_code_of_its_own_is_refused() {
+    let mut plan = plan();
+    plan.terms.share = plan.e.register(FakeShare, ());
+    plan.open();
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #17)")]
 fn the_fund_must_be_in_charge_of_its_shares() {
     let Plan {
         e, terms, roles, ..

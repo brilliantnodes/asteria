@@ -10,10 +10,7 @@ const { Spec } = contract;
 const textOf = (xdrString) => new TextDecoder().decode(xdrString.bytes);
 const plain = (value) => (value?.unwrap ? value.unwrap() : value);
 
-/**
- * What Stellar's own asset contract means when it refuses. The fund has refusals with these
- * numbers too, but only while it opens. In every later call they come from an asset.
- */
+/** What Stellar's own asset contract means when it refuses. The fund leaves these numbers free. */
 const TOKEN_REFUSALS = {
   10: "The wallet does not have that much.",
   11: "This wallet may not hold the asset at the moment.",

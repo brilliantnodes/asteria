@@ -1,7 +1,7 @@
 //! The limit on the agent's key: it may recommend, and nothing else.
 //!
 //! This is a policy for OpenZeppelin's smart accounts. The account asks it about every call
-//! the agent's key wants to sign. It lets two of the fund's functions through and refuses
+//! the agent's key wants to sign. It lets three of the fund's functions through and refuses
 //! the rest. The rule it is attached to already names the one fund.
 #![no_std]
 use soroban_sdk::{
@@ -13,8 +13,9 @@ use stellar_accounts::{
     smart_account::{ContextRule, ContextRuleType, Signer},
 };
 
-/// The only functions the agent may call.
-pub const ALLOWED: [&str; 2] = ["recommend", "post_list"];
+/// The only functions the agent may call. With the last one a new agent takes its seat, after
+/// two role holders have named it and the notice is over.
+pub const ALLOWED: [&str; 3] = ["recommend", "post_list", "complete_key"];
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]

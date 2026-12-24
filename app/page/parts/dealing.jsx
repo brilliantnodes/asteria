@@ -76,6 +76,8 @@ function Orders({ desk, terms, open, notes, showNote }) {
   const now = useClock();
   if (notes.length === 0) return <p class="small">No orders yet.</p>;
   const order = (note) => ({ investor: note.investor, order: note.number });
+  const nameOf = (token) =>
+    deployment.assets.find((asset) => asset.token === token)?.name.toLowerCase() ?? "dollars";
   const leaving = notes.map((note) => leavesAt(note, terms)).filter(Boolean);
   const leave = async (note) => {
     const { investor } = people;
@@ -116,6 +118,12 @@ function Orders({ desk, terms, open, notes, showNote }) {
                     Cancel
                   </button>
                 )}
+                {note.order.left.map(({ token }) => (
+                  <button key={token} type="button" disabled={Boolean(desk.busy)} onClick={() =>
+                    desk.run("order", "company", () => house.attempt(people.company, "collect_left", { ...order(note), token }))}>
+                    Collect the {nameOf(token)} left behind
+                  </button>
+                ))}
                 {leavesAt(note, terms) && (
                   <button type="button" class="quiet" disabled={Boolean(desk.busy) || now < leavesAt(note, terms)}
                     onClick={() => desk.run("order", "investor", () => leave(note))}>

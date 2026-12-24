@@ -75,6 +75,12 @@ fn owner() -> Owner {
 }
 
 impl Owner {
+    /// What this device hands over to join the account.
+    fn joining(&self, device: &Device) -> Approval {
+        let invitation = self.account.invitation().to_array();
+        device.sign(&self.e, &invitation, RECOGNISED, "webauthn.get")
+    }
+
     /// Whether the account lets a call through with this approval.
     fn opens(&self, approval: &Approval) -> Result<(), Result<Error, InvokeError>> {
         let payload = BytesN::from_array(&self.e, &CALL);
@@ -126,15 +132,22 @@ fn a_second_device_can_be_added_and_the_first_removed() {
     let o = owner();
     let laptop = Device::new(2);
     let (first, second) = (o.phone.key(&o.e), laptop.key(&o.e));
-    assert!(o.account.try_add_passkey(&second).is_err(), "nobody signed");
+    let joining = o.joining(&laptop);
+    assert!(
+        o.account.try_add_passkey(&joining).is_err(),
+        "nobody signed"
+    );
     o.e.mock_all_auths();
     assert_eq!(
         o.account.try_remove_passkey(&first),
         Err(Ok(Error::WrongNumberOfKeys))
     );
-    o.account.add_passkey(&second);
+    o.account.add_passkey(&joining);
     assert_eq!(o.e.auths()[0].0, o.account.address);
-    assert_eq!(o.account.try_add_passkey(&second), Err(Ok(Error::KnownKey)));
+    assert_eq!(
+        o.account.try_add_passkey(&joining),
+        Err(Ok(Error::KnownKey))
+    );
     o.account.remove_passkey(&first);
     assert_eq!(o.account.passkeys(), vec![&o.e, second]);
     let old = o.phone.sign(&o.e, &CALL, RECOGNISED, "webauthn.get");
@@ -148,11 +161,30 @@ fn an_account_has_at_most_five_passkeys() {
     let o = owner();
     o.e.mock_all_auths();
     for seed in 2..=5 {
-        o.account.add_passkey(&Device::new(seed).key(&o.e));
+        o.account.add_passkey(&o.joining(&Device::new(seed)));
     }
-    let sixth = Device::new(6).key(&o.e);
+    let sixth = o.joining(&Device::new(6));
     assert_eq!(
         o.account.try_add_passkey(&sixth),
         Err(Ok(Error::WrongNumberOfKeys))
     );
+}
+
+/// Otherwise a wrong key could be added, and the last one that works removed.
+#[test]
+fn a_new_device_must_show_that_it_can_sign() {
+    let o = owner();
+    o.e.mock_all_auths();
+    let laptop = Device::new(2);
+    let mut joining = o.joining(&laptop);
+    joining.key = BytesN::from_array(&o.e, &[0; 65]);
+    assert!(o.account.try_add_passkey(&joining).is_err(), "no such key");
+    joining.key = Device::new(3).key(&o.e);
+    assert!(o.account.try_add_passkey(&joining).is_err(), "another key");
+    let elsewhere = laptop.sign(&o.e, &CALL, RECOGNISED, "webauthn.get");
+    assert!(
+        o.account.try_add_passkey(&elsewhere).is_err(),
+        "not for this"
+    );
+    assert_eq!(o.account.passkeys().len(), 1);
 }

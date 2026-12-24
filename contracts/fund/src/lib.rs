@@ -86,7 +86,7 @@ impl Fund {
     }
 
     /// Ends a redemption that has waited too long, with an exact slice of everything the fund
-    /// holds. The investor signs alone. `without` names tokens the investor gives up.
+    /// holds. The investor signs alone. `without` names tokens to leave behind for now.
     pub fn leave_in_kind(
         e: Env,
         investor: Address,
@@ -94,6 +94,16 @@ impl Fund {
         without: Vec<Address>,
     ) -> Result<Slice, Error> {
         leaving::leave(&e, &investor, order, without)
+    }
+
+    /// Sends the investor a token they left behind. Anyone may call this.
+    pub fn collect_left(
+        e: Env,
+        investor: Address,
+        order: u32,
+        token: Address,
+    ) -> Result<i128, Error> {
+        leaving::collect_left(&e, &investor, order, &token)
     }
 
     // ---- The agent, which can only recommend ----
@@ -176,6 +186,14 @@ impl Fund {
     /// Signs exactly this NAV as third person, when the price feed was silent.
     pub fn confirm_without_feed(e: Env, officer: Address, nav: i128) -> Result<(), Error> {
         nav::confirm_without_feed(&e, &officer, nav)
+    }
+
+    // ---- The price feeds ----
+
+    /// Makes the fund ask its price feeds now, so that it notices when one has stopped moving.
+    /// Anyone may call this.
+    pub fn listen(e: Env) -> Vec<LivePrice> {
+        feed::listen(&e)
     }
 
     // ---- The administrator ----

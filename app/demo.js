@@ -17,6 +17,7 @@ const deployment = JSON.parse(readFileSync(new URL("./deployment.json", import.m
 const started = Date.now();
 let refusals = 0;
 const units = (n) => (Number(n) / 1e7).toLocaleString("en", { maximumFractionDigits: 4 });
+const feedPrice = ({ price }) => (price > 0n ? (Number(price) / 1e14).toFixed(4) : "silent");
 const title = (text) => console.log(`\n${text}`);
 const ok = (text, hash) => console.log(`  ok       ${text}${hash ? `\n           ${transactionPage(hash)}` : ""}`);
 const refused = (text, why, hash) => {
@@ -142,6 +143,8 @@ await act(Mallory, Operation.changeTrust({ asset: house.share }));
 await cannotSend("Ada sends shares to Mallory, whom nobody approved", Ada, Mallory);
 
 title("Investing");
+await does(([gold, euro]) => "anybody can make the fund ask its price feeds: "
+  + `gold ${feedPrice(gold)}, euro ${feedPrice(euro)}`, company, "listen", {});
 const propose = (memo, purpose, amount) => does(`the manager proposes: ${memo}`, manager,
   "propose_payment", { manager: manager.address, purpose, amount, memo });
 const countersign = (payment) => does(

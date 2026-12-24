@@ -614,6 +614,7 @@ fn is_unused(e: &Env, key: &Address) -> bool {
     let terms = store::terms(e);
     role_of(&store::roles(e), key).is_none()
         && store::wallet(e, key).is_none()
+        && !store::has_acted(e, key)
         && !is_paid(&terms, key)
         && *key != terms.desk
         && *key != e.current_contract_address()

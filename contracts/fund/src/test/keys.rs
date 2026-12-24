@@ -1,5 +1,5 @@
 use super::*;
-use crate::{refused, Role};
+use crate::{refused, Purpose, Role};
 
 #[test]
 fn two_others_replace_a_lost_key_after_the_notice() {
@@ -144,4 +144,28 @@ fn a_change_cannot_block_the_next_one_for_ever() {
     w.pass(1);
     refused!(w.fund.try_complete_key(), NoKeyChange);
     w.fund.propose_key(&r.officer, &Role::Reviewer, &second);
+}
+
+/// Whoever proposed something as manager must not sign for it later as reviewer.
+#[test]
+fn a_former_role_holder_never_gets_a_second_role() {
+    let w = World::new();
+    w.holder(1_000);
+    w.price_period();
+    let r = &w.roles;
+    let payment = w.propose(Purpose::Expense(w.payee.clone()), 9 * UNIT);
+    let new = Address::generate(&w.e);
+    w.fund.propose_key(&r.administrator, &Role::Manager, &new);
+    w.fund.approve_key(&r.officer, &Role::Manager, &new);
+    w.pass(30 * DAY);
+    w.fund.complete_key();
+    refused!(
+        w.fund
+            .try_propose_key(&r.administrator, &Role::Reviewer, &r.manager),
+        KeyInUse
+    );
+    refused!(
+        w.fund.try_approve_payment(&r.manager, &payment),
+        NotReviewer
+    );
 }

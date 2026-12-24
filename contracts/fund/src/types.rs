@@ -51,16 +51,33 @@ pub struct Book {
     pub seal: BytesN<32>,
 }
 
-/// What the fund remembers of an asset's price, to notice a feed that has stopped moving.
+/// What the fund remembers of an asset's price.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Seen {
-    /// The latest answer of the first feed.
-    pub price: i128,
-    /// When the fund first saw exactly this number.
-    pub since: u64,
+    /// The latest answer of each of its feeds, the first one first.
+    pub heard: Vec<Heard>,
     /// The latest price that counted. Zero until there is one.
     pub trusted: i128,
+}
+
+/// One feed's latest answer, to notice when it has stopped moving.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Heard {
+    pub price: i128,
+    /// When the fund first heard exactly this number.
+    pub since: u64,
+}
+
+/// What the feeds say about one asset at this moment.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LivePrice {
+    /// The price that counts, or zero if none does.
+    pub price: i128,
+    /// Each feed's own price, or zero if it is silent, too old or has stopped moving.
+    pub answers: Vec<i128>,
 }
 
 #[contracttype]
@@ -172,10 +189,20 @@ pub struct Order {
     pub period: u32,
     pub placed_at: u64,
     pub status: OrderStatus,
-    /// Shares or dollars collected so far.
+    /// Shares or dollars collected so far, or left behind for later.
     pub collected: i128,
     /// What the investor took in kind: one slice if the order ended that way, or none.
     pub in_kind: Vec<Slice>,
+    /// Parts of that slice that the investor left behind and may still collect.
+    pub left: Vec<Left>,
+}
+
+/// A token that waits in the contract for an investor who left the fund without it.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Left {
+    pub token: Address,
+    pub amount: i128,
 }
 
 /// One investor's exact part of what the fund holds.

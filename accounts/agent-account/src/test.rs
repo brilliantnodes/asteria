@@ -29,6 +29,9 @@ impl Fund {
     pub fn post_list(_e: Env, agent: Address) {
         agent.require_auth();
     }
+    pub fn complete_key(_e: Env, new_key: Address) {
+        new_key.require_auth();
+    }
     pub fn decide(_e: Env, officer: Address) {
         officer.require_auth();
     }
@@ -153,6 +156,8 @@ fn the_agent_recommends_and_can_do_nothing_else() {
     let rule = o.appoint();
     assert!(o.call(&o.fund, "recommend", &o.agent, rule));
     assert!(o.call(&o.fund, "post_list", &o.agent, rule));
+    // A new agent account signs this to take the seat that two others have given it.
+    assert!(o.call(&o.fund, "complete_key", &o.agent, rule));
     assert!(!o.call(&o.fund, "decide", &o.agent, rule));
 }
 

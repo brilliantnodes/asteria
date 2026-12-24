@@ -204,32 +204,97 @@ fn everyone_can_leave_in_kind() {
 }
 
 #[test]
-fn a_token_that_cannot_be_sent_is_left_behind() {
+fn a_token_that_cannot_be_sent_waits_for_the_investor() {
     let (w, leaver, _, order) = invested();
     w.pass(90 * DAY);
     let before = w.book();
-    let without = vec![&w.e, w.gold.address.clone()];
+    let gold = &w.gold.address;
+    let without = vec![&w.e, gold.clone()];
     let slice = w.fund.leave_in_kind(&leaver, &order, &without);
-    assert_eq!(slice.units.get_unchecked(0), 0);
+    let mine = slice.units.get_unchecked(0);
+    assert_eq!(mine, before.units.get_unchecked(0) / 4);
     assert_eq!(w.gold.balance(&leaver), 0);
-    assert_eq!(w.book().units.get(0), before.units.get(0));
     assert!(w.euro.balance(&leaver) > 0);
+    // It is no longer the fund's, so no price and no other investor counts on it.
+    let books = before.units.get_unchecked(0) - mine;
+    assert_eq!(w.book().units.get_unchecked(0), books);
+    assert_eq!(w.gold.balance(&w.fund.address), books + mine);
+    w.price_period();
+
+    // Anyone may send it on, once, and only to the investor.
+    assert_eq!(w.fund.collect_left(&leaver, &order, gold), mine);
+    assert_eq!(w.gold.balance(&leaver), mine);
+    let euro = &w.euro.address;
+    for token in [gold, euro] {
+        refused!(
+            w.fund.try_collect_left(&leaver, &order, token),
+            NothingToCollect
+        );
+    }
+    w.check_promises();
 }
 
 #[test]
-fn money_that_is_given_up_goes_back_to_the_fund() {
-    let (w, leaver, _, order) = invested();
+fn dollars_left_behind_wait_with_what_the_order_had_earned() {
+    let w = World::new();
+    let leaver = w.holder(1_000);
+    let order = w.fund.redeem(&leaver, &w.share.balance(&leaver));
     w.pass(PERIOD);
-    w.price_period();
+    w.price_period(); // the gate pays a tenth
     w.pass(60 * DAY);
     let before = w.book();
     let owed = w.fund.note(&leaver, &order).to_collect;
-    let without = vec![&w.e, w.dollar.address.clone()];
-    w.fund.leave_in_kind(&leaver, &order, &without);
+    let dollar = &w.dollar.address;
+    let without = vec![&w.e, dollar.clone()];
+    let slice = w.fund.leave_in_kind(&leaver, &order, &without);
+    assert!(owed > 0 && slice.cash > 0);
     assert_eq!(w.dollar.balance(&leaver), 0);
-    assert_eq!(w.book().cash, before.cash + owed);
+    assert_eq!(w.book().cash, before.cash - slice.cash);
     assert_eq!(w.book().owed, before.owed - owed);
-    assert!(w.gold.balance(&leaver) > 0);
+    let sent = w.fund.collect_left(&leaver, &order, dollar);
+    assert_eq!(sent, slice.cash + owed);
+    assert_eq!(w.dollar.balance(&leaver), sent);
+    w.check_promises();
+}
+
+#[test]
+fn a_frozen_wallet_waits_for_what_it_left_behind() {
+    let (w, leaver, _, order) = invested();
+    w.pass(90 * DAY);
+    let gold = &w.gold.address;
+    let without = vec![&w.e, gold.clone()];
+    w.fund.leave_in_kind(&leaver, &order, &without);
+    let officer = &w.roles.officer;
+    w.fund.freeze(officer, &leaver, &w.text("Under review"));
+    refused!(w.fund.try_collect_left(&leaver, &order, gold), WalletFrozen);
+    w.fund.unfreeze(officer, &leaver);
+    assert!(w.fund.collect_left(&leaver, &order, gold) > 0);
+}
+
+/// Someone who gives up a slice must not make the last crumb of a share worth all of it.
+/// The next investor would then pay in and get no share at all.
+#[test]
+fn leaving_tokens_behind_does_not_move_the_share_price() {
+    let w = World::new();
+    let mallory = w.holder(1_000);
+    let order = w.fund.redeem(&mallory, &(w.share.balance(&mallory) - UNIT));
+    for _ in 0..3 {
+        w.pass(PERIOD);
+        w.price_period();
+    }
+    let ada = w.investor(600);
+    let entry = w.fund.subscribe(&ada, &(600 * UNIT));
+    w.close();
+    let without = vec![&w.e, w.dollar.address.clone()];
+    w.fund.leave_in_kind(&mallory, &order, &without);
+    assert_eq!(w.book().shares, UNIT, "one share is left");
+
+    let prices = vec![&w.e, GOLD, EURO];
+    let nav = w.fund.propose_nav(&w.roles.administrator, &prices);
+    assert!(nav.share_price < 10 * UNIT, "{}", nav.share_price);
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
+    assert!(w.fund.collect(&ada, &entry) > 60 * UNIT);
+    w.check_promises();
 }
 
 #[test]
@@ -267,7 +332,7 @@ fn the_largest_slice_fits_in_one_transaction() {
     let used = w.e.cost_estimate().resources();
     std::println!("largest slice: {used:?}");
     assert!(slice.units.iter().all(|units| units > 0));
-    assert!(used.instructions < 40_000_000);
+    assert!(used.instructions < 40_000_000 && used.mem_bytes < 10_000_000);
     assert!(used.memory_read_entries + used.write_entries < 80);
     assert!(used.write_entries < 40 && used.write_bytes < 40_000);
 }

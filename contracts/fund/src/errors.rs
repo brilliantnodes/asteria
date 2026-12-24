@@ -20,15 +20,15 @@ pub enum Error {
     /// Only certain role holders can do this, and never for their own role.
     NotARoleHolder = 6,
 
-    // Opening the fund
+    // Opening the fund. Ten to thirteen stay free: Stellar's own assets refuse with those.
     /// The terms do not make a sound fund.
-    BadTerms = 10,
+    BadTerms = 14,
     /// One person cannot hold two roles, or be paid by the fund they run.
-    RolesNotDistinct = 11,
+    RolesNotDistinct = 15,
     /// The share asset would let unapproved wallets hold it.
-    ShareNotRestricted = 12,
+    ShareNotRestricted = 16,
     /// The fund is not the only administrator of its share asset.
-    ShareNotOurs = 13,
+    ShareNotOurs = 17,
 
     // Screening
     /// This wallet has no request waiting for a decision.

@@ -74,6 +74,7 @@ async function pay(memo, tag, value, amount) {
 }
 
 async function closeAndPrice() {
+  await does("anybody makes the fund ask its price feeds", company, "listen", {});
   await does("the administrator closes the period", administrator, "close_period",
     { caller: administrator.address });
   const { book } = await fund.read("factsheet");
@@ -93,15 +94,21 @@ async function collectAll() {
   }
 }
 
-/** An investor hands shares in and takes a slice of everything, before anybody has priced it. */
+/**
+ * An investor hands shares in and takes a slice of everything, before anybody has priced it.
+ * The gold stays behind at first, as if it could not be sent.
+ */
 async function leaveInKind(who, shares) {
+  const gold = deployment.assets[GOLD].token;
   await redeem(who, shares);
   await act(who, deployment.assets.map(({ code }) => Operation.changeTrust(
     { asset: new Asset(code, deployment.dollars.TUSD.issuer) })));
   const { exit_after: wait } = await fund.read("terms");
   await new Promise((done) => setTimeout(done, (Number(wait) + 20) * 1000));
   await does(`${who.name} leaves with a slice of the cash, gold and euro`, who, "leave_in_kind",
-    { ...orders.at(-1), without: [] });
+    { ...orders.at(-1), without: [gold] });
+  await does(`somebody else sends ${who.name} the gold that was left behind`, company, "collect_left",
+    { ...orders.at(-1), token: gold });
 }
 
 // What happens in each period after its first moment. The next period starts when it closes.

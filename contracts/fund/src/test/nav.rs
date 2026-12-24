@@ -1,7 +1,7 @@
 use soroban_sdk::symbol_short;
 
 use super::*;
-use crate::{refused, Purpose, Source};
+use crate::{refused, LivePrice, Purpose, Source};
 
 /// A fund that holds cash and gold, with its period closed.
 fn ready() -> World {
@@ -305,7 +305,7 @@ fn the_largest_nav_fits_in_one_transaction() {
     let used = w.e.cost_estimate().resources();
     assert_eq!(w.book().queue_from - before, 24);
     std::println!("largest NAV: {used:?}");
-    assert!(used.instructions < 40_000_000);
+    assert!(used.instructions < 40_000_000 && used.mem_bytes < 10_000_000);
     assert!(used.memory_read_entries + used.write_entries < 80);
     assert!(used.write_entries < 40 && used.write_bytes < 40_000);
 }
@@ -365,7 +365,10 @@ fn without_a_feed_a_price_stays_near_the_last_one() {
 
 /// A fund whose gold is checked against a second feed, which calls it by another name.
 fn with_second_feed() -> (World, TestFeedClient<'static>) {
-    let mut plan = plan();
+    open_with_second_feed(plan())
+}
+
+fn open_with_second_feed(mut plan: Plan) -> (World, TestFeedClient<'static>) {
     let feed = plan.e.register(TestFeed, ());
     let second = TestFeedClient::new(&plan.e, &feed);
     let symbol = symbol_short!("GOLD");
@@ -434,4 +437,88 @@ fn a_second_feed_stands_in_for_the_first() {
             .try_propose_nav(&r.administrator, &prices(&w, GOLD * 94 / 100)),
         TooFarFromLastPrice
     );
+}
+
+/// The clock of a price that stands still runs from the day the fund first hears it, so the
+/// fund has to listen between two NAVs. Anyone can make it.
+#[test]
+fn listening_every_day_finds_a_feed_that_stopped() {
+    for listens in [false, true] {
+        let mut plan = plan();
+        plan.terms.price_max_still = DAY;
+        let w = plan.open();
+        w.holder(1_000);
+        w.pay(Purpose::Buy(0), 400 * UNIT);
+        let stuck = GOLD * 102 / 100;
+        for _ in 0..30 {
+            w.pass(DAY);
+            w.set_prices(stuck, EURO);
+            if listens {
+                w.fund.listen();
+            }
+        }
+        w.close();
+        let real = vec![&w.e, GOLD * 97 / 100, EURO];
+        let proposed = w.fund.try_propose_nav(&w.roles.administrator, &real);
+        if listens {
+            assert!(proposed.unwrap().unwrap().feed_silent, "the officer signs");
+        } else {
+            refused!(proposed, PriceOutsideTolerance);
+        }
+    }
+}
+
+#[test]
+fn listening_says_what_each_feed_answers() {
+    let (w, second) = with_second_feed();
+    let gold = |w: &World| {
+        let LivePrice { price, answers } = w.fund.listen().get_unchecked(0);
+        (price, answers.get_unchecked(0), answers.get_unchecked(1))
+    };
+    assert_eq!(gold(&w), (GOLD, GOLD, GOLD));
+    let symbol = symbol_short!("GOLD");
+    second.set(&symbol, &(GOLD * 2));
+    assert_eq!(gold(&w), (0, GOLD, GOLD * 2), "they disagree");
+    assert_eq!(w.book().seen.get_unchecked(0).trusted, GOLD);
+    w.feed.forget(&symbol_short!("XAU"));
+    assert_eq!(gold(&w), (GOLD * 2, 0, GOLD * 2));
+    second.break_down(&true);
+    assert_eq!(gold(&w), (0, 0, 0));
+}
+
+/// Each feed is watched by itself: a second one that stopped does not stand in for the first.
+#[test]
+fn two_feeds_that_both_stopped_count_as_none() {
+    let mut plan = plan();
+    plan.terms.price_max_still = DAY;
+    let (w, second) = open_with_second_feed(plan);
+    let symbol = symbol_short!("GOLD");
+    let r = &w.roles;
+    let same = prices(&w, GOLD);
+    let propose = || w.fund.propose_nav(&r.administrator, &same).feed_silent;
+    let again = || w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+    w.pass(DAY + 1);
+    second.set(&symbol, &GOLD);
+    assert!(propose(), "both have repeated one number for too long");
+    again();
+    // One that moves is enough, whichever it is.
+    second.set(&symbol, &(GOLD + 1));
+    assert!(!propose());
+    again();
+    w.set_prices(GOLD + 1, EURO);
+    assert!(!propose());
+}
+
+#[test]
+fn a_price_from_the_future_counts_only_if_it_is_near() {
+    let w = ready();
+    let later = |seconds| {
+        let now = w.now();
+        w.e.ledger().set_timestamp(now + seconds);
+        w.set_prices(GOLD, EURO);
+        w.e.ledger().set_timestamp(now);
+        w.fund.listen().get_unchecked(0).price
+    };
+    assert_eq!(later(900), GOLD);
+    assert_eq!(later(901), 0);
 }

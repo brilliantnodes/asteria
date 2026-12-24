@@ -56,6 +56,7 @@ const STEPS = {
   shares_collected: "Received shares",
   money_collected: "Received dollars",
   left_in_kind: "Left with a slice of everything",
+  rest_collected: "Received what was left behind",
   period_closed: "Closed the period",
   nav_proposed: "Proposed the NAV",
   nav_confirmed: "Confirmed the NAV without the feed",

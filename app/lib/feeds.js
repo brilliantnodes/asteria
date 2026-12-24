@@ -8,20 +8,18 @@ const near = (price, reference, bps) => {
 };
 
 /**
- * One asset's price, out of every feed's answer. The first feed counts unless its price has
- * stood still for too long. The others have to agree with it, or stand in for it.
+ * One asset's price, out of every feed's answer. A feed counts unless its price has stood still
+ * for too long. The first one that counts gives the price, and the others have to agree with it.
+ * `answers` holds each feed's price, or null where it does not count.
  */
-export function whatCounts([first, ...others], seen, terms, now) {
-  const frozen = Boolean(first) && first.price === seen.price
-    && BigInt(now) - seen.since > terms.price_max_still;
-  const counts = frozen ? null : first;
-  const agreed = !counts || others.every((other) => !other
-    || near(other.price, counts.price, terms.tolerance_bps));
-  const found = counts ?? others.find(Boolean) ?? null;
-  return { price: agreed && found ? found.price : null, first, others, frozen, agreed };
+export function whatCounts(found, heard, terms, now) {
+  const isFrozen = (answer, i) => Boolean(answer) && answer.price === heard?.[i].price
+    && BigInt(now) - heard[i].since > terms.price_max_still;
+  const answers = found.map((answer, i) => (answer && !isFrozen(answer, i) ? answer.price : null));
+  const first = answers.find((price) => price !== null) ?? null;
+  const agreed = answers.every((price) => price === null || near(price, first, terms.tolerance_bps));
+  return { price: agreed ? first : null, answers, agreed, frozen: found.some(isFrozen) };
 }
-
-const NEVER = { price: 0n, since: 0n };
 
 /** What counts for each asset in a fund's terms at this moment. A new fund has no book yet. */
 export async function pricesThatCount(terms, book) {
@@ -32,7 +30,7 @@ export async function pricesThatCount(terms, book) {
   };
   return Promise.all(terms.assets.map(async ({ symbol, others }, i) => {
     const answers = await Promise.all([{ feed: terms.feed, symbol }, ...others].map(answer));
-    return whatCounts(answers, book?.seen[i] ?? NEVER, terms, now);
+    return whatCounts(answers, book?.seen[i].heard, terms, now);
   }));
 }
 

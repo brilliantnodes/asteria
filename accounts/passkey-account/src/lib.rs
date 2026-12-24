@@ -11,7 +11,9 @@ use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
     crypto::Hash,
-    vec, BytesN, Env, Vec,
+    vec,
+    xdr::ToXdr,
+    BytesN, Env, Vec,
 };
 use stellar_accounts::verifiers::webauthn::{verify, WebAuthnSigData};
 
@@ -66,9 +68,21 @@ impl PasskeyAccount {
         e.storage().instance().get(&Key::Passkeys).unwrap()
     }
 
+    /// What a new device has to sign to join this account.
+    pub fn invitation(e: Env) -> BytesN<32> {
+        let account = e.current_contract_address().to_xdr(&e);
+        e.crypto().sha256(&account).to_bytes()
+    }
+
     /// Adds the passkey of another device, so that losing one does not lose the account.
-    pub fn add_passkey(e: Env, key: BytesN<65>) -> Result<(), Error> {
+    ///
+    /// The new device signs the invitation. Without that, a mistyped key that no device can
+    /// sign for would count as a passkey, and the last working one could then be removed.
+    pub fn add_passkey(e: Env, joining: Approval) -> Result<(), Error> {
         e.current_contract_address().require_auth();
+        let Approval { key, signed } = joining;
+        let invitation = Self::invitation(e.clone());
+        verify(&e, &invitation.into(), &key, &signed);
         let mut keys = Self::passkeys(e.clone());
         if keys.contains(&key) {
             return Err(Error::KnownKey);

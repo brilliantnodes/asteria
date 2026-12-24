@@ -100,6 +100,11 @@ pub fn proposal(e: &Env) -> Option<Nav> {
     load(e, &Key::Proposal)
 }
 
+/// Whether the history has a step by this person, perhaps in a role they no longer hold.
+pub fn has_acted(e: &Env, who: &Address) -> bool {
+    e.storage().persistent().has(&Key::StepsBy(who.clone()))
+}
+
 /// Adds one line to the fund's history, in the contract and as an event.
 /// Public nodes forget events after about a week. The contract does not.
 pub fn record(

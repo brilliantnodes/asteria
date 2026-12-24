@@ -204,6 +204,8 @@ impl Plan {
     /// Runs the compiled contract, to measure what a call really costs.
     pub fn open_compiled(self) -> World {
         let code = std::fs::read(COMPILED).expect("run `stellar contract build` first");
+        // The test tools add up their own work over all calls, and that sum has a limit too.
+        self.e.cost_estimate().budget().reset_unlimited();
         self.open_with(code.as_slice())
     }
 

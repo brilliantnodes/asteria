@@ -83,6 +83,7 @@ fn place(
         status: OrderStatus::Live,
         collected: 0,
         in_kind: Vec::new(e),
+        left: Vec::new(e),
     };
     store::save(e, &Key::Order(investor.clone(), number), &order);
     store::save(e, &Key::Period(period.number), &period);

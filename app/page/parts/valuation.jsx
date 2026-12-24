@@ -5,7 +5,12 @@ import { Answer, Signed, SignLine } from "./signature.jsx";
 
 export function Valuation({ desk, view }) {
   const { house } = desk;
-  const { sheet, book, waitingNav } = view;
+  const { sheet, book, waitingNav, assets } = view;
+  const ask = async () => {
+    const answer = await house.attempt(desk.people.company, "listen", {});
+    const said = ({ price }, i) => `${assets[i].name} ${price > 0n ? feedDollars(price) : "silent"}`;
+    return answer.refusal ? answer : { ...answer, text: `The fund heard: ${answer.value.map(said).join(", ")}.` };
+  };
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
     return <Proposal desk={desk} view={view} period={sheet.to_price} />;
@@ -18,6 +23,14 @@ export function Valuation({ desk, view }) {
           knows yet. Closing period {book.open_period} opens period {book.open_period + 1} at once.</p>
       </SignLine>
       <Answer desk={desk} id="approve-nav" />
+      <div class="sign-form">
+        <p>A price feed can stop and go on repeating its last number. The fund notices only while it
+          listens, so between two prices anybody may make it ask.</p>
+        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.run("listen", "company", ask)}>
+          Ask the price feeds now
+        </button>
+        <Answer desk={desk} id="listen" />
+      </div>
     </>
   );
 }
@@ -72,8 +85,7 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
 }
 
 /** What the feeds say about one asset, and why it may not count. */
-function FeedSays({ heard: { price, first, others, frozen, agreed } }) {
-  const second = others.find(Boolean);
+function FeedSays({ heard: { price, answers: [first, second], frozen, agreed } }) {
   const aside = (text) => <small class="aside">{text}</small>;
   if (price === null) {
     return <>silent{!agreed && aside("its two feeds disagree")}{frozen && aside("the price has not moved for too long")}</>;
@@ -81,7 +93,7 @@ function FeedSays({ heard: { price, first, others, frozen, agreed } }) {
   return (
     <>
       {feedDollars(price)}
-      {second && aside(first && !frozen ? `second feed ${feedDollars(second.price)}` : "from the second feed")}
+      {second && aside(first ? `second feed ${feedDollars(second)}` : "from the second feed")}
     </>
   );
 }

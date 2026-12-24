@@ -4,6 +4,7 @@
 //! 2. The shares on Stellar equal the shares in the books.
 //! 3. Dollars left only through a countersigned payment, or to the investor they belong to.
 //! 4. What investors can still collect is covered by the money set aside for them.
+//! 5. Whatever investors left behind is still there, on top of what the books say.
 use std::vec::Vec as List;
 
 use super::*;
@@ -33,7 +34,7 @@ struct Game {
     people: List<Address>,
     gold: i128,
     /// How often each kind of call went through.
-    done: [u32; 14],
+    done: [u32; 15],
 }
 
 impl Game {
@@ -54,7 +55,7 @@ impl Game {
             investors,
             people,
             gold: GOLD,
-            done: [0; 14],
+            done: [0; 15],
         }
     }
 
@@ -84,7 +85,7 @@ impl Game {
         let order = (1 + recent + self.dice.roll(placed + 1 - recent)) as u32;
         let amount = self.amount();
         let memo = self.w.text("random");
-        let kind = self.dice.roll(14) as usize;
+        let kind = self.dice.roll(15) as usize;
         let fund = FundClient::new(&self.w.e, &self.w.fund.address);
         let went_through = match kind {
             0 => ok(fund.try_subscribe(&self.caller(&investor), &amount)),
@@ -140,6 +141,18 @@ impl Game {
                 let caller = self.caller(&r.officer);
                 ok(fund.try_end_approval(&caller, &investor))
             }
+            13 => {
+                fund.listen();
+                let tokens = [&self.w.gold, &self.w.dollar].map(|token| token.address.clone());
+                let token = self.dice.pick(&tokens);
+                let w = &self.w;
+                let send = |who: &Address| {
+                    let numbers = 1..=orders(w, who);
+                    let sent = numbers.map(|n| ok(fund.try_collect_left(who, &n, token)));
+                    sent.filter(|sent| *sent).count() > 0
+                };
+                self.investors.iter().filter(|who| send(who)).count() > 0
+            }
             _ => {
                 self.gold = self.gold * (97 + self.dice.roll(7) as i128) / 100;
                 self.w.pass(self.dice.roll(12 * DAY));
@@ -187,6 +200,12 @@ impl Game {
         let w = &self.w;
         let book = w.book();
         let mut to_collect = 0;
+        let dollars = book.cash + book.waiting + book.owed;
+        let mut kept = [
+            (&w.dollar, dollars),
+            (&w.gold, book.units.get_unchecked(0)),
+            (&w.euro, book.units.get_unchecked(1)),
+        ];
         for who in &self.investors {
             for number in 1..=orders(w, who) {
                 let note = w.fund.note(who, &number);
@@ -194,9 +213,18 @@ impl Game {
                 if note.order.kind == OrderKind::Redeem {
                     to_collect += note.to_collect;
                 }
+                for left in note.order.left.iter() {
+                    let place = kept
+                        .iter_mut()
+                        .find(|(token, _)| token.address == left.token);
+                    place.unwrap().1 += left.amount;
+                }
             }
         }
         assert!(to_collect <= book.owed, "{to_collect} of {}", book.owed);
+        for (token, amount) in kept {
+            assert!(token.balance(&w.fund.address) >= amount, "missing");
+        }
     }
 }
 
@@ -210,17 +238,19 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
 
 fn play(seed: u64) {
     let mut game = Game::new(seed);
-    for _ in 0..2_000 {
+    for _ in 0..3_000 {
         let before = game.dollars();
         let made = game.done[9];
         let before_collecting = game.done[4];
-        let taken_back = game.done[2] + game.done[3] + game.done[4] + game.done[11];
+        let own = |game: &Game| [2, 3, 4, 11, 13].map(|kind| game.done[kind]);
+        let taken_back = own(&game);
         let priced = game.done[7];
-        let left_before = game.done[11];
+        let (left_before, rest_before) = (game.done[11], game.done[13]);
         game.turn();
         game.check();
         let left = game.done[11] > left_before;
-        if game.done[7] > priced || game.done[4] > before_collecting || left {
+        let rest = game.done[13] > rest_before;
+        if game.done[7] > priced || game.done[4] > before_collecting || left || rest {
             game.check_owed();
         }
 
@@ -230,7 +260,7 @@ fn play(seed: u64) {
             .filter(|i| after[*i] > before[*i])
             .collect();
         let countersigned = game.done[9] > made;
-        let own_money = game.done[2] + game.done[3] + game.done[4] + game.done[11] > taken_back;
+        let own_money = own(&game) != taken_back;
         for i in richer {
             let is_investor = (5..10).contains(&i);
             let allowed = if is_investor {

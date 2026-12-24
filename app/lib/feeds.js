@@ -10,15 +10,20 @@ const near = (price, reference, bps) => {
 /**
  * One asset's price, out of every feed's answer. A feed counts unless its price has stood still
  * for too long. The first one that counts gives the price, and the others have to agree with it.
- * `answers` holds each feed's price, or null where it does not count.
+ * If one does not count, the others have to stay near the last price the fund acted on.
+ * `answers` holds each feed's price, or null where it does not count. `seen` is what the fund
+ * remembers of the asset.
  */
-export function whatCounts(found, heard, terms, now) {
-  const isFrozen = (answer, i) => Boolean(answer) && answer.price === heard?.[i].price
-    && BigInt(now) - heard[i].since > terms.price_max_still;
+export function whatCounts(found, seen, terms, now) {
+  const isFrozen = (answer, i) => Boolean(answer) && answer.price === seen?.heard[i].price
+    && BigInt(now) - seen.heard[i].since > terms.price_max_still;
   const answers = found.map((answer, i) => (answer && !isFrozen(answer, i) ? answer.price : null));
   const first = answers.find((price) => price !== null) ?? null;
   const agreed = answers.every((price) => price === null || near(price, first, terms.tolerance_bps));
-  return { price: agreed ? first : null, answers, agreed, frozen: found.some(isFrozen) };
+  const last = seen?.trusted ?? 0n;
+  const tooFar = first !== null && answers.includes(null) && last > 0n
+    && !near(first, last, terms.silent_move_bps);
+  return { price: agreed && !tooFar ? first : null, answers, agreed, tooFar, frozen: found.some(isFrozen) };
 }
 
 /** What counts for each asset in a fund's terms at this moment. A new fund has no book yet. */
@@ -30,7 +35,7 @@ export async function pricesThatCount(terms, book) {
   };
   return Promise.all(terms.assets.map(async ({ symbol, others }, i) => {
     const answers = await Promise.all([{ feed: terms.feed, symbol }, ...others].map(answer));
-    return whatCounts(answers, book?.seen[i].heard, terms, now);
+    return whatCounts(answers, book?.seen[i], terms, now);
   }));
 }
 

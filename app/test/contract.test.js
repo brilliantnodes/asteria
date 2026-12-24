@@ -7,7 +7,7 @@ const refusal = (value, name, doc) => ({ value, name: text(name), doc: text(doc)
 const fund = new LiveContract("C", {
   errorCases: () => [
     refusal(3, "NotReviewer", "Only the reviewer\ncan approve this."),
-    refusal(14, "BadTerms", "The terms do not make a sound fund."),
+    refusal(100, "BadTerms", "The terms do not make a sound fund."),
   ],
 });
 const reason = (error) => {
@@ -18,6 +18,7 @@ const reason = (error) => {
 test("the fund's own refusals come with the sentence from its code", () => {
   assert.deepEqual(reason("HostError: Error(Contract, #3)\n\nEvent log"),
     [3, "NotReviewer", "Only the reviewer can approve this."]);
+  assert.deepEqual(reason("HostError: Error(Contract, #100)"), [100, "BadTerms", "The terms do not make a sound fund."]);
   assert.deepEqual(reason("HostError: Error(Contract, #99)"), [99, "Refused", "The contract refused."]);
 });
 

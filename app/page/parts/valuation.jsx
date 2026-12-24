@@ -51,7 +51,7 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
     return <p class="problem">The test network did not answer. <button type="button" class="quiet" onClick={ask}>Try again</button></p>;
   }
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
-  // Without a live price the administrator starts from the last one that counted.
+  // Without a live price the administrator starts from the last one the fund used.
   const known = (i) => feed[i].price ?? (book.seen[i].trusted || ONE_DOLLAR);
   const prices = feed.map((_, i) => (known(i) * BigInt(1000 + off * 10)) / 1000n);
   const far = Math.abs(off) > terms.tolerance_bps / 100;
@@ -85,10 +85,17 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
 }
 
 /** What the feeds say about one asset, and why it may not count. */
-function FeedSays({ heard: { price, answers: [first, second], frozen, agreed } }) {
+function FeedSays({ heard: { price, answers: [first, second], frozen, agreed, tooFar } }) {
   const aside = (text) => <small class="aside">{text}</small>;
   if (price === null) {
-    return <>silent{!agreed && aside("its two feeds disagree")}{frozen && aside("the price has not moved for too long")}</>;
+    return (
+      <>
+        silent
+        {!agreed && aside("its two feeds disagree")}
+        {frozen && aside("the price has not moved for too long")}
+        {tooFar && aside("the other feed alone may not move the price this far")}
+      </>
+    );
   }
   return (
     <>
@@ -118,7 +125,7 @@ function WaitingNav({ desk, view }) {
         <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
           act={(person) => house.attempt(person, "confirm_without_feed", { officer: person.address, nav: nav.nav })}>
           <p>No price feed can check this NAV at the moment, so it needs a third signature. The prices
-            still have to stay within {terms.silent_move_bps / 100}% of the last ones that counted.</p>
+            still have to stay within {terms.silent_move_bps / 100}% of the last live ones the fund used.</p>
         </SignLine>
       )}
       <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"

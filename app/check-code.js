@@ -17,7 +17,7 @@ const onLedger = (name) => ask(() => (running[name]
 
 const builds = readBuilds();
 if (Object.keys(builds).length === 0) {
-  console.error("Nothing is built yet. Run `stellar contract build --optimize` here and in agent/ first.");
+  console.error("Nothing is built yet. Run `stellar contract build --optimize` here and in accounts/ first.");
   process.exitCode = 1;
 }
 await Promise.all(Object.entries(builds).map(async ([name, bytes]) => {

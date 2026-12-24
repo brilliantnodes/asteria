@@ -217,6 +217,22 @@ fn a_token_that_cannot_be_sent_is_left_behind() {
 }
 
 #[test]
+fn money_that_is_given_up_goes_back_to_the_fund() {
+    let (w, leaver, _, order) = invested();
+    w.pass(PERIOD);
+    w.price_period();
+    w.pass(60 * DAY);
+    let before = w.book();
+    let owed = w.fund.note(&leaver, &order).to_collect;
+    let without = vec![&w.e, w.dollar.address.clone()];
+    w.fund.leave_in_kind(&leaver, &order, &without);
+    assert_eq!(w.dollar.balance(&leaver), 0);
+    assert_eq!(w.book().cash, before.cash + owed);
+    assert_eq!(w.book().owed, before.owed - owed);
+    assert!(w.gold.balance(&leaver) > 0);
+}
+
+#[test]
 fn a_fee_the_cash_cannot_cover_shrinks() {
     let w = World::new();
     let ada = w.holder(1_000);

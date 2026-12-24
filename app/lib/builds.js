@@ -6,8 +6,10 @@ const FILES = {
   registry: "target/wasm32v1-none/release/registry",
   desk: "target/wasm32v1-none/release/test_desk",
   witness: "target/wasm32v1-none/release/witness",
-  agentAccount: "agent/target/wasm32v1-none/release/agent_account",
-  recommendOnly: "agent/target/wasm32v1-none/release/recommend_only",
+  agentAccount: "accounts/target/wasm32v1-none/release/agent_account",
+  recommendOnly: "accounts/target/wasm32v1-none/release/recommend_only",
+  passkeyAccount: "accounts/target/wasm32v1-none/release/passkey_account",
+  nameCheck: "target/wasm32v1-none/release/name_check",
 };
 
 const place = (path) => new URL(`../../${path}.wasm`, import.meta.url);

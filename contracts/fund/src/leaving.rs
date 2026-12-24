@@ -6,8 +6,8 @@
 //! of the cash and of every asset. No price is needed, because a slice of everything is fair
 //! at any price, and those who stay keep exactly what they had.
 //!
-//! The only person who can prevent this is the compliance officer, by freezing the wallet
-//! with a public reason.
+//! The only person who can prevent this is the compliance officer, by freezing or refusing
+//! the wallet. The history shows it.
 use soroban_sdk::{
     token::{StellarAssetClient, TokenClient},
     Address, Env, Vec,
@@ -58,8 +58,10 @@ pub fn leave(
 
     let slice = cut(e, &terms, &mut book, shares, &without);
     let gives_up_dollars = without.contains(&terms.currency);
-    if !gives_up_dollars {
-        book.owed -= to_collect;
+    book.owed -= to_collect;
+    if gives_up_dollars {
+        book.cash += to_collect;
+    } else {
         order.collected = earned;
     }
     order.status = OrderStatus::InKind;

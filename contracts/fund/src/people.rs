@@ -211,12 +211,21 @@ pub fn prove_name(e: &Env, wallet: &Address, proofs: Map<u32, BytesN<384>>) -> R
     if proofs.is_empty() || proofs.len() > MAX_LISTS {
         return Err(Error::ProofDoesNotHold);
     }
-    if proofs.len() + file.cleared.len() > MAX_LISTS {
-        file.cleared = Vec::new(e); // those lists are out of date by now
-    }
+    let is_latest = |number: u32, list: &SanctionsList| {
+        store::load(e, &Key::LatestList(list.name.clone())) == Some(number)
+    };
+    // Proofs about lists that were replaced are of no more use.
+    let still_counts = |number: &u32| {
+        store::load(e, &Key::List(*number)).is_some_and(|list| is_latest(*number, &list))
+    };
+    let mut cleared = Vec::from_iter(e, file.cleared.iter().filter(still_counts));
+    let mut news = false;
     for (number, proof) in proofs.iter() {
         let list: SanctionsList =
             store::load(e, &Key::List(number)).ok_or(Error::ListsNotCurrent)?;
+        if !is_latest(number, &list) || cleared.len() == MAX_LISTS {
+            return Err(Error::ListsNotCurrent);
+        }
         let answer = NameCheckClient::new(e, &checker).try_check(
             &file.asked_name,
             &list.root,
@@ -226,10 +235,16 @@ pub fn prove_name(e: &Env, wallet: &Address, proofs: Map<u32, BytesN<384>>) -> R
         if answer != Ok(Ok(true)) {
             return Err(Error::ProofDoesNotHold);
         }
-        if !file.cleared.contains(number) {
-            file.cleared.push_back(number);
+        if !cleared.contains(number) {
+            cleared.push_back(number);
+            news = true;
         }
     }
+    // Anyone can send an old proof again. It must not fill the investor's history.
+    if !news {
+        return Ok(());
+    }
+    file.cleared = cleared;
     store::save(e, &Key::Wallet(wallet.clone()), &file);
     note(e, wallet, "name_proved", file.request, Some(wallet), None);
     Ok(())

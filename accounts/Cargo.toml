@@ -2,7 +2,7 @@
 # and the fund uses SDK 30. Both run on the same network and call each other freely.
 [workspace]
 resolver = "2"
-members = ["agent-account", "recommend-only"]
+members = ["agent-account", "passkey-account", "recommend-only"]
 
 [workspace.package]
 version = "1.0.0"

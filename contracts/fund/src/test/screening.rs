@@ -609,6 +609,15 @@ fn proofs_are_about_one_name_and_one_version_of_a_list() {
     refused!(approve(1), NameNotProved);
     let renewed = [(new.get_unchecked(0), 1), (new.get_unchecked(1), 2)];
     w.fund.prove_name(&ada, &proofs(&w, renewed));
+    assert_eq!(w.fund.wallet(&ada).unwrap().cleared, new, "old ones go");
+    // Old proofs of old lists are refused, and the same proof twice changes nothing.
+    refused!(
+        w.fund.try_prove_name(&ada, &proofs(&w, [(ofac, 1)])),
+        ListsNotCurrent
+    );
+    let steps = w.book().steps;
+    w.fund.prove_name(&ada, &proofs(&w, renewed));
+    assert_eq!(w.book().steps, steps);
     // Another name starts again without proofs.
     let second = w.fund.ask_screening(&ada, &w.seal("Ada Byron"));
     assert_eq!(w.fund.wallet(&ada).unwrap().cleared.len(), 0);

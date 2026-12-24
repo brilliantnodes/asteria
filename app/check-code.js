@@ -6,11 +6,12 @@ import { missingBuilds, readBuilds } from "./lib/builds.js";
 import { ask, node } from "./lib/network.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const { code, registry, desk, witness, recommendOnly } = read("./deployment.json");
-const running = { fund: read("./page/example.json").fund, registry, desk, witness, recommendOnly };
+const { code, registry, desk, witness, recommendOnly, nameCheck } = read("./deployment.json");
+const running = { fund: read("./page/example.json").fund, registry, desk, witness, recommendOnly, nameCheck };
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-// Every officer has an agent account of their own, so its code is looked up by hash.
+// Every officer has an agent account of their own, and every passkey has its own account, so
+// their code is looked up by hash.
 const onLedger = (name) => ask(() => (running[name]
   ? node.getContractWasmByContractId(running[name])
   : node.getContractWasmByHash(code[name], "hex")));

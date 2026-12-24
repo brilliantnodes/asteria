@@ -1,8 +1,10 @@
 // Fetches the official sanctions lists and keeps what the agent needs: names, other
-// spellings and crypto wallets. Run `npm run lists` for the newest ones.
+// spellings and crypto wallets, together with the tree of its names that proofs are made
+// from. Run `npm run lists` for the newest ones.
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { XMLParser } from "fast-xml-parser";
+import { localProver } from "./prover.js";
 
 const MANY = new Set(["sdnEntry", "aka", "id", "INDIVIDUAL", "ENTITY", "INDIVIDUAL_ALIAS", "ENTITY_ALIAS"]);
 const parser = new XMLParser({
@@ -54,6 +56,11 @@ const SOURCES = [
   },
 ];
 
+const prover = await localProver();
+const fileOf = (name) => new URL(`./lists/${name.toLowerCase()}.json`, import.meta.url);
+// No line at the end, so that the file's SHA-256 is the fingerprint the agent posts.
+const save = (list) => writeFileSync(fileOf(list.name), JSON.stringify({ ...list, tree: prover.plant(list) }));
+
 for (const { name, title, source, read } of SOURCES) {
   const answer = await fetch(source);
   if (!answer.ok) throw new Error(`${source} answered ${answer.status}`);
@@ -71,7 +78,8 @@ for (const { name, title, source, read } of SOURCES) {
       ...(wallets.length > 0 && { wallets }),
     })),
   };
-  // No line at the end, so that the file's SHA-256 is the fingerprint the agent posts.
-  writeFileSync(new URL(`./lists/${name.toLowerCase()}.json`, import.meta.url), JSON.stringify(list));
+  save(list);
   console.log(`${name.padEnd(5)} ${entries.length} entries, published ${published}`);
 }
+// The list of made-up names stays as it is, but it needs a tree as well.
+save(JSON.parse(readFileSync(fileOf("PRACTICE"), "utf8")));

@@ -185,7 +185,7 @@ pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
     let next = new_period(e, book.open_period);
     store::save(e, &Key::Period(next.number), &next);
     let closed = period.number;
-    store::record(e, &mut book, caller, "period_closed", closed, None, None);
+    people::note_from_anyone(e, &mut book, caller, "period_closed", closed, None);
     Ok(closed)
 }
 

@@ -19,8 +19,8 @@ jobs:
         include:
           - name: fund and registry
             folder: .
-          - name: agent account
-            folder: agent
+          - name: agent and investor accounts
+            folder: accounts
     name: Contracts (${{ matrix.name }})
     runs-on: ubuntu-latest
     steps:
@@ -44,6 +44,18 @@ jobs:
       - name: Style
         run: cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
         working-directory: ${{ matrix.folder }}
+
+  proof:
+    name: Name proof
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.97.0 --profile minimal --component clippy,rustfmt
+      - run: rustup default 1.97.0
+      - run: cargo test --release
+        working-directory: proof
+      - run: cargo fmt --all --check && cargo clippy --all-targets -- -D warnings
+        working-directory: proof
 
   page:
     name: Web page

@@ -1,7 +1,7 @@
 // Calls made in the name of the agent account, signed by the agent's own key.
-import { Operation } from "@stellar/stellar-sdk";
-import { act, Address, hash, latestLedger, NETWORK, xdr } from "./network.js";
+import { approvalOf, sendApproved } from "./approval.js";
 import { invocation, signedBySender } from "./contract.js";
+import { Address, xdr } from "./network.js";
 
 const { ScVal } = xdr;
 const field = (key, val) => new xdr.ScMapEntry({ key: ScVal.scvSymbol(key), val });
@@ -12,48 +12,28 @@ const field = (key, val) => new xdr.ScMapEntry({ key: ScVal.scvSymbol(key), val 
  * the call only if its policy does.
  */
 export async function callAsAgent(agent, account, rule, target, name, args) {
-  const until = await latestLedger() + 100;
-  const nonce = xdr.Int64.fromString(String(Math.floor(Math.random() * 2 ** 52)));
   const func = target.operation(name, args).body.invokeHostFunctionOp.hostFunction;
-  const root = invocation(func.invokeContract);
-  const payload = hash(xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
-    new xdr.HashIdPreimageSorobanAuthorization({
-      networkId: hash(new TextEncoder().encode(NETWORK)),
-      nonce,
-      signatureExpirationLedger: until,
-      invocation: root,
-    }),
-  ).toXDR());
-
+  const self = new Address(account.address);
   const rules = ScVal.scvVec([ScVal.scvU32(rule)]);
-  const check = new xdr.InvokeContractArgs({
-    contractAddress: new Address(account.address).toScAddress(),
-    functionName: "__check_auth",
-    args: [ScVal.scvMap([
-      field("account", new Address(account.address).toScVal()),
-      field("context_rule_ids", rules),
-      field("signature_payload", ScVal.scvBytes(payload)),
-    ])],
-  });
   const signer = ScVal.scvVec([ScVal.scvSymbol("Delegated"), new Address(agent.address).toScVal()]);
-  const signature = ScVal.scvMap([
-    field("context_rule_ids", rules),
-    field("signers", ScVal.scvMap([
-      new xdr.ScMapEntry({ key: signer, val: ScVal.scvBytes(new Uint8Array(0)) }),
-    ])),
-  ]);
-  const byAccount = new xdr.SorobanAuthorizationEntry({
-    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
-      new xdr.SorobanAddressCredentials({
-        address: new Address(account.address).toScAddress(),
-        nonce,
-        signatureExpirationLedger: until,
-        signature,
-      }),
-    ),
-    rootInvocation: root,
+  let check;
+  const byAccount = await approvalOf(account.address, invocation(func.invokeContract), (payload) => {
+    check = new xdr.InvokeContractArgs({
+      contractAddress: self.toScAddress(),
+      functionName: "__check_auth",
+      args: [ScVal.scvMap([
+        field("account", self.toScVal()),
+        field("context_rule_ids", rules),
+        field("signature_payload", ScVal.scvBytes(payload)),
+      ])],
+    });
+    return ScVal.scvMap([
+      field("context_rule_ids", rules),
+      field("signers", ScVal.scvMap([
+        new xdr.ScMapEntry({ key: signer, val: ScVal.scvBytes(new Uint8Array(0)) }),
+      ])),
+    ]);
   });
-  const auth = [byAccount, signedBySender(check)];
-  const { returnValue, hash: id } = await act(agent, Operation.invokeHostFunction({ func, auth }));
-  return { value: target.result(name, returnValue), hash: id };
+  const { returnValue, hash } = await sendApproved(agent, func, [byAccount, signedBySender(check)]);
+  return { value: target.result(name, returnValue), hash };
 }

@@ -4,7 +4,7 @@
 //
 // Nobody keeps a key to any of it. The registry has no owner, the desk is in charge of the
 // test tokens, and the account that issued them is locked for good at the end.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { missingBuilds, readBuilds } from "./lib/builds.js";
 import { callAsset, LiveContract, uploadCode } from "./lib/contract.js";
 import {
@@ -12,6 +12,8 @@ import {
 } from "./lib/network.js";
 
 const REFLECTOR = "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W";
+// Reflector's other feed follows crypto exchanges. It knows the euro as Circle's EURC.
+const REFLECTOR_EXCHANGES = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const CIRCLE = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const SPREAD_BPS = 10;
 
@@ -51,6 +53,9 @@ const fundCode = Uint8Array.from(Buffer.from(hashes.fund, "hex"));
 const registry = await LiveContract.create(builder, hashes.registry, { fund_code: fundCode });
 const witness = await LiveContract.create(builder, hashes.witness);
 const recommendOnly = await LiveContract.create(builder, hashes.recommendOnly);
+const nameCheck = await LiveContract.create(builder, hashes.nameCheck, {
+  key: readFileSync(new URL("../proof/keys/check.key", import.meta.url)),
+});
 
 const deployment = {
   network: NETWORK,
@@ -61,14 +66,18 @@ const deployment = {
   desk: desk.address,
   witness: witness.address,
   recommendOnly: recommendOnly.address,
+  nameCheck: nameCheck.address,
   code: hashes,
   dollars: {
     TUSD: { issuer: mint.address, token: idOf(dollar) },
     USDC: { issuer: CIRCLE, token: idOf(usdc) },
   },
   assets: [
-    { name: "Gold", unit: "oz", symbol: "XAU", token: idOf(gold) },
-    { name: "Euro", unit: "EUR", symbol: "EUR", token: idOf(euro) },
+    { name: "Gold", unit: "oz", symbol: "XAU", code: gold.code, token: idOf(gold) },
+    {
+      name: "Euro", unit: "EUR", symbol: "EUR", code: euro.code, token: idOf(euro),
+      others: [{ feed: REFLECTOR_EXCHANGES, symbol: "EURC" }],
+    },
   ],
 };
 writeFileSync(

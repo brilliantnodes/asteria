@@ -4,8 +4,10 @@
 import { readFileSync } from "node:fs";
 import { openHouse, PRICE_MAX_AGE } from "./lib/house.js";
 import { loadLists } from "./lib/lists.js";
-import { contractPage, livePrices, UNIT } from "./lib/network.js";
+import { newSecret } from "./lib/name-proof.js";
+import { act, Asset, contractPage, fingerprint, livePrices, Operation, UNIT } from "./lib/network.js";
 import { screen } from "./lib/screening.js";
+import { localProver } from "./prover.js";
 
 const MINUTE = 60_000;
 const PERIOD = 5n * 60n;
@@ -35,16 +37,20 @@ const lists = (await loadLists()).filter(({ source }) => source);
 const posted = [];
 for (const list of lists) posted.push((await house.postList(list)).value);
 
-/** An investor gets test dollars, asks, is checked, and is approved. */
+const prover = await localProver();
+
+/** An investor gets test dollars, asks, is checked, proves the name is clear, and is approved. */
 async function admit(who) {
-  const name = `${who.name} Example`;
+  const person = { name: `${who.name} Example`, secret: newSecret(), wallet: who.address };
   await house.giveTestDollars(who, who);
-  const request = await does(`${who.name} asks to be screened`, who, "ask_screening",
-    { investor: who.address, name });
-  const report = screen({ name, wallet: who.address }, lists);
-  await house.recordScreening(who, request, JSON.stringify(report), posted);
+  const { value: request } = await house.askScreening(who, prover.seal(person));
+  say(`${who.name} asks to be screened, with a sealed name`);
+  const report = JSON.stringify({ ...screen(person, lists), secret: person.secret });
+  await house.recordScreening(who, request, report, posted);
+  await house.sendProofs(who, new Map(lists.map((list, i) => [posted[i], prover.prove(person, list)])));
+  say(`${who.name} proves that the name is on neither list`);
   await does(`the officer approves ${who.name}`, officer, "decide", {
-    officer: officer.address, wallet: who.address, request, approve: true,
+    officer: officer.address, wallet: who.address, request, approve: true, evidence: fingerprint(report),
     valid_until: BigInt(Math.floor(Date.now() / 1000) + 300 * 86_400),
   });
 }
@@ -84,6 +90,17 @@ async function collectAll() {
   }
 }
 
+/** An investor hands shares in and takes a slice of everything, before anybody has priced it. */
+async function leaveInKind(who, shares) {
+  await redeem(who, shares);
+  await act(who, deployment.assets.map(({ code }) => Operation.changeTrust(
+    { asset: new Asset(code, deployment.dollars.TUSD.issuer) })));
+  const { exit_after: wait } = await fund.read("terms");
+  await new Promise((done) => setTimeout(done, (Number(wait) + 20) * 1000));
+  await does(`${who.name} leaves with a slice of the cash, gold and euro`, who, "leave_in_kind",
+    { ...orders.at(-1), without: [] });
+}
+
 // What happens in each period after its first moment. The next period starts when it closes.
 const periods = [
   async () => { await admit(people.Ada); await admit(people.Ben); await subscribe(people.Ada, 600n); await subscribe(people.Ben, 400n); },
@@ -92,7 +109,7 @@ const periods = [
   async () => { await pay("buy gold with the new money", "Buy", [GOLD], 400n * UNIT); await pay("pay the auditor", "Expense", [auditor.address], 3n * UNIT); },
   async () => { await redeem(people.Ada, 15n); await redeem(people.Ben, 10n); },
   async () => { await pay("buy more euro", "Buy", [EURO], 250n * UNIT); await redeem(people.Cleo, 20n); },
-  async () => { await pay("sell some gold", "Sell", [GOLD], UNIT / 20n); },
+  async () => { await pay("sell some gold", "Sell", [GOLD], UNIT / 20n); await leaveInKind(people.Ben, 10n); },
   async () => { await subscribe(people.Ada, 200n); },
 ];
 for (const [i, period] of periods.entries()) {

@@ -21,6 +21,17 @@ export const UNIT = 10_000_000n;
 export const idOf = (asset) => asset.contractId(NETWORK);
 export const fingerprint = (text) => hash(new TextEncoder().encode(text));
 export const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+export const unhex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+/** Several pieces of bytes, one after the other. */
+export function joined(...parts) {
+  const all = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
+  let place = 0;
+  for (const part of parts) {
+    all.set(part, place);
+    place += part.length;
+  }
+  return all;
+}
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /**

@@ -4,11 +4,13 @@
 import { readFileSync } from "node:fs";
 import { isComplete, readHistory } from "./lib/history.js";
 import { openHouse, PRICE_MAX_AGE } from "./lib/house.js";
+import { newSecret } from "./lib/name-proof.js";
 import { loadLists, sizeOf } from "./lib/lists.js";
 import {
-  act, contractPage, livePrices, Operation, refusedPayment, transactionPage, UNIT,
+  act, Asset, contractPage, fingerprint, idOf, livePrices, node, Operation, refusedPayment, transactionPage, UNIT,
 } from "./lib/network.js";
 import { screen } from "./lib/screening.js";
+import { localProver } from "./prover.js";
 
 const deployment = JSON.parse(readFileSync(new URL("./deployment.json", import.meta.url)));
 const started = Date.now();
@@ -20,6 +22,9 @@ const refused = (text, why, hash) => {
   refusals += 1;
   console.log(`  refused  ${text}\n           ${why}${hash ? `\n           ${transactionPage(hash)}` : ""}`);
 };
+
+const ledgerTime = async () => Number((await node.getLatestLedger()).closeTime);
+const prover = await localProver();
 
 // The demo invests, so it needs live prices. Better to know now than halfway through.
 await livePrices(deployment, PRICE_MAX_AGE);
@@ -53,8 +58,10 @@ const cannotSend = async (text, from, to) => {
 title("Screening");
 await Promise.all([Ada, Ben].map(async (who) => {
   await house.giveTestDollars(who, who);
-  await does(`${who.name} asks to be screened`, who, "ask_screening",
-    { investor: who.address, name: `${who.name} Example` });
+  // The name and a secret number stay with the investor, the agent and the officer.
+  who.person = { name: `${who.name} Example`, secret: newSecret(), wallet: who.address };
+  const { hash } = await house.askScreening(who, prover.seal(who.person));
+  ok(`${who.name} asks to be screened: the ledger gets a seal instead of the name`, hash);
 }));
 // The demo's third list, of made-up names, is only for the web page.
 const lists = (await loadLists()).filter(({ source }) => source);
@@ -65,12 +72,21 @@ for (const list of lists) {
   ok(`the agent posts the fingerprint of the ${list.name} list of ${list.published}`, hash);
 }
 const check = async (who) => {
-  const report = screen({ name: `${who.name} Example`, wallet: who.address }, lists);
-  const { hash } = await house.recordScreening(who, 1, JSON.stringify(report), posted);
+  const { name, secret, wallet } = who.person;
+  const report = screen({ name, wallet }, lists);
+  who.report = JSON.stringify({ ...report, secret });
+  const { hash } = await house.recordScreening(who, 1, who.report, posted);
   ok(`the agent checks ${who.name} against ${sizeOf(lists)} entries: it recommends to ${report.recommendation}`, hash);
 };
-const decision = (signer, wallet) => ({
+const prove = async (who) => {
+  const proofs = lists.map((list, i) => [posted[i], prover.prove(who.person, list)]);
+  const { hash } = await house.sendProofs(who, new Map(proofs));
+  ok(`${who.name} proves that the sealed name is on neither list, without saying it`, hash);
+};
+/** The officer signs the fingerprint of the report they read. */
+const decision = (signer, wallet, report = wallet.report ?? "none") => ({
   officer: signer.address, wallet: wallet.address, request: 1, approve: true,
+  evidence: fingerprint(report),
   valid_until: BigInt(Math.floor(Date.now() / 1000) + 30 * 86_400),
 });
 await check(Ada);
@@ -79,6 +95,13 @@ await cannot("Ada invests before the officer decided", Ada, "subscribe",
   { investor: Ada.address, amount: 100n * UNIT });
 await cannot("the officer approves Ben, whom nobody screened", officer, "decide", decision(officer, Ben));
 await check(Ben);
+await cannot("the officer approves Ben before the proof is there", officer, "decide", decision(officer, Ben));
+await cannot("Mallory sends a made-up proof for Ben", Mallory, "prove_name",
+  { wallet: Ben.address, proofs: new Map([[posted[0], new Uint8Array(384)]]) });
+await prove(Ada);
+await prove(Ben);
+await cannot("the officer signs another report than the agent filed", officer, "decide",
+  decision(officer, Ben, "another report"));
 for (const who of [Ada, Ben]) {
   await does(`the officer approves ${who.name}`, officer, "decide", decision(officer, who));
 }
@@ -145,6 +168,20 @@ const note = await fund.read("note", { investor: Ada.address, order: out });
 console.log(`  The gate pays ${units(note.due)} dollars now; ${units(note.still_waiting)} shares wait.`);
 await collect(Ada, out, company);
 
+title("The way out that needs nobody");
+const leave = { investor: Ada.address, order: out, without: [] };
+const { exit_after: wait } = await fund.read("terms");
+if (Number(note.order.placed_at + wait) > await ledgerTime() + 15) {
+  await cannot("Ada takes the rest in kind before the time is up", Ada, "leave_in_kind", leave);
+}
+await act(Ada, deployment.assets.map(({ code }) => Operation.changeTrust(
+  { asset: new Asset(code, deployment.dollars.TUSD.issuer) })));
+while (await ledgerTime() < Number(note.order.placed_at + wait)) {
+  await new Promise((done) => setTimeout(done, 3000));
+}
+await does(({ shares, cash, units: got }) => `Ada signs alone and gets her slice for ${units(shares)} shares: `
+  + `${units(cash)} dollars, ${units(got[0])} ounces of gold and ${units(got[1])} euro`, Ada, "leave_in_kind", leave);
+
 title("Freezing, and switching the agent off");
 await does("the officer freezes Ben", officer, "freeze",
   { officer: officer.address, wallet: Ben.address, reason: "Demo: a list changed" });
@@ -167,6 +204,8 @@ reserves.forEach((line, i) => {
   console.log(`  ${names[i].padEnd(8)} ${units(line.in_books)} in the books, ${units(line.in_contract)} on the ledger`);
 });
 console.log(`  shares   ${units(book.shares)} in issue`);
+const quoted = await fund.read("lastprice", { asset: { tag: "Stellar", values: [idOf(house.share)] } });
+console.log(`  price    ${units(quoted.price)} dollars a share, as any other contract can read it`);
 const history = await readHistory(fund.address, Object.values(roles));
 if (!isComplete(history, book)) throw new Error("The history does not match its seal.");
 console.log(`  history  ${history.length} steps, complete and unchanged: the seal matches`);

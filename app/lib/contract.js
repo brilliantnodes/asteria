@@ -1,8 +1,9 @@
 // A contract on the network together with its interface, so that calls take and return plain
 // JavaScript values, and a refused call ends up on the ledger with its reason.
 import { Contract, contract, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
+import { approvalOf, sendApproved } from "./approval.js";
 import {
-  act, Address, ask, hash, isRefusal, Keypair, node, sendAsIs, tryOut,
+  act, Address, ask, hash, isRefusal, Keypair, node, sendAsIs, tryOut, unhex,
 } from "./network.js";
 
 const { Spec } = contract;
@@ -28,8 +29,7 @@ const interfaces = new Map();
 /** Reads a contract's interface from its code on the network, once. */
 const interfaceOf = (codeHash) => {
   if (!interfaces.has(codeHash)) {
-    const bytes = Uint8Array.from(codeHash.match(/../g), (pair) => parseInt(pair, 16));
-    const reading = ask(() => node.getContractWasmByHash(bytes)).then((wasm) => Spec.fromWasm(wasm));
+    const reading = ask(() => node.getContractWasmByHash(unhex(codeHash))).then((wasm) => Spec.fromWasm(wasm));
     interfaces.set(codeHash, reading);
     reading.catch(() => interfaces.delete(codeHash)); // so that the next try can succeed
   }
@@ -49,7 +49,7 @@ export class LiveContract {
     const hasConstructor = spec.funcs().some((f) => textOf(f.name) === "__constructor");
     const result = await act(who, Operation.createCustomContract({
       address: new Address(who.address),
-      wasmHash: Uint8Array.from(codeHash.match(/../g), (pair) => parseInt(pair, 16)),
+      wasmHash: unhex(codeHash),
       constructorArgs: hasConstructor ? spec.funcArgsToScVals("__constructor", args) : [],
       salt: Keypair.random().rawPublicKey(),
     }));
@@ -74,10 +74,26 @@ export class LiveContract {
   /** Makes a call. Returns its value and transaction, or throws a Refusal. */
   async call(who, name, args = {}) {
     const operation = this.operation(name, args);
-    const trial = await tryOut(operation, who.address);
+    // An account that is a contract cannot send, so its payer does, with its approval.
+    const sender = who.approve ? who.payer : who;
+    const trial = await tryOut(operation, sender.address);
     if (isRefusal(trial)) throw this.explain(trial.error);
-    const { returnValue, hash: id } = await act(who, operation);
+    const { returnValue, hash: id } = who.approve
+      ? await this.#callApproved(who, operation, trial.result.auth)
+      : await act(who, operation);
     return { value: this.result(name, returnValue), hash: id };
+  }
+
+  /** Has the account approve what the trial says it must, and sends the call. */
+  async #callApproved(who, operation, needed) {
+    const auth = [];
+    for (const { credentials, rootInvocation } of needed) {
+      const asked = credentials.type === "sorobanCredentialsAddress"
+        && Address.fromScAddress(credentials.address.address).toString();
+      if (asked !== who.address) throw new Error("This call needs somebody else's approval.");
+      auth.push(await approvalOf(who.address, rootInvocation, who.approve));
+    }
+    return sendApproved(who.payer, operation.body.invokeHostFunctionOp.hostFunction, auth);
   }
 
   /**
@@ -91,6 +107,8 @@ export class LiveContract {
       return await this.call(who, name, args);
     } catch (refusal) {
       if (!(refusal instanceof Refusal) || !refusal.code) throw refusal;
+      // A device is not asked to approve something that is bound to fail.
+      if (who.approve) return { refusal };
       return { refusal: await this.#putOnRecord(who, name, args, witness, refusal) };
     }
   }

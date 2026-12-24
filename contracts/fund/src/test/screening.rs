@@ -494,7 +494,7 @@ fn anyone_may_lock_a_wallet_whose_time_is_up() {
     w.pass(1);
     w.fund.end_approval(&ben, &ada);
     refused!(w.fund.try_end_approval(&ben, &ada), ApprovalExpired);
-    let last = w.fund.trail(&ben, &1).last().unwrap();
+    let last = w.fund.trail(&w.fund.address, &1).last().unwrap();
     assert_eq!(last.what, Symbol::new(&w.e, "approval_ended"));
 }
 

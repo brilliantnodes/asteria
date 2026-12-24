@@ -5,7 +5,7 @@ import { callAsAgent } from "./agent.js";
 import { LiveContract } from "./contract.js";
 import { textOf } from "./lists.js";
 import {
-  act, Asset, fingerprint, fundWithTestXlm, idOf, latestLedger, Operation, personWithKey, UNIT,
+  act, Asset, fingerprint, fundWithTestXlm, idOf, latestLedger, Operation, personWithKey, UNIT, unhex,
 } from "./network.js";
 
 /** The seats at the table. The agent's key works only through the agent account. */
@@ -22,7 +22,8 @@ const termsFor = (deployment, { name, currency, share, people, terms }) => ({
   share: idOf(share),
   feed: deployment.feed,
   desk: deployment.desk,
-  assets: deployment.assets.map(({ token, symbol }) => ({ token, symbol })),
+  assets: deployment.assets.map(({ token, symbol, others = [] }) => ({ token, symbol, others })),
+  name_check: deployment.nameCheck,
   payees: [people.auditor.address],
   fee_payee: people.company.address,
   required_lists: ["OFAC", "UN"],
@@ -32,9 +33,12 @@ const termsFor = (deployment, { name, currency, share, people, terms }) => ({
   min_period: 0n, // practice cannot wait; a real fund would
   tolerance_bps: 100,
   price_max_age: PRICE_MAX_AGE,
+  price_max_still: DAY,
+  silent_move_bps: 1000,
   gate_bps: 1000,
   gate_floor: 10n * UNIT,
   gate_max_wait: 12,
+  exit_after: 120n, // practice cannot wait here either: a real fund would say 90 days
   max_holding_bps: 5000,
   cost_cap_bps: 100,
   fee_bps: 100,
@@ -134,11 +138,30 @@ export class House {
   /** The agent publishes the fingerprint and size of a sanctions list. Returns its number. */
   postList(list) {
     return this.asAgent("post_list", {
-      name: list.name, entries: list.entries.length, fingerprint: fingerprint(textOf(list)),
+      name: list.name,
+      entries: list.entries.length,
+      fingerprint: fingerprint(textOf(list)),
+      root: unhex(list.tree.root),
     });
   }
 
-  /** The agent records that it screened a wallet. `file` is its private report. */
+  /** An investor asks to be screened. Only a seal of the name goes to the ledger. */
+  askScreening(who, seal) {
+    return this.fund.call(who, "ask_screening", { investor: who.address, name: seal });
+  }
+
+  /**
+   * Sends proofs that a sealed name is on none of the lists, by the numbers of the lists.
+   * Nobody signs for a proof, so anyone can send it.
+   */
+  sendProofs(wallet, proofs, sender = this.people.company) {
+    return this.fund.call(sender, "prove_name", { wallet: wallet.address, proofs });
+  }
+
+  /**
+   * The agent records that it screened a wallet. `file` is its private report. It holds the
+   * investor's secret number, or its fingerprint would let others guess the name.
+   */
   recordScreening(wallet, request, file, lists) {
     const evidence = fingerprint(file);
     return this.asAgent("recommend", { wallet: wallet.address, request, evidence, lists });

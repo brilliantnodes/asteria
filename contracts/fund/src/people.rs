@@ -79,6 +79,22 @@ pub fn is_paid(terms: &Terms, who: &Address) -> bool {
     terms.fee_payee == *who || terms.payees.contains(who)
 }
 
+/// Records a step that anyone may take. Role holders sign with their own name. For anybody
+/// else the step stands under the fund's, where readers of the history will find it.
+pub fn note_from_anyone(
+    e: &Env,
+    book: &mut Book,
+    caller: &Address,
+    what: &str,
+    subject: u32,
+    wallet: Option<&Address>,
+) {
+    let known = role_of(&store::roles(e), caller).is_some();
+    let fund = e.current_contract_address();
+    let who = if known { caller } else { &fund };
+    store::record(e, book, who, what, subject, wallet, None);
+}
+
 /// Longest name, memo or reason the fund keeps, in bytes.
 const MAX_TEXT: u32 = 200;
 /// Most sanctions lists one screening may name.
@@ -364,7 +380,8 @@ pub fn end_approval(e: &Env, caller: &Address, wallet: &Address) -> Result<(), E
         return Err(Error::ApprovalExpired); // and already locked
     }
     lock(e, wallet);
-    note(e, caller, "approval_ended", 0, Some(wallet), None);
+    let mut book = store::book(e);
+    note_from_anyone(e, &mut book, caller, "approval_ended", 0, Some(wallet));
     Ok(())
 }
 

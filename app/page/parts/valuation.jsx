@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { freshPrices } from "../../lib/network.js";
+import { pricesThatCount } from "../../lib/feeds.js";
 import { dollars, feedDollars, units, when } from "../format.js";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -8,7 +8,7 @@ export function Valuation({ desk, view }) {
   const { sheet, book, waitingNav, terms } = view;
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
-    return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} latest={view.navs.at(-1)} />;
+    return <Proposal desk={desk} terms={terms} book={book} period={sheet.to_price} />;
   }
   return (
     <>
@@ -24,16 +24,16 @@ export function Valuation({ desk, view }) {
 
 const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
 
-function Proposal({ desk, terms, book, period, latest }) {
+function Proposal({ desk, terms, book, period }) {
   const { house, deployment } = desk;
   const [feed, setFeed] = useState(null);
   const [off, setOff] = useState(0);
   useEffect(() => {
-    freshPrices(terms.feed, terms.assets.map(({ symbol }) => symbol), terms.price_max_age).then(setFeed);
+    pricesThatCount(terms, book).then(setFeed);
   }, [period]);
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
-  // Without a live price the administrator starts from the latest one the fund knows.
-  const known = (i) => feed[i]?.price ?? (latest?.lines[i].price || latest?.lines[i].feed_price || ONE_DOLLAR);
+  // Without a live price the administrator starts from the last one that counted.
+  const known = (i) => feed[i].price ?? (book.seen[i].trusted || ONE_DOLLAR);
   const prices = feed.map((_, i) => (known(i) * BigInt(1000 + off * 10)) / 1000n);
   const far = Math.abs(off) > terms.tolerance_bps / 100;
   const holds = book.units.some((held) => held > 0n);
@@ -48,7 +48,7 @@ function Proposal({ desk, terms, book, period, latest }) {
           {deployment.assets.map((asset, i) => (
             <tr key={asset.symbol}>
               <td>{asset.name}</td><td>{units(book.units[i])}</td>
-              <td class="n">{feed[i] ? feedDollars(feed[i].price) : "silent"}</td>
+              <td class="n"><FeedSays heard={feed[i]} /></td>
               <td class={`n ${far && holds ? "off" : ""}`}>{feedDollars(prices[i])}</td>
             </tr>
           ))}
@@ -65,16 +65,32 @@ function Proposal({ desk, terms, book, period, latest }) {
   );
 }
 
+/** What the feeds say about one asset, and why it may not count. */
+function FeedSays({ heard: { price, first, others, frozen, agreed } }) {
+  const second = others.find(Boolean);
+  const aside = (text) => <small class="aside">{text}</small>;
+  if (price === null) {
+    return <>silent{!agreed && aside("its two feeds disagree")}{frozen && aside("the price has not moved for too long")}</>;
+  }
+  return (
+    <>
+      {feedDollars(price)}
+      {second && aside(first && !frozen ? `second feed ${feedDollars(second.price)}` : "from the second feed")}
+    </>
+  );
+}
+
 function WaitingNav({ desk, view }) {
   const { house, people } = desk;
-  const { waitingNav: nav, roles, terms } = view;
+  const { waitingNav: nav, roles, terms, book } = view;
   // The fund asks the feed again at every signature, so the page keeps asking too: the feed can
   // fall silent, or come back, while a NAV waits.
   const [silent, setSilent] = useState(nav.feed_silent);
   useEffect(() => {
-    const held = nav.lines.filter((line) => line.units > 0n).map(({ symbol }) => symbol);
-    freshPrices(terms.feed, held, terms.price_max_age)
-      .then((found) => setSilent(found.includes(null)), () => {});
+    pricesThatCount(terms, book).then(
+      (found) => setSilent(found.some(({ price }, i) => price === null && nav.lines[i].units > 0n)),
+      () => {},
+    );
   }, [view]);
   return (
     <>
@@ -83,7 +99,8 @@ function WaitingNav({ desk, view }) {
       {silent && !nav.officer_confirmed && (
         <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
           act={(person) => house.attempt(person, "confirm_without_feed", { officer: person.address, nav: nav.nav })}>
-          <p>The price feed is silent, so this NAV needs a third signature.</p>
+          <p>No price feed can check this NAV at the moment, so it needs a third signature. The prices
+            still have to stay within {terms.silent_move_bps / 100}% of the last ones that counted.</p>
         </SignLine>
       )}
       <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"

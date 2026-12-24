@@ -11,7 +11,12 @@ const MOST_BRANCHES = 256;
 
 
 /** The number that stands for a name. Order of words, capitals and accents do not matter. */
-export const nameKey = (name) => fingerprint(wordsOf(name).join(" ")).slice(0, KEY);
+export function nameKey(name) {
+  const words = wordsOf(name);
+  // Otherwise "???" would be on no list, and a proof would say so.
+  if (words.length === 0) throw new Error("A name needs at least one letter.");
+  return fingerprint(words.join(" ")).slice(0, KEY);
+}
 const walletKey = (wallet) => hash(new Address(wallet).toScVal().toXDR()).slice(0, KEY);
 
 export const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(KEY)));

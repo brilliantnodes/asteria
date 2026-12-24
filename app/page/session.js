@@ -5,6 +5,7 @@ import deployment from "../deployment.json";
 import { LiveContract } from "../lib/contract.js";
 import { House } from "../lib/house.js";
 import { Keypair, personWithKey } from "../lib/network.js";
+import { passkeyPerson } from "../lib/passkey.js";
 import { walletPerson } from "./wallet.js";
 
 const slot = (fund) => `practice:${fund}`;
@@ -18,11 +19,14 @@ export function keep(house, extra) {
     currency,
     share: { code: share.code, issuer: share.issuer },
     secrets: Object.fromEntries(Object.entries(own).map(([name, who]) => [name, who.key.secret()])),
-    investor: investor && (investor.wallet
-      ? { wallet: investor.address }
-      : { secret: investor.key.secret() }),
+    investor: investor && keptInvestor(investor),
     ...extra,
   }));
+}
+
+function keptInvestor({ wallet, passkey, address, key }) {
+  if (wallet) return { wallet: address };
+  return passkey ? { passkey, address } : { secret: key.secret() };
 }
 
 /** Gives back a practice fund and what was kept with it, or null for anybody else's fund. */
@@ -34,16 +38,18 @@ export async function recall(address) {
     Object.entries(kept.secrets).map(([name, secret]) => [name, person(name, secret)]),
   );
   if (kept.investor) {
-    people.investor = kept.investor.wallet
-      ? walletPerson(kept.investor.wallet)
-      : person("investor", kept.investor.secret);
+    const { wallet, passkey, address: account, secret } = kept.investor;
+    if (wallet) people.investor = walletPerson(wallet);
+    else if (passkey) people.investor = passkeyPerson(account, passkey, people.company);
+    else people.investor = person("investor", secret);
   }
   const [fund, account] = await Promise.all([
     LiveContract.at(address, deployment.code.fund),
     LiveContract.at(kept.account, deployment.code.agentAccount),
   ]);
   const house = new House(deployment, { ...kept, fund, account, people });
-  return { house, lists: kept.lists ?? [], log: kept.log ?? [] };
+  const { lists = [], log = [], name = null, report = null } = kept;
+  return { house, lists, log, name, report };
 }
 
 export const ownFunds = () => Object.keys(sessionStorage)

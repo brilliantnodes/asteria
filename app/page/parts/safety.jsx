@@ -1,6 +1,10 @@
-import { act, Operation, refusedPayment } from "../../lib/network.js";
+import { refusedTransfer } from "../../lib/contract.js";
+import { act, idOf, Operation, refusedPayment, UNIT } from "../../lib/network.js";
+import { jump } from "../jump.js";
+import { hasEnded } from "./next.js";
 import { Answer, SignLine } from "./signature.jsx";
 
+const APPROVED = 1;
 const FROZEN = 3;
 
 export function Safety({ desk, view }) {
@@ -9,6 +13,9 @@ export function Safety({ desk, view }) {
   const frozen = file?.standing === FROZEN;
   const leak = async () => {
     await act(people.auditor, Operation.changeTrust({ asset: house.share }));
+    if (people.investor.passkey) {
+      return { refusal: await refusedTransfer(wallet, people.auditor.address, idOf(house.share), UNIT) };
+    }
     const { name, hash } = await refusedPayment(people.investor, {
       to: people.auditor.address, asset: house.share, amount: "1",
     });
@@ -35,6 +42,13 @@ export function Safety({ desk, view }) {
           ? "The wallet is frozen. It cannot deal, collect or send its shares."
           : "If a list changes, the officer can freeze a wallet at once."}</p>
       </SignLine>
+      {file?.standing === APPROVED && !hasEnded(file) && (
+        <SignLine desk={desk} id="end" role="officer" verb="End the approval"
+          act={(person) => house.attempt(person, "end_approval", { caller: person.address, wallet })}>
+          <p>A freeze stops everything. Ending an approval is milder: the investor can receive no more
+            shares and put no more money in, but can still leave.</p>
+        </SignLine>
+      )}
       <div class="sign-form">
         <p>The officer can also switch the agent off. Its key stops working in the same moment.</p>
         <button type="button" disabled={Boolean(desk.busy) || desk.agentOff}
@@ -46,6 +60,18 @@ export function Safety({ desk, view }) {
           })}>{desk.agentOff ? "The agent is switched off" : "Switch the agent off"}</button>
         <Answer desk={desk} id="dismiss" />
       </div>
+      <Vanished terms={view.terms} statement={statement} />
     </>
   );
 }
+
+/** What is left when nobody who runs the fund signs any more. */
+const Vanished = ({ terms, statement }) => (
+  <div class="sign-form">
+    <h3>What if everybody disappears?</h3>
+    <p>Suppose all five people lose their keys, the price feed stops and nobody trades. Your money is
+      not locked in. Hand your shares in, wait {Number(terms.exit_after) / 60} minutes, and take your slice of
+      everything the fund holds. The contract needs your signature and nobody else's.</p>
+    <p><a href="#dealing" onClick={(event) => jump(event, "dealing")}>{statement?.shares > 0n ? "Hand shares in and try it" : "It starts under Dealing"}</a></p>
+  </div>
+);

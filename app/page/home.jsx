@@ -40,6 +40,19 @@ export function Home() {
         </table>
       </section>
 
+      <section aria-labelledby="new-title">
+        <h2 id="new-title">Better for the investor than paper rules</h2>
+        <dl class="promises">
+          <div><dt>You can always leave</dt><dd>If the people vanish or the price feed dies, you sign alone and take
+            your exact slice of the cash, gold and euro.</dd></div>
+          <div><dt>Your name stays yours</dt><dd>The ledger gets a sealed name, and a proof made in your browser that it is on
+            no sanctions list. Nobody can read the name from it.</dd></div>
+          <div><dt>No wallet needed</dt><dd>Your fingerprint, face or screen lock can open an account and sign for it.</dd></div>
+          <div><dt>Prices are checked twice</dt><dd>The euro has two Reflector feeds with different sources, and they
+            must agree. A price that stands still for a day no longer counts.</dd></div>
+        </dl>
+      </section>
+
       <section aria-labelledby="check-title">
         <h2 id="check-title">Check it yourself</h2>
         <dl class="checks">
@@ -90,6 +103,7 @@ function OpenFund() {
       const house = await openHouse(deployment, {
         name: "Lantern Practice Fund",
         currency,
+        terms: { required_lists: ["OFAC", "UN", "PRACTICE"] },
         report: (text, hash) => setSteps((before) => [...before, { text, hash }]),
       });
       keep(house);

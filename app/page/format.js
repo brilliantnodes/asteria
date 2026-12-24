@@ -14,6 +14,8 @@ export const units = (n) => amount.format(Number(n) / 1e7);
 /** A price from the feed, which has fourteen decimals. */
 export const feedDollars = (n) => price.format(Number(n) / 1e14);
 export const when = (seconds) => moment.format(new Date(Number(seconds) * 1000));
+const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+export const clock = (seconds) => hour.format(new Date(Number(seconds) * 1000));
 const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 export const day = (seconds) => date.format(new Date(Number(seconds) * 1000));
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -38,17 +40,20 @@ const STEPS = {
   fund_opened: "Fund opened",
   screening_asked: "Asked to be screened",
   list_posted: "Posted a sanctions list",
+  name_proved: "Proved the name is on no list",
   screened: "Recorded a screening",
   wallet_approved: "Approved a wallet",
   wallet_refused: "Refused a wallet",
   wallet_frozen: "Froze a wallet",
   wallet_unfrozen: "Lifted a freeze",
+  approval_ended: "Ended an approval",
   subscribed: "Subscribed",
   redemption_asked: "Handed in shares",
   order_cancelled: "Cancelled an order",
   order_reclaimed: "Took an order back",
   shares_collected: "Received shares",
   money_collected: "Received dollars",
+  left_in_kind: "Left with a slice of everything",
   period_closed: "Closed the period",
   nav_proposed: "Proposed the NAV",
   nav_confirmed: "Confirmed the NAV without the feed",

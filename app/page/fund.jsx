@@ -1,7 +1,9 @@
 import { useState } from "preact/hooks";
 import { contractPage } from "../lib/network.js";
+import { passkeysWork } from "../lib/passkey.js";
 import { useDesk } from "./desk.js";
 import { inSentence, roleName, short, stepName } from "./format.js";
+import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
 import { Dealing } from "./parts/dealing.jsx";
 import { Factsheet, Record } from "./parts/factsheet.jsx";
@@ -73,7 +75,7 @@ export function Fund({ address }) {
         <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
       </div>
 
-      {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
+      {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} deployment={desk.deployment} close={() => setPaper(null)} />}
       {paper?.statement && <StatementPaper statement={paper.statement} fund={fund} close={() => setPaper(null)} />}
     </main>
   );
@@ -105,13 +107,6 @@ function Latest({ desk, steps }) {
   );
 }
 
-/** The address bar holds the fund, so a jump within the page is done by hand. */
-function jump(event, id) {
-  event.preventDefault();
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById(id).scrollIntoView({ behavior: calm ? "auto" : "smooth" });
-}
-
 function SeatInvestor({ desk }) {
   const working = desk.busy === "seat";
   const given = desk.house.currency === "TUSD"; // Circle's dollars have to come from Circle
@@ -120,13 +115,14 @@ function SeatInvestor({ desk }) {
       <p>Five people run this fund, and you hold all their practice keys. Who puts the money in?</p>
       <p class="choices">
         <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("wallet")}>My own wallet</button>
+        {given && passkeysWork() && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("passkey")}>My fingerprint or face</button>}
         {given && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
       </p>
       <p class="small">{working
         ? "Making the account ready…"
         : <>Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
           used to be called Freighter, set to Test Net. {given
-            ? "Both get 1,000 test dollars, which are worth nothing."
+            ? "With a fingerprint, a face or a screen lock you need no wallet: your device signs, and a contract checks it. Everybody gets 1,000 test dollars, which are worth nothing."
             : <>This fund takes Circle's test USDC, free at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</>}</>}</p>
       <Answer desk={desk} id="seat" />
     </div>

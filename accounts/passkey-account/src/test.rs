@@ -17,7 +17,7 @@ impl Device {
         Device(SigningKey::from_slice(&[seed; 32]).unwrap())
     }
 
-    fn key(&self, e: &Env) -> PublicKey {
+    fn key(&self, e: &Env) -> BytesN<65> {
         let point = self.0.verifying_key().to_encoded_point(false);
         BytesN::from_array(e, point.as_bytes().try_into().unwrap())
     }

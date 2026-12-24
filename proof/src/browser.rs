@@ -1,5 +1,8 @@
 //! The few functions the web page and the demo call. Everything passes through memory: the
 //! caller asks for room, writes its bytes, and reads the answer from the same place.
+//!
+//! `cargo build --release --lib --target wasm32-unknown-unknown` makes the program that is
+//! kept as `app/proof/name_proof.wasm`.
 use ark_bls12_381::{Bls12_381, Fr};
 use ark_ff::PrimeField;
 use ark_groth16::ProvingKey;

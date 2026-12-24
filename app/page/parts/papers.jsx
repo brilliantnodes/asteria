@@ -1,6 +1,7 @@
 // The papers an investor gets: a contract note for one order, and a statement.
 import { useEffect, useRef } from "preact/hooks";
-import { CANCELLED } from "./next.js";
+import { sliceOf } from "./dealing.jsx";
+import { CANCELLED, IN_KIND } from "./next.js";
 import { dollars, sharePrice, short, units, when } from "../format.js";
 
 export function Paper({ title, close, children }) {
@@ -18,7 +19,7 @@ export function Paper({ title, close, children }) {
   );
 }
 
-export function ContractNote({ note, fund, currency, close }) {
+export function ContractNote({ note, fund, currency, deployment, close }) {
   const buying = note.order.kind === 0;
   return (
     <Paper title={`Contract note ${note.number}`} close={close}>
@@ -31,6 +32,9 @@ export function ContractNote({ note, fund, currency, close }) {
         <div><dt>Price of a share</dt><dd>{sharePrice(note.share_price)}</dd></div>
         <div><dt>{buying ? "Shares bought" : "Dollars paid so far"}</dt><dd>{buying ? units(note.due) : dollars(note.due)}</dd></div>
         <div><dt>Already collected</dt><dd>{units(note.order.collected)}</dd></div>
+        {note.order.in_kind.map((slice) => (
+          <div key="slice"><dt>{units(slice.shares)} shares taken in kind</dt><dd>{sliceOf(slice, deployment)}</dd></div>
+        ))}
         {note.still_waiting > 0n && <div><dt>Shares behind the gate</dt><dd>{units(note.still_waiting)}</dd></div>}
       </dl>
     </Paper>
@@ -51,7 +55,7 @@ export function StatementPaper({ statement, fund, close }) {
         <tbody>
           {statement.notes.map((note) => (
             <tr key={note.number}>
-              <td>{note.number}</td><td>{note.order.kind === 0 ? "Subscription" : "Redemption"}{note.order.status === CANCELLED && ", cancelled"}</td>
+              <td>{note.number}</td><td>{note.order.kind === 0 ? "Subscription" : "Redemption"}{note.order.status === CANCELLED && ", cancelled"}{note.order.status === IN_KIND && ", taken in kind"}</td>
               <td class="n">{units(note.order.amount)}</td><td class="n">{units(note.order.collected)}</td>
             </tr>
           ))}

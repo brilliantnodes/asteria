@@ -84,12 +84,12 @@ impl Tree {
         let above = self.climb(self.tops.clone(), CUT, DEPTH);
         let inside = place % (1 << CUT);
         let mut path = Vec::with_capacity(DEPTH);
-        for height in 0..DEPTH {
+        for (height, empty) in self.empty.iter().enumerate().take(DEPTH) {
             let (level, place) = match height.checked_sub(CUT) {
                 None => (&branch[height], inside >> height),
                 Some(higher) => (&above[higher], place >> height),
             };
-            let neighbour = level.get(place ^ 1).unwrap_or(&self.empty[height]);
+            let neighbour = level.get(place ^ 1).unwrap_or(empty);
             path.push((*neighbour, place % 2 == 1));
         }
         Some(Gap {

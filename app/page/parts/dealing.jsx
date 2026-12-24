@@ -1,5 +1,7 @@
-import { useState } from "preact/hooks";
-import { dollars, toUnits, units } from "../format.js";
+import { useEffect, useState } from "preact/hooks";
+import { act, Asset, Operation } from "../../lib/network.js";
+import { clock, dollars, toUnits, units } from "../format.js";
+import { leavesAt } from "./next.js";
 import { Answer, SignLine } from "./signature.jsx";
 
 function AmountForm({ desk, id, label, verb, start, unit, children, act }) {
@@ -37,12 +39,19 @@ export function Dealing({ desk, view, showNote }) {
           <small>You hold {units(statement?.shares ?? 0n)} shares.</small>
         </AmountForm>
       </div>
-      <Orders desk={desk} open={open} notes={statement?.notes ?? []} showNote={showNote} />
+      <Orders desk={desk} terms={view.terms} open={open} notes={statement?.notes ?? []} showNote={showNote} />
     </>
   );
 }
 
-const STATUS = ["", "Settled", "Cancelled", "Taken back"];
+/** A slice in words: "12.00 dollars, 0.02 oz of gold, 31.5 euro". */
+export const sliceOf = ({ cash, units: got }, { assets }) => [
+  `${dollars(cash)} dollars`,
+  ...assets.map(({ name, unit, symbol }, i) => got[i] > 0n
+    && `${units(got[i])} ${unit === symbol ? "" : `${unit} of `}${name.toLowerCase()}`).filter(Boolean),
+].join(", ");
+
+const STATUS = ["", "Settled", "Cancelled", "Taken back", "Taken in kind"];
 
 function stateOf(note, open) {
   if (note.order.status !== 0) return STATUS[note.order.status];
@@ -52,10 +61,33 @@ function stateOf(note, open) {
   return "Ready to collect";
 }
 
-function Orders({ desk, open, notes, showNote }) {
-  const { house, people } = desk;
+/** The time now, to the nearest five seconds, so that a button can appear when its time comes. */
+function useClock() {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 5_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function Orders({ desk, terms, open, notes, showNote }) {
+  const { house, people, deployment } = desk;
+  const now = useClock();
   if (notes.length === 0) return <p class="small">No orders yet.</p>;
   const order = (note) => ({ investor: note.investor, order: note.number });
+  const leaving = notes.map((note) => leavesAt(note, terms)).filter(Boolean);
+  const leave = async (note) => {
+    const { investor } = people;
+    // Ordinary accounts have to accept an asset before they can receive it.
+    if (!investor.passkey) {
+      const { issuer } = deployment.dollars.TUSD;
+      await act(investor, deployment.assets.map(({ code }) =>
+        Operation.changeTrust({ asset: new Asset(code, issuer) })));
+    }
+    const answer = await house.attempt(investor, "leave_in_kind", { ...order(note), without: [] });
+    return answer.refusal ? answer : { ...answer, text: `You left with ${sliceOf(answer.value, deployment)}.` };
+  };
   return (
     <>
       <table>
@@ -84,6 +116,12 @@ function Orders({ desk, open, notes, showNote }) {
                     Cancel
                   </button>
                 )}
+                {leavesAt(note, terms) && (
+                  <button type="button" class="quiet" disabled={Boolean(desk.busy) || now < leavesAt(note, terms)}
+                    onClick={() => desk.run("order", "investor", () => leave(note))}>
+                    {now < leavesAt(note, terms) ? `In kind from ${clock(leavesAt(note, terms))}` : "Take it in kind"}
+                  </button>
+                )}
                 {note.priced && <button type="button" class="quiet" onClick={() => showNote(note)}>Contract note</button>}
               </td>
             </tr>
@@ -91,6 +129,8 @@ function Orders({ desk, open, notes, showNote }) {
         </tbody>
       </table>
       <Answer desk={desk} id="order" />
+      {leaving.length > 0 && <p class="small">Taking it in kind needs nobody else: you sign alone and get your
+        exact slice of the cash, the gold and the euro. Real funds would make you wait months for this, practice funds two minutes.</p>}
     </>
   );
 }

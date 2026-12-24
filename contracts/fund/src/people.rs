@@ -283,7 +283,8 @@ fn check_lists(e: &Env, used: &Vec<u32>) -> Result<(), Error> {
 /// screened again first.
 ///
 /// Where the terms name a contract that checks proofs, an approval also needs a proof for
-/// every list. So not even the agent and the officer together can approve a listed name.
+/// every list. What is left to trust is that the agent posts the real lists, and anyone can
+/// check that: the root and the fingerprint follow from the official list.
 pub fn decide(
     e: &Env,
     caller: &Address,

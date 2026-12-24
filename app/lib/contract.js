@@ -88,8 +88,9 @@ export class LiveContract {
   async #callApproved(who, operation, needed) {
     const auth = [];
     for (const { credentials, rootInvocation } of needed) {
-      const asked = credentials.type === "sorobanCredentialsAddress"
-        && Address.fromScAddress(credentials.address.address).toString();
+      // A node may name the account in an older or a newer form. Both hold the same address.
+      const account = credentials.value?.address;
+      const asked = account && Address.fromScAddress(account).toString();
       if (asked !== who.address) throw new Error("This call needs somebody else's approval.");
       auth.push(await approvalOf(who.address, rootInvocation, who.approve));
     }
@@ -179,6 +180,16 @@ export const callAsset = (who, asset, name, ...args) => act(who, new Contract(as
     ? nativeToScVal(arg, { type: "i128" })
     : new Address(arg).toScVal())),
 ));
+
+/** Tries to send an asset by its contract, as accounts that are contracts do. Returns the refusal. */
+export async function refusedTransfer(from, to, asset, amount) {
+  const operation = new Contract(asset).call("transfer",
+    ...[from, to].map((address) => new Address(address).toScVal()), nativeToScVal(amount, { type: "i128" }));
+  const trial = await tryOut(operation);
+  if (!isRefusal(trial)) throw new Error("This payment should have been refused.");
+  const code = /Error\(Contract, #(\d+)\)/.exec(trial.error)?.[1];
+  return new Refusal({ name: "Stellar", why: TOKEN_REFUSALS[code] ?? "Stellar does not allow this payment." });
+}
 
 export const invocation = (call) => new xdr.SorobanAuthorizedInvocation({
   function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(call),

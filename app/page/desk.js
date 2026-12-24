@@ -9,6 +9,8 @@ import {
 import { readFund } from "../lib/snapshot.js";
 import { roleName } from "./format.js";
 import { keep, recall } from "./session.js";
+import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
+import { NAME } from "./brand.js";
 import { connectWallet } from "./wallet.js";
 
 const REFRESH_EVERY = 20_000;
@@ -25,6 +27,8 @@ export function useDesk(address) {
   const [log, setLog] = useState([]);
   const [lists, setLists] = useState([]);
   const [report, setReport] = useState(null);
+  // The investor's name and secret number. Only this tab has them: the ledger has a seal.
+  const [name, setName] = useState(null);
   const [agentOff, setAgentOff] = useState(false);
   const contract = useRef();
   const placesSeen = useRef(0);
@@ -52,6 +56,8 @@ export function useDesk(address) {
         setPeople(kept.house.people);
         setLists(kept.lists);
         setLog(kept.log);
+        setName(kept.name);
+        setReport(kept.report);
         // The agent account remembers whether the officer switched the agent off.
         const appointment = await kept.house.account.read("appointment", { fund: address });
         setAgentOff(!appointment);
@@ -75,8 +81,8 @@ export function useDesk(address) {
   }, [house, people.investor, view]);
 
   useEffect(() => {
-    if (house) keep(house, { lists, log });
-  }, [house, people, lists, log]);
+    if (house) keep(house, { lists, log, name, report });
+  }, [house, people, lists, log, name, report]);
 
   /** Runs one action, shows what came of it, and reads the fund again. */
   const run = async (id, seat, task) => {
@@ -104,7 +110,7 @@ export function useDesk(address) {
     setBusy(null);
   };
 
-  /** Gives the investor's seat to the visitor's wallet, or to a person made up here. */
+  /** Gives the investor's seat to the visitor's wallet or passkey, or to a person made up here. */
   const seatInvestor = (kind) => run("seat", "investor", async () => {
     const { dollar, people: seated } = house;
     const trust = Operation.changeTrust({ asset: dollar });
@@ -113,6 +119,8 @@ export function useDesk(address) {
       investor = await connectWallet();
       if (!await accountExists(investor.address)) await fundWithTestXlm(investor.address);
       await act(investor, trust);
+    } else if (kind === "passkey") {
+      investor = await openPasskeyAccount(deployment, await newPasskey(NAME), seated.company);
     } else {
       investor = personWithKey("investor");
       await act(seated.company, [
@@ -127,8 +135,8 @@ export function useDesk(address) {
   });
 
   return {
-    address, deployment, house, view, problem, people, money, busy, answers, log, lists, report,
+    address, deployment, house, view, problem, people, money, busy, answers, log, lists, report, name,
     agentOff, file: view?.file, statement: view?.statement,
-    run, seatInvestor, setLists, setReport, setAgentOff,
+    run, seatInvestor, setLists, setReport, setName, setAgentOff,
   };
 }

@@ -114,6 +114,11 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
 .checks { max-width: 56rem; }
 .checks > div { flex-wrap: wrap; }
 
+.promises { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); margin-top: 1.5rem; }
+.promises > div { display: block; border: 0; border-top: 2px solid var(--ink); padding: 0.7rem 0 0; }
+.promises dt { font-size: 1.1rem; font-weight: 640; }
+.promises dd { text-align: left; margin-top: 0.3rem; max-width: 52ch; }
+
 /* A fund */
 .fund { display: grid; gap: 1.5rem 2rem; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); align-items: start; }
 .fund-head { grid-column: 1 / -1; padding-top: 0.75rem; }
@@ -136,6 +141,11 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
 .two .ink { display: none; }
 .two .sign-role { display: none; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.two-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0 1.5rem; border-block: 1px solid var(--rule); }
+.two-views > div { display: block; border: 0; padding: 0.6rem 0; }
+.two-views dt { font-size: 0.875rem; color: var(--faded); }
+.two-views dd { text-align: left; font-size: 1.15rem; font-weight: 600; }
+.aside { display: block; font-size: 0.8rem; }
 .private { border-left: 6px solid var(--rule); padding: 0.1rem 0 0.1rem 1rem; margin: 1rem 0; }
 .price { margin: 0.5rem 0 0; }
 .price span { font-size: 3rem; font-weight: 660; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }

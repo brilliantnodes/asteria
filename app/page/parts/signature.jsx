@@ -44,6 +44,11 @@ export const Signed = ({ role, address, note }) => (
   </div>
 );
 
+const investorName = ({ wallet, passkey }) => {
+  if (wallet) return "You, with your wallet";
+  return passkey ? "You, with your passkey" : roleName("investor");
+};
+
 /**
  * A line waiting for a signature. `act` gets the person who signs and makes the call.
  * The right seat is chosen at first, and the visitor can put anybody else in it.
@@ -69,7 +74,7 @@ export function SignLine({ desk, role, verb, act, id, disabled, children }) {
             title="Who signs" aria-label={`Who signs as ${roleName(role)}`}>
             {seats.map((name) => (
               <option key={name} value={name}>
-                {name === "investor" && people.investor.wallet ? "You, with your wallet" : roleName(name)}
+                {name === "investor" ? investorName(people.investor) : roleName(name)}
               </option>
             ))}
           </select>

@@ -7,6 +7,14 @@ Investors find out later. Asteria is an investment fund whose rules are a Stella
 Every price needs two people, every payment needs two people, and only wallets that a compliance
 officer approved can hold a share. The ledger refuses anything else, and keeps the refusal.
 
+It also protects the investor from the fund:
+
+- **You can always ask for your slice.** If the people vanish or the price feed dies, an investor signs alone
+  and leaves with an exact part of the cash, the gold and the euro.
+- **Your name stays private.** The ledger gets a sealed name and a zero-knowledge proof that it is on
+  none of the sanctions lists. The contract checks the proof and never learns the name.
+- **No wallet needed.** A fingerprint, a face or a screen lock opens an investor account and signs for it.
+
 <img src="docs/refused.png" width="718" alt="A payment to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
 
 Everything here runs on Stellar's test network with money that is worth nothing.
@@ -39,9 +47,9 @@ You need [Node.js](https://nodejs.org) 22.12 or newer, and nothing else: no wall
 npm ci && npm run demo
 ```
 
-This opens a new fund on the test network and takes it through its whole life in about four
-minutes: screening, subscribing, two prices, buying gold and euro, redeeming, and freezing a
-wallet. Eleven calls are refused on the way, and each one is shown with its reason. Every line has a
+This opens a new fund on the test network and takes it through its whole life in about six
+minutes: private screening, subscribing, two prices, buying gold and euro, redeeming, leaving with a
+slice of everything, and freezing a wallet. Fifteen calls are refused on the way, and each one is shown with its reason. Every line has a
 link to its transaction. The keys are made in memory and gone when the demo ends.
 
 To click through it yourself:
@@ -51,7 +59,8 @@ npm run page
 ```
 
 Press **Open a practice fund**. You get the keys of all five people, kept in that browser tab only.
-Sign from the right seat and it works. Sign from the wrong seat and the ledger refuses.
+Sign from the right seat and it works. Sign from the wrong seat and the ledger refuses. The investor can be
+your own fingerprint or face, a wallet, or a person made up by the page.
 
 ## The rules
 
@@ -65,13 +74,22 @@ Sign from the right seat and it works. Sign from the wrong seat and the ledger r
 
 - **Screening against the official lists.** The agent compares each name and wallet with the OFAC and
   UN sanctions lists, more than 20,000 entries. It finds other spellings and missing middle names. The
-  ledger keeps the fingerprint of each list and of the agent's report, never the finding itself.
+  ledger keeps the fingerprint of each list and of the agent's report, never the finding itself. The
+  officer signs exactly the report they read.
+- **A proof next to the opinion.** The investor also proves that the sealed name is on none of the
+  lists. Without that proof the fund refuses the approval. The officer's only other way is an approval
+  with a public reason.
 - **One price for everyone.** Orders collect during a period and are dealt together, at a price
   nobody knows when they order.
 - **A gate on the way out.** One price pays out at most 10% of the fund. The rest waits its turn,
   oldest first. After 12 periods of waiting, only the cash in the fund sets the limit.
-- **A price that is checked.** Each proposed price must be within 1% of the live Reflector feed. If
-  the feed is silent, the officer has to sign as well.
+- **A way out that needs nobody.** Shares that have waited longer than the terms allow can be taken in kind: an
+  exact slice of the cash and of every asset, with the investor's signature alone. It needs no price, no
+  sale and no feed, and those who stay keep exactly what they had.
+- **A price that is checked twice.** Each proposed price must be within 1% of the live Reflector feed. The
+  euro has a second feed with other sources, and both have to agree. A price that has not moved for a day
+  counts as silent. While the feeds are silent the officer has to sign as well, and the price must stay
+  within 10% of the last one that counted.
 - **Payments only to names in the terms.** A payee who is not in the fund's terms cannot be paid,
   whoever signs.
 - **A history that shows gaps.** Every step is chained to the one before, so a missing or changed
@@ -79,53 +97,66 @@ Sign from the right seat and it works. Sign from the wrong seat and the ledger r
 
 These numbers are the demo fund's own terms. Each fund sets its own when it opens. The demo fund may
 close a period at once, so that nobody has to wait. A real fund sets a minimum, because rushing
-through periods would get around the gate.
+through periods would get around the gate. In the same way, a slice in kind can be taken after two minutes
+here, and after months in a real fund.
 
 ## What it uses from Stellar
 
 1. **Shares are an ordinary Stellar asset** that needs authorization. Stellar itself stops a
    transfer to a wallet nobody approved, even when the fund's contract is not involved.
 2. **Money comes in as a Stellar dollar**: a test dollar in the demo, or Circle's testnet USDC.
-3. **Reflector** checks the proposed prices of gold and euro inside the contract.
+3. **Reflector** checks the proposed prices of gold and euro inside the contract. In return the fund
+   offers its own share price through the same interface (SEP-40), so a lender or an exchange can read it
+   the way it reads any other feed.
 4. **The agent has a smart account** that the officer owns. Its key can post the fingerprints of the
    lists and recommend, nothing else, and the officer can switch it off at once.
 5. **Buying is one transaction**: the money leaves and the asset arrives together, or neither does.
-6. **Many funds from one deployment**: the registry opens each fund as its own contract. Nobody
+6. **Zero-knowledge proofs** are checked in the contract with Stellar's own BLS12-381 functions. The proof
+   is made in the investor's browser in a few seconds.
+7. **Passkeys**: an investor account is a contract that checks a fingerprint or face signature
+   (secp256r1) with OpenZeppelin's library.
+8. **Many funds from one deployment**: the registry opens each fund as its own contract. Nobody
    owns the registry.
 
 ## Check it on the ledger
 
 | Shared contract | Address |
 | --- | --- |
-| Registry, which opens the funds | [`CB6GE7FMQLRXMFJKZONW2GKIOTPXQRIYMEPF45YXYE5LEV4XG73PY3PY`](https://stellar.expert/explorer/testnet/contract/CB6GE7FMQLRXMFJKZONW2GKIOTPXQRIYMEPF45YXYE5LEV4XG73PY3PY) |
-| Test desk, which sells test gold and euro | [`CBW6JZLTFBYZVJ4JEWNKJTUZWHZJRSPWUBOXGJJNW6BJHS3XXWDOJ3XN`](https://stellar.expert/explorer/testnet/contract/CBW6JZLTFBYZVJ4JEWNKJTUZWHZJRSPWUBOXGJJNW6BJHS3XXWDOJ3XN) |
-| The agent's limit: recommend only | [`CDMDF4GARHSKYF7WXPKO677HBBUVIKLZ56KQLKAIKYWE2ZGUM5GTCBGO`](https://stellar.expert/explorer/testnet/contract/CDMDF4GARHSKYF7WXPKO677HBBUVIKLZ56KQLKAIKYWE2ZGUM5GTCBGO) |
-| Witness, which helps the demo record refused calls | [`CC7POYFMEO6PFBUSPC7IU6QNFFQRJYTYTGNKWNF6XGLFNXICWGXVUB25`](https://stellar.expert/explorer/testnet/contract/CC7POYFMEO6PFBUSPC7IU6QNFFQRJYTYTGNKWNF6XGLFNXICWGXVUB25) |
+| Registry, which opens the funds | [`CDNHE7UVJPKPZU46XGIHB7IUFNHE53JNOK2HL63DDNOB2X3KZZQ5K6DP`](https://stellar.expert/explorer/testnet/contract/CDNHE7UVJPKPZU46XGIHB7IUFNHE53JNOK2HL63DDNOB2X3KZZQ5K6DP) |
+| Name check, which verifies the proofs | [`CAKR57D4AZ7ASCPNBP2YG4D4PZKONNUXQ75S4QUTRMJ2MZS6VTIRBL3H`](https://stellar.expert/explorer/testnet/contract/CAKR57D4AZ7ASCPNBP2YG4D4PZKONNUXQ75S4QUTRMJ2MZS6VTIRBL3H) |
+| The agent's limit: recommend only | [`CD4JGEMGKYRPHAFHD34EQSC254NEDUI7RZ3ULV5DNP63T3YAYWHXDATI`](https://stellar.expert/explorer/testnet/contract/CD4JGEMGKYRPHAFHD34EQSC254NEDUI7RZ3ULV5DNP63T3YAYWHXDATI) |
+| Test desk, which sells test gold and euro | [`CAZ5LESZ2UH5YADQLSPYBULXZRIH5Q3ECAV46NGV2L5BR5TC3PASTL7H`](https://stellar.expert/explorer/testnet/contract/CAZ5LESZ2UH5YADQLSPYBULXZRIH5Q3ECAV46NGV2L5BR5TC3PASTL7H) |
+| Witness, which helps the demo record refused calls | [`CAC4MRMK4AGYRPTXJ7XDBUBS7Q7ENWA5C6E6OXRKAIPTG3FC2RF6OUWT`](https://stellar.expert/explorer/testnet/contract/CAC4MRMK4AGYRPTXJ7XDBUBS7Q7ENWA5C6E6OXRKAIPTG3FC2RF6OUWT) |
 | Reflector price feed (not ours) | [`CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
+| Reflector feed of crypto exchanges, second for the euro (not ours) | [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
 
-A complete demo run is in [`CC2S34Y7GPA3VOXM4OOKCVKFYKFARQYZ6RHNZA7RHZTJKQBE2FBXHPXO`](https://stellar.expert/explorer/testnet/contract/CC2S34Y7GPA3VOXM4OOKCVKFYKFARQYZ6RHNZA7RHZTJKQBE2FBXHPXO). Its main moments:
+A complete demo run is in [`CD6UE6VDTG4GHZRNK6K4ZUPO6Z77MQVVS5FPA7A54RH2KY4543N3YETF`](https://stellar.expert/explorer/testnet/contract/CD6UE6VDTG4GHZRNK6K4ZUPO6Z77MQVVS5FPA7A54RH2KY4543N3YETF). Its main moments:
 
 | What happened | Transaction |
 | --- | --- |
-| The registry opens the fund | [`f729a57f…`](https://stellar.expert/explorer/testnet/tx/f729a57f3fcc417b0c87a06a047b75784246b3c38b1003664e4b07c6df3d4675) |
-| **Refused:** the agent's key tries to approve an investor | [`5614432d…`](https://stellar.expert/explorer/testnet/tx/5614432d623f36951479933a966900528995475d79ad5716e27dc1729d81f4d7) |
-| The officer approves the investor | [`a41914d6…`](https://stellar.expert/explorer/testnet/tx/a41914d6d41b5c98229676133b5e02417db2135e748dd4ad21096a0f4009d57a) |
-| **Refused by Stellar itself:** shares sent to a stranger | [`b4336474…`](https://stellar.expert/explorer/testnet/tx/b433647424b93812c4dda7c2da3e1d381a3147fad605e6bd13b9658536b53589) |
-| The manager proposes to buy gold | [`9bc30240…`](https://stellar.expert/explorer/testnet/tx/9bc3024046d2040f8d0832646a5b896c3cbaf963785260bd431f4a992a09ec26) |
-| **Refused:** the manager countersigns their own payment | [`b9488357…`](https://stellar.expert/explorer/testnet/tx/b94883571c6c6c3878c024fa4ccd3d2802051f4ae3feb109e46deb091a1691d6) |
-| The reviewer countersigns, and the gold arrives | [`1b17677e…`](https://stellar.expert/explorer/testnet/tx/1b17677ed27a26487352d4c137b7e2f0669f5c1257751f582c1120913ad653b1) |
-| **Refused:** a gold price 5% away from Reflector | [`df18fdc0…`](https://stellar.expert/explorer/testnet/tx/df18fdc0de770e28a6e4ab2c5d15a79c726c3848ea3a786e983728e55f2be0d8) |
-| The reviewer approves the price of period 2 | [`14744f88…`](https://stellar.expert/explorer/testnet/tx/14744f8846734e155b2bcd24795d0df819c3e0b63020292942b26b80091c2ae8) |
+| The registry opens the fund | [`0b4d5cc6…`](https://stellar.expert/explorer/testnet/tx/0b4d5cc69683d0a8764e34a11d3339f3c8472bafbd10eecade9e7699f512e1aa) |
+| Ada asks to be screened, and the ledger gets a seal instead of the name | [`32f6f10f…`](https://stellar.expert/explorer/testnet/tx/32f6f10f2d87979b03f34a61de9114e0d3f7dc26239e79c4cceab8e9319b91de) |
+| **Refused:** the agent's key tries to approve an investor | [`f7d79622…`](https://stellar.expert/explorer/testnet/tx/f7d7962287922a71a8ffc47e48a143bd73b1a3bf92be330adb15904a42745047) |
+| **Refused:** a made-up proof for an investor | [`406c7f11…`](https://stellar.expert/explorer/testnet/tx/406c7f11a233874cfff97221bff58ad1022d577605c6fb3f8a0d2804e92ceec0) |
+| Ada proves that the sealed name is on neither list | [`fd143690…`](https://stellar.expert/explorer/testnet/tx/fd14369011c79f9e78a120cdc9a4df3f44aa770cfa84286d50f83b9cb1d93d06) |
+| **Refused by Stellar itself:** shares sent to a stranger | [`70cb59a4…`](https://stellar.expert/explorer/testnet/tx/70cb59a43d49118b2e09e0db282a1b2bf9a4998c647f8c6ee0306f9cc3c92133) |
+| The manager proposes to buy gold | [`4edb3757…`](https://stellar.expert/explorer/testnet/tx/4edb37579e4fa295ebbeea3e7138ba80257566c59ba2ae2bad4a2bcb5b97608e) |
+| **Refused:** the manager countersigns their own payment | [`aef75b92…`](https://stellar.expert/explorer/testnet/tx/aef75b9241f25587dbf7a5f8f0a93cf30ec59a62ab9c70a1e315ffde91d48841) |
+| The reviewer countersigns, and the gold arrives | [`1c8e9182…`](https://stellar.expert/explorer/testnet/tx/1c8e91826a6ecee78fa83cec17ba0fbe84f0873469c8fc14f23cf88205cca8ba) |
+| **Refused:** a gold price 5% away from Reflector | [`7c6f7e84…`](https://stellar.expert/explorer/testnet/tx/7c6f7e849317412f9539eb88443a24fd203635cd933abe4c03d40cac487590b7) |
+| The reviewer approves the price of period 2 | [`a92b27a7…`](https://stellar.expert/explorer/testnet/tx/a92b27a7eddb6f041ab445515f252e4a282ca25aea4f7671406445683978f461) |
+| **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`ba4354ff…`](https://stellar.expert/explorer/testnet/tx/ba4354ff82bcb07d14d98839a15d3145cf7b773221951767f9e8d6df3953457d) |
 
 A second fund, [`CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV`](https://stellar.expert/explorer/testnet/contract/CDC7BL3SUGVUERY5PE7I3CIYTB7FK6XWJEHFZY53IBJS6H6SKL2O3SKV),
 has been through eight periods with three investors. Its terms hold every period open for at least five
 minutes. The web page's start page links to it, and `npm run long-run` runs another in about an hour.
 
-The hash of the code every fund runs is `84a2a66f694d6d33de9745f4acb631d8ba4213fa83b129dfcb519c9af0c446cb`.
-Build the contracts as described below, and `npm run check-code` compares your build of all six
+The hash of the code every fund runs is `c9ce4f498d0aa11c8ac86431322b94c55f3e17c8240ec17fff11fa61471c5fc1`.
+Build the contracts as described below, and `npm run check-code` compares your build of all eight
 contracts with the code on the ledger. (Built with Rust 1.97.0 and Stellar CLI 30.0.1.)
 The web page asks the ledger the same question, and shows no contract that runs other code.
-In the same way, `sha256sum app/lists/ofac.json` gives the fingerprint that the agent posts for that list.
+`npm run check-lists` works out the fingerprint and the tree of every list again and compares them with what the
+agent posted in the demo fund. `npm run check-lists -- <fund>` does it for any other fund.
 All addresses and hashes are in [`app/deployment.json`](app/deployment.json).
 
 ## Build and test the contracts
@@ -136,9 +167,11 @@ the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30 
 ```
 stellar contract build --optimize
 cargo test
-(cd agent && stellar contract build --optimize && cargo test)
+(cd accounts && stellar contract build --optimize && cargo test)
+(cd proof && cargo test --release)
 npm test
 npm run check-code
+npm run check-lists
 ```
 
 Build first: some tests run the compiled contracts. The tests include 8,000 random calls, after
@@ -154,19 +187,22 @@ clean machine.
 | --- | --- |
 | `contracts/fund` | the fund: screening, dealing, prices, payments, keys, history |
 | `contracts/registry` | opens funds and lists them |
+| `contracts/name-check` | verifies the proofs about sealed names |
 | `contracts/test-desk`, `test-feed`, `witness` | helpers for the test network and the tests |
-| `agent` | the agent's smart account and the rule that it can only recommend |
+| `accounts` | the agent's smart account with its recommend-only rule, and the investor account that opens with a passkey |
+| `proof` | what is proved about a name, the program that makes the proofs, and its keys |
 | `packages/fund-terms` | the terms and roles that the fund and the registry share |
 | `app/demo.js`, `app/long-run.js` | the demo, and the run through eight periods |
 | `app/lib` | the code they share with the web page |
 | `app/page` | the web page |
 | `app/lists`, `app/update-lists.js` | the sanctions lists, and how they are fetched |
+| `app/proof`, `app/prover.js` | the proof program as the browser and the demo load it |
 | `docs` | the picture on this page |
 
 ## What it does not do
 
 - It has had no outside audit. Do not use it with real money.
-- The sanctions lists are copies: OFAC of 18 December 2026 and UN of 23 December 2026. `npm run lists`
+- The sanctions lists are copies: OFAC of 18 December 2026 and UN of 24 December 2026. `npm run lists`
   fetches the newest. A third, short list of made-up names lets you see a match on the web page
   without naming a real person.
 - The name check compares letters. It holds up some people with common names, which is why a person
@@ -174,18 +210,23 @@ clean machine.
   cannot be compared, so the agent never recommends it.
 - OFAC lists crypto wallets, but none on Stellar so far, so today only names can match.
 - It counts one dollar token as one US dollar.
-- Nobody can take the money alone, but an investor can be kept waiting for it. Paying people out needs
-  cash, and only the manager can propose a sale. If the manager never sells, or the price feed stops for
-  good, a redemption can wait without end.
-- The fund checks how old a price from the feed is, not whether it moves. On 23 and 24 December 2026
-  Reflector's test feed repeated one gold price for more than twenty hours, each time as if it were new.
-- A wallet whose approval has run out cannot put money in, but another approved wallet can still send it
-  shares.
-- Names given for screening are public. Use a reference, not a legal name.
+- The proof covers exact names only, after spelling is tidied up (word order, capitals, accents). Close
+  matches stay the work of the agent and the officer. The proof shows that the sealed name is on no list. That
+  the sealed name is the investor's real name is for the officer to check, as with any passport.
+- The keys of the proof system came from one run on one computer, and the random numbers were thrown away. Somebody
+  who had kept them could make false proofs. A real fund would use a setup shared by many people.
+- The agent posts the lists. It could post a false one, and then a proof would show nothing. Anyone can see that
+  with `npm run check-lists`, but the contract cannot.
+- The officer can approve a wallet without the agent or a proof, for instance an honest investor with a
+  listed person's name. The reason they give is public.
+- An investor who takes a slice in kind receives gold and euro tokens, not only dollars. The officer can still stop
+  a frozen wallet from leaving, and the ledger shows it.
+- Gold has only one feed on the test network. On 23 and 24 December 2026 that feed repeated one gold price for
+  more than twenty hours, each time as if it were new. This is why the fund now looks at movement too.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.
-- After a role changes hands, the web page no longer finds the steps of the person before, and says
-  that the history is not complete. Those steps stay on the ledger, under the earlier address.
+- An account that opens with a passkey cannot send transactions itself. On the web page the practice fund's
+  management company sends them and pays the fee, and can change nothing in them.
 - The web page's wallet button is written for Varial (formerly Freighter). It has been tested with a
   stand-in for the wallet, not yet with the real extension.
 

@@ -21,9 +21,6 @@ const RENEW_BELOW: u32 = 100 * DAY;
 /// Most devices one account can have.
 const MOST_KEYS: u32 = 5;
 
-/// A public key of the curve secp256r1, uncompressed.
-pub type PublicKey = BytesN<65>;
-
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
@@ -45,7 +42,7 @@ enum Key {
 #[contracttype]
 #[derive(Clone, Debug)]
 pub struct Approval {
-    pub key: PublicKey,
+    pub key: BytesN<65>,
     pub signed: WebAuthnSigData,
 }
 
@@ -60,16 +57,17 @@ pub struct PasskeyAccount;
 
 #[contractimpl]
 impl PasskeyAccount {
-    pub fn __constructor(e: Env, key: PublicKey) {
+    /// Keys are public keys of the curve secp256r1, uncompressed.
+    pub fn __constructor(e: Env, key: BytesN<65>) {
         save(&e, &vec![&e, key]);
     }
 
-    pub fn passkeys(e: Env) -> Vec<PublicKey> {
+    pub fn passkeys(e: Env) -> Vec<BytesN<65>> {
         e.storage().instance().get(&Key::Passkeys).unwrap()
     }
 
     /// Adds the passkey of another device, so that losing one does not lose the account.
-    pub fn add_passkey(e: Env, key: PublicKey) -> Result<(), Error> {
+    pub fn add_passkey(e: Env, key: BytesN<65>) -> Result<(), Error> {
         e.current_contract_address().require_auth();
         let mut keys = Self::passkeys(e.clone());
         if keys.contains(&key) {
@@ -84,7 +82,7 @@ impl PasskeyAccount {
     }
 
     /// Removes the passkey of a device that was lost or sold.
-    pub fn remove_passkey(e: Env, key: PublicKey) -> Result<(), Error> {
+    pub fn remove_passkey(e: Env, key: BytesN<65>) -> Result<(), Error> {
         e.current_contract_address().require_auth();
         let mut keys = Self::passkeys(e.clone());
         let place = keys.first_index_of(&key).ok_or(Error::UnknownKey)?;
@@ -97,7 +95,7 @@ impl PasskeyAccount {
     }
 }
 
-fn save(e: &Env, keys: &Vec<PublicKey>) {
+fn save(e: &Env, keys: &Vec<BytesN<65>>) {
     e.storage().instance().set(&Key::Passkeys, keys);
     KeysChanged { count: keys.len() }.publish(e);
 }

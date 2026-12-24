@@ -13,6 +13,7 @@ const ada = { name: "Ada Example", secret: newSecret(), wallet };
 test("a name is the same however it is written", () => {
   assert.deepEqual(nameKey("EXAMPLE, Ada"), nameKey("ada example"));
   assert.notDeepEqual(nameKey("Ada Example"), nameKey("Ada Examples"));
+  assert.throws(() => nameKey("?!"), /at least one letter/);
 });
 
 test("a seal changes with the name, the secret and the wallet", () => {

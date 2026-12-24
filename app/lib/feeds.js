@@ -10,7 +10,7 @@ const near = (price, reference, bps) => {
 /**
  * One asset's price, out of every feed's answer. A feed counts unless its price has stood still
  * for too long. The first one that counts gives the price, and the others have to agree with it.
- * If one does not count, the others have to stay near the last price the fund acted on.
+ * If one does not count, the others have to stay near the last price the fund remembers.
  * `answers` holds each feed's price, or null where it does not count. `seen` is what the fund
  * remembers of the asset.
  */

@@ -43,9 +43,9 @@ pub struct Terms {
     /// So does a price that the fund has seen unchanged for longer than this many seconds. A
     /// feed that has stopped can go on repeating its last number as if it were new.
     pub price_max_still: u64,
-    /// While the feed is silent, how far a proposed price may be from the last live one the
-    /// fund acted on. This binds all three people who sign such a NAV. If only some of an
-    /// asset's feeds are silent, it binds the others.
+    /// While the feed is silent, how far a proposed price may be from the last one the fund
+    /// remembers. This binds all three people who sign such a NAV. If only some of an asset's
+    /// feeds are silent, it binds the others.
     pub silent_move_bps: u32,
     /// Most that one period pays to redeemers, as a share of NAV.
     pub gate_bps: u32,
@@ -59,7 +59,8 @@ pub struct Terms {
     /// Largest part of the fund one asset may be, measured after a purchase.
     pub max_holding_bps: u32,
     /// Most that expenses and trading costs may add up to between two NAVs, as a share of
-    /// the fund. This is all that a manager and a reviewer acting together could waste.
+    /// the fund. This is all that a manager and a reviewer acting together could waste, as long
+    /// as they cannot push the price feed as well.
     pub cost_cap_bps: u32,
     /// Management fee a year.
     pub fee_bps: u32,
@@ -78,7 +79,7 @@ pub struct AssetTerms {
     pub token: Address,
     pub symbol: Symbol,
     /// Other feeds to compare with, up to two. All that answer have to agree, or none counts.
-    /// While one of them is silent, the others can move the price only by `silent_move_bps`.
+    /// While one of them is silent, the others can move the price only by `silent_move_bps` a NAV.
     pub others: Vec<Source>,
 }
 

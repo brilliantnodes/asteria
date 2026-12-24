@@ -60,7 +60,8 @@ pub struct Book {
 pub struct Seen {
     /// The latest answer of each of its feeds, the first one first.
     pub heard: Vec<Heard>,
-    /// The latest live price the fund acted on, in a NAV or a trade. Zero until there is one.
+    /// The price that new ones are compared with while a feed is missing: the latest live one
+    /// that the feeds agreed on or that the fund used. Zero until there is one.
     pub trusted: i128,
 }
 

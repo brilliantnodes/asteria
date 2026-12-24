@@ -18,5 +18,8 @@ test("a price counts only while it is recent, by the same rule as in the fund", 
   const found = { price: 1n, timestamp: 1_000n };
   assert.equal(isFresh(found, 900n, 1_900), true);
   assert.equal(isFresh(found, 900n, 1_901), false);
+  assert.equal(isFresh(found, 900n, 100), true);
+  assert.equal(isFresh(found, 900n, 99), false); // too far in the future
+  assert.equal(isFresh({ ...found, price: 0n }, 900n, 1_000), false);
   assert.equal(isFresh(null, 900n, 1_000), false);
 });

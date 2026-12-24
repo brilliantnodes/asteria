@@ -248,7 +248,7 @@ export async function feedPrice(feed, symbol) {
 
 /** Whether a feed's answer counts at this moment, by the same rule as in the fund. */
 export const isFresh = (found, maxAge, now) =>
-  Boolean(found) && Number(found.timestamp) + Number(maxAge) >= now;
+  Boolean(found) && found.price > 0n && Math.abs(Number(found.timestamp) - now) <= Number(maxAge);
 
 /** A map keyed by addresses, in the byte order that Stellar insists on. */
 export const byAddress = (entries) => new Map(entries.sort(([a], [b]) => {

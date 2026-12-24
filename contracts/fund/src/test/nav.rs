@@ -470,7 +470,8 @@ fn one_feed_alone_cannot_move_the_price_far() {
     );
     w.fund.reject_nav(&r.reviewer, &w.text("Again"));
 
-    // Nor in small steps. Only an approved NAV moves the price it is compared with.
+    // Nor in small steps. Without the other feed only an approved NAV moves the price it is
+    // compared with.
     assert_eq!(set(109).price, GOLD * 109 / 100);
     let nav = propose(109).unwrap().unwrap();
     assert!(!nav.feed_silent);
@@ -478,6 +479,49 @@ fn one_feed_alone_cannot_move_the_price_far() {
     set(109);
     w.fund.approve_nav(&r.reviewer, &nav.nav);
     assert_eq!(set(118).price, GOLD * 118 / 100);
+}
+
+/// The limit counts from what the feeds said last, not from the last NAV months ago. Otherwise
+/// a market that rose slowly would look like a jump on the day a feed falls silent.
+#[test]
+fn a_slow_rise_is_no_jump_when_a_feed_falls_silent() {
+    for feeds in [1, 2] {
+        let (w, second) = match feeds {
+            1 => {
+                let w = ready();
+                let second = TestFeedClient::new(&w.e, &w.feed.address);
+                (w, second)
+            }
+            _ => with_second_feed(),
+        };
+        let r = &w.roles;
+        for day in 1..=12 {
+            w.pass(DAY);
+            let price = GOLD * (100 + day) / 100;
+            w.set_prices(price, EURO);
+            second.set(&symbol_short!("GOLD"), &price);
+            assert_eq!(w.fund.listen().get_unchecked(0).price, price);
+        }
+        w.feed.forget(&symbol_short!("XAU"));
+        let nav = w
+            .fund
+            .propose_nav(&r.administrator, &prices(&w, GOLD * 112 / 100));
+        assert_eq!(nav.feed_silent, feeds == 1, "the second feed is enough");
+    }
+}
+
+/// Two feeds do not make the same mistake, so any price they agree on is remembered.
+#[test]
+fn a_jump_that_two_feeds_agree_on_is_remembered() {
+    let (w, second) = with_second_feed();
+    let r = &w.roles;
+    let price = GOLD * 115 / 100;
+    w.set_prices(price, EURO);
+    second.set(&symbol_short!("GOLD"), &price);
+    w.fund.listen();
+    second.break_down(&true);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, price));
+    assert!(!nav.feed_silent);
 }
 
 #[test]
@@ -501,16 +545,18 @@ fn small_trades_on_one_feed_do_not_move_the_price_either() {
     assert_eq!(compared(), higher);
 }
 
-/// Otherwise a stranger could wait for one wrong number, make the fund remember it, and an
+/// Otherwise anyone could wait for one wrong number and make the fund remember it, and an
 /// honest price would be refused for as long as the feed stays silent.
 #[test]
-fn listening_does_not_change_what_a_price_is_compared_with() {
+fn one_wrong_number_is_not_remembered() {
     let w = World::new();
     w.holder(1_000);
     w.pay(Purpose::Buy(0), 400 * UNIT);
     w.pass(DAY);
     w.set_prices(GOLD * 2, EURO);
     assert_eq!(w.fund.listen().get_unchecked(0).price, GOLD * 2);
+    // Buying one asset reads the price of the others, but nobody signs for those.
+    w.pay(Purpose::Buy(1), 10 * UNIT);
     w.pass(PERIOD);
     w.feed.forget(&symbol_short!("XAU"));
     w.close();

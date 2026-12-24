@@ -192,7 +192,9 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
     let mut whole = book.cash;
     for (i, units) in book.units.clone().iter().enumerate() {
         if units > 0 {
-            whole += mul_div(e, units, price_of(e, terms, book, i as u32)?, scale);
+            // Nobody signs for this asset now, so its price is only read.
+            let live = feed::live_price(e, terms, book, i as u32).ok_or(Error::FeedSilent)?;
+            whole += mul_div(e, units, live.price, scale);
         }
     }
     if mul_div(e, held, price, scale) > part(e, whole, terms.max_holding_bps) {
@@ -225,8 +227,9 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
     Ok(dollars)
 }
 
-/// The live price for a trade. The fund remembers it if every feed stands behind it, or if it
-/// is the first. Otherwise many small trades could walk the price away from the missing feed.
+/// The live price of the asset being traded. The fund remembers it if every feed stands behind
+/// it, or if it is the first. Otherwise many small trades could walk the price away from the
+/// missing feed.
 fn price_of(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Result<i128, Error> {
     let live = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
     if live.by_all || book.seen.get_unchecked(asset).trusted == 0 {

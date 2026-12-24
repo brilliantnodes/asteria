@@ -40,9 +40,8 @@ pub fn live_price(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Option
     ask_all(e, terms, book, asset).0
 }
 
-/// Remembers a price that the fund has acted on. While feeds are missing, new prices are
-/// compared with this one. Only prices that two people signed for get here, so nobody can
-/// make the fund remember a wrong one just by asking the feeds at the right moment.
+/// Remembers a live price that two people have signed for, in a NAV or a trade. While feeds are
+/// missing, new prices are compared with the one remembered last.
 pub fn trust(book: &mut Book, asset: u32, price: i128) {
     let mut seen = book.seen.get_unchecked(asset);
     seen.trusted = price;
@@ -54,7 +53,11 @@ pub fn trust(book: &mut Book, asset: u32, price: i128) {
 /// A feed counts unless its price is too old or has not moved for too long. The first one
 /// that counts gives the price, and all the others that count have to agree with it. If any
 /// feed is missing, the others cannot move the price far without it: it has to stay near the
-/// last one the fund acted on, as when all of them are silent.
+/// one the fund remembers, as when all of them are silent.
+///
+/// The fund remembers a new price without a signature only if it can hardly be wrong: two feeds
+/// agree on it, or the only feed there is has moved a little. One wrong number, heard at the
+/// right moment, must not make it refuse honest prices later.
 fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>, Vec<i128>) {
     let AssetTerms {
         symbol, mut others, ..
@@ -86,12 +89,15 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>
             _ => {}
         }
     }
-    // Before its first trade in an asset the fund has nothing to compare with.
+    // Before its first trade in an asset the fund may have nothing to compare with.
     let last = seen.trusted;
-    let is_bound = !by_all && last > 0;
-    let counts = found.filter(|found| {
-        agreed && (!is_bound || is_near(e, found.price, last, terms.silent_move_bps))
-    });
+    let is_near_last = |price| last > 0 && is_near(e, price, last, terms.silent_move_bps);
+    let counts = found.filter(|found| agreed && (by_all || last == 0 || is_near_last(found.price)));
+    if let Some(found) = &counts {
+        if by_all && (others.len() > 1 || is_near_last(found.price)) {
+            seen.trusted = found.price;
+        }
+    }
     book.seen.set(asset, seen);
     let live = counts.map(|found| Live {
         price: found.price,

@@ -90,7 +90,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
 }
 
 /// A live feed that disagrees always blocks a price. While the feed is silent the officer
-/// has to sign as well, and the price has to stay near the last live one the fund acted on.
+/// has to sign as well, and the price has to stay near the one the fund remembers.
 fn check_line(
     e: &Env,
     terms: &Terms,
@@ -184,6 +184,7 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
         return Err(Error::OfficerMustConfirm);
     }
     for (i, line) in nav.lines.iter().enumerate() {
+        // A price signed without a feed is not remembered, or three people could walk it anywhere.
         if line.units > 0 && line.feed_price > 0 {
             feed::trust(&mut book, i as u32, line.feed_price);
         }

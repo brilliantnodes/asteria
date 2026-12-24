@@ -90,7 +90,7 @@ your own fingerprint or face, a wallet, or a person made up by the page.
 - **A price that is checked twice.** Each proposed price must be within 1% of the live Reflector feed. The
   euro has a second feed with other sources, and both have to agree. A feed whose price has not moved for a day
   counts as silent. While the feeds are silent the officer has to sign as well, and the price must stay
-  within 10% of the last live one the fund used. If only one of the euro's feeds is silent, the other one is
+  within 10% of the last one the fund remembers. If only one of the euro's feeds is silent, the other one is
   held to the same 10%. Between two prices anybody can make the fund ask its feeds, so that
   it notices one that stopped.
 - **Payments only to names in the terms.** A payee who is not in the fund's terms cannot be paid,
@@ -251,8 +251,12 @@ unless somebody pays for more time, so `npm run keep-alive` pays for almost half
   prices, a feed that stopped weeks ago looks alive once.
 - While one of the euro's two feeds is silent, the other one can move the price by up to 10% with each NAV, and the
   officer does not have to sign. For the very first trade one feed is enough.
-- If the market moves by more than 10% while feeds are silent, the fund accepts no price until they return. Investors
-  can still take back an order that was not priced, or leave in kind.
+- If the market moves by more than 10% while a feed is silent, the fund accepts no honest price until the feed returns.
+  Otherwise three people could walk the price anywhere. Investors can still take back an order that was not
+  priced, or leave in kind. The 10% counts from the last live price that both feeds agreed on or that the
+  fund used in a NAV or a trade. Gold has one feed, so a jump of more than 10% counts only once it was used.
+- The limit on trading costs compares each trade with the feeds. A manager and a reviewer who can also push the only
+  feed that is left could buy high and sell low without reaching it.
 - Nobody who has held a role in a fund can be given another one, so that no one signs twice. The contract
   compares keys. It cannot see that two keys belong to one person.
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old

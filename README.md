@@ -233,6 +233,11 @@ on a clean machine, and compares the contracts with the ledger.
 Asteria is a software project. It has no link to Asteria Investment Managers, Asteria Vision Fund or
 any other firm with that name, and nothing here is an offer to invest.
 
-Copyright 2026 Brilliant Nodes. All rights reserved.
+## Licence
+
+The code is open source under the [Apache License 2.0](LICENSE). The name Asteria, the logo, the pictures, the
+video and the texts that describe the project are not part of that: all rights reserved.
+
+Copyright 2026 Brilliant Nodes
 
 Built by Brilliant Nodes, on Stellar

@@ -171,7 +171,7 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
 .invite { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem; align-items: center; margin: 1.5rem 0; }
 .code { width: 100%; background: #fff; }
 .code path { fill: var(--ink); }
-.ink-small { display: flex; align-items: center; gap: 0.6rem; }
+.ink-small { display: inline-flex; align-items: center; gap: 0.6rem; height: 1.2em; vertical-align: bottom; }
 .ink-small .scribble { width: 5rem; height: 1.6rem; }
 .table-page .writing { font-size: 1.1rem; }
 .elsewhere { font-weight: 550; }

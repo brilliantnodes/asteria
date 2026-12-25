@@ -20,7 +20,7 @@ const SECTIONS = {
   dealing: { title: "Dealing", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
   valuation: { title: "Pricing", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
   payments: { title: "Payments", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
-  safety: { title: "Try to break it", about: "What happens when somebody goes around the fund, or a key has to go.", Part: Safety },
+  safety: { title: "Try to break it", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
 export function Fund({ address }) {
@@ -127,16 +127,15 @@ function SeatInvestor({ desk }) {
     <div class="sign-form">
       <p>Five people run this fund, and you hold all their practice keys. Who puts the money in?</p>
       <p class="choices">
-        <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("wallet")}>My own wallet</button>
+        {given && <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
         {given && passkeysWork() && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("passkey")}>My fingerprint or face</button>}
-        {given && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
+        <button type="button" class={given ? "quiet" : ""} disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("wallet")}>My own wallet</button>
       </p>
       <p class="small">{working
         ? "Making the account ready…"
-        : <>Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
-          used to be called Freighter, set to Test Net. {given
-            ? "With a fingerprint, a face or a screen lock you need no wallet: your device signs, and a contract checks it. Everybody gets 1,000 test dollars, which are worth nothing."
-            : <>This fund takes Circle's test USDC, free at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</>}</>}</p>
+        : <>{given && "The practice investor is quickest. With a fingerprint, a face or a screen lock your own device signs, and a contract checks it. Everybody gets 1,000 test dollars, which are worth nothing. "}
+          Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
+          used to be called Freighter, set to Test Net. {!given && <>This fund takes Circle's test USDC, free at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</>}</>}</p>
       <Answer desk={desk} id="seat" />
     </div>
   );

@@ -33,7 +33,8 @@ export function Home() {
       <section aria-labelledby="seats-title">
         <h2 id="seats-title">Take every seat</h2>
         <p>Your practice fund comes with the keys of all five people. Sign from the right seat and it
-          works. Sign from the wrong one and the refusal is written to the ledger, with its reason.</p>
+          works. Sign from the wrong one and it is refused. This page sends the call anyway, so that the
+          ledger keeps the failed attempt.</p>
         <table class="seats">
           <thead><tr><th>Seat</th><th>Does</th><th>Can never</th></tr></thead>
           <tbody>{SEATS.map(([seat, does, never]) => <tr key={seat}><th scope="row">{seat}</th><td>{does}</td><td>{never}</td></tr>)}</tbody>
@@ -43,10 +44,10 @@ export function Home() {
       <section aria-labelledby="new-title">
         <h2 id="new-title">Better for the investor than paper rules</h2>
         <dl class="promises">
-          <div><dt>You can always leave</dt><dd>If the people vanish or the price feed dies, you sign alone and take
-            your exact slice of the cash, gold and euro.</dd></div>
+          <div><dt>A way out that needs nobody</dt><dd>If the people vanish or the price feed dies, you hand your shares in,
+            wait out the time in the terms, sign alone, and take your exact slice of the cash, gold and euro.</dd></div>
           <div><dt>Your name stays yours</dt><dd>The ledger gets a sealed name, and a proof made in your browser that it is on
-            no sanctions list. Nobody can read the name from it.</dd></div>
+            neither the OFAC nor the UN list. Nobody can read the name from it.</dd></div>
           <div><dt>No wallet needed</dt><dd>Your fingerprint, face or screen lock can open an account and sign for it.</dd></div>
           <div><dt>Prices are checked twice</dt><dd>The euro has two Reflector feeds with different sources, and they
             must agree. A price that stands still for a day no longer counts.</dd></div>
@@ -127,9 +128,9 @@ function OpenFund() {
       <label class="field">Investors pay in
         <select value={currency} onChange={(e) => setCurrency(e.currentTarget.value)}>
           <option value="TUSD">Test dollars, given to you</option>
-          <option value="USDC">Circle's test USDC, from your own wallet</option>
+          <option value="USDC">Circle's test USDC, from Varial</option>
         </select>
-        {currency === "USDC" && <small>Get some first at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</small>}
+        {currency === "USDC" && <small>You need the Varial wallet, and dollars from <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</small>}
       </label>
       <p class="small">No wallet or sign-up needed. The practice keys are made in this tab and gone when you close it.</p>
       {mine.length > 0 && <p class="small">Opened in this tab: {mine.map((fund) => <a key={fund} href={`#/fund/${fund}`}>{short(fund)}</a>)}</p>}

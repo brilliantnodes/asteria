@@ -1,3 +1,4 @@
+import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, sharePrice, short, units, when } from "../format.js";
 import { OnLedger } from "./signature.jsx";
@@ -64,16 +65,20 @@ export function Factsheet({ view, counted }) {
   );
 }
 
-/** The shares in the fund's books next to the shares that Stellar counts. */
-function CountedShares({ counted: { issued, locked }, inBooks }) {
-  if (issued > inBooks) {
-    return <p class="problem">Stellar counts {units(issued)} shares, more than the fund made. Somebody made the
-      others by hand before it opened, and could hand them in.</p>;
-  }
-  if (!locked) {
-    return <p class="problem">The key that issued the share still works, so somebody could make shares by hand.</p>;
-  }
-  return issued === inBooks && <p class="small">Stellar counts the same number of shares, and only the fund can make more.</p>;
+/** What Stellar knows about the share and the fund's books do not. */
+function CountedShares({ counted, inBooks }) {
+  // Shares made or handed in since then are being counted again.
+  if (counted.inBooks !== inBooks) return null;
+  const flaws = flawsOf(counted);
+  if (flaws.length > 0) return flaws.map((flaw) => <p class="problem" key={flaw}>{flaw}</p>);
+  const offers = offersLeft(counted);
+  return (
+    <>
+      {counted.issued === inBooks && <p class="small">Stellar counts the same number of shares, only the fund can
+        make more, and only wallets that the officer approved can hold them.</p>}
+      {offers && <p class="small">{offers}</p>}
+    </>
+  );
 }
 
 const span = (seconds) => {
@@ -102,10 +107,11 @@ function PriceLine({ navs }) {
   );
 }
 
-/** Every step from the contract, with the refusals of this visit in between. */
+/** Every step from the contract, with the refused calls in between. */
 export function Record({ desk, view, nameOf, stepName }) {
   const { steps, sealMatches, book } = view;
-  const hashes = new Map(desk.log.filter((entry) => !entry.refusal).map((entry) => [entry.place, entry.hash]));
+  const { links = new Map(), refusals = [] } = desk.sent ?? {};
+  const hashes = new Map([...links, ...desk.log.filter((entry) => !entry.refusal).map((entry) => [entry.place, entry.hash])]);
   const lines = [
     ...steps.map((step) => ({
       at: Number(step.at), key: `s${step.place}`, place: step.place,
@@ -114,6 +120,7 @@ export function Record({ desk, view, nameOf, stepName }) {
     ...desk.log.filter((entry) => entry.refusal).map((entry, i) => ({
       at: entry.at, key: `r${i}`, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
     })),
+    ...refusals.map(({ at, who, why, hash }) => ({ at, key: hash, who: nameOf(who), text: why, hash, refused: true })),
   ].sort((a, b) => b.at - a.at || (b.place ?? 0) - (a.place ?? 0));
   return (
     <section class="record" aria-labelledby="record-title">
@@ -123,6 +130,8 @@ export function Record({ desk, view, nameOf, stepName }) {
           ? `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
           : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them.`}
       </p>
+      {refusals.length > 0 && <p class="small">Stellar also kept {refusals.length === 1 ? "one call" : `${refusals.length} calls`} of
+        these people that the fund or the share refused. They are in red.</p>}
       {/* The list scrolls, so the keyboard must be able to reach it. */}
       <ol tabIndex={0} aria-labelledby="record-title">
         {lines.map((line) => (

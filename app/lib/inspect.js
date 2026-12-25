@@ -1,7 +1,8 @@
 // What a fund's contract cannot say about itself. Anybody can open a fund with this code, and
 // choose its terms and its share. So a reader has to look at both from outside.
 import { scValToNative } from "@stellar/stellar-sdk";
-import { ask, horizon, readRaw } from "./network.js";
+import { readHistory } from "./history.js";
+import { ask, Asset, horizon, isContract, latestLedger, readRaw } from "./network.js";
 
 const sameFeeds = (one = [], other = []) => JSON.stringify(one) === JSON.stringify(other);
 const known = ({ token }, deployment) => deployment.assets.find((asset) => asset.token === token);
@@ -35,28 +36,90 @@ export function doubtsAbout(terms, deployment) {
 }
 
 const whole = (text) => BigInt(text.replace(".", "")); // Horizon always writes seven decimals
-const LOOKS = 5;
+const LOOKS = 8;
+const APPROVED = 1; // the contract's number for a wallet that the officer approved
 
 /**
- * How many shares Stellar counts, whoever holds them, and whether the issuer's own key is
- * switched off for good. Shares made by hand before the fund opened are not in its books.
+ * The fund's share as Stellar keeps it: how many there are, who may hold them, and whether the
+ * lock on them has a hole. A fund checks its share when it opens, but its issuer can have made
+ * shares or let wallets in before that, and none of it is in the fund's books.
  */
-export async function sharesOnLedger(share, inBooks) {
+export async function lookAtShare(fund, share) {
   const [code, issuer] = scValToNative(await readRaw(share, "name")).split(":");
   for (let look = 1; ; look++) {
-    const [{ records: [asset] }, account] = await Promise.all([
-      ask(() => horizon.assets().forCode(code).forIssuer(issuer).call()),
-      ask(() => horizon.loadAccount(issuer)),
-    ]);
-    const parts = asset ? [
-      ...Object.values(asset.balances),
-      asset.claimable_balances_amount, asset.liquidity_pools_amount, asset.contracts_amount,
-    ] : [];
-    const issued = parts.reduce((sum, part) => sum + whole(part), 0n);
-    // This server can be some seconds behind the ledger, so a difference is looked at again.
-    if (issued === inBooks || look === LOOKS) {
-      return { issued, locked: account.signers.every(({ weight }) => weight === 0) };
-    }
+    const found = await lookOnce(fund, new Asset(code, issuer));
+    // The books can change while this looks, so a flaw only counts if it stays.
+    const sound = found && found.issued === found.inBooks && flawsOf(found).length === 0;
+    if (sound || look === LOOKS) return found;
     await new Promise((done) => setTimeout(done, 3000));
   }
 }
+
+/** One look, or null if Stellar's other server does not know the latest ledger yet. */
+async function lookOnce(fund, asset) {
+  const { book } = await fund.read("factsheet");
+  const now = await latestLedger();
+  const { history_latest_ledger: known } = await ask(() => horizon.root());
+  if (known < now) return null;
+  const [{ records: [record] }, account, holders] = await Promise.all([
+    ask(() => horizon.assets().forCode(asset.code).forIssuer(asset.issuer).call()),
+    ask(() => horizon.loadAccount(asset.issuer)),
+    holdersOf(asset),
+  ]);
+  const standings = await Promise.all(holders.map(async (holder) =>
+    ({ ...holder, approved: (await fund.read("wallet", { wallet: holder.address }))?.standing === APPROVED })));
+  return {
+    inBooks: book.shares,
+    issued: record ? issuedIn(record) : 0n,
+    locked: account.signers.every(({ weight }) => weight === 0),
+    closed: [account.flags, record?.flags ?? account.flags].every((flags) => flags.auth_required && flags.auth_revocable),
+    strangers: standings.filter(({ open, approved }) => open && !approved).length,
+    offering: standings.filter(({ open, offers }) => offers && !open).length,
+    contracts: Math.max(0, (record?.num_contracts ?? 0) - await contractsKnown(fund)),
+  };
+}
+
+const issuedIn = (record) => [
+  ...Object.values(record.balances),
+  record.claimable_balances_amount, record.liquidity_pools_amount, record.contracts_amount,
+].reduce((sum, part) => sum + whole(part), 0n);
+
+/** Every account that accepts the share: whether it may hold it now, and whether it has open offers. */
+async function holdersOf(asset) {
+  const holders = [];
+  let page = await ask(() => horizon.accounts().forAsset(asset).limit(200).call());
+  while (page.records.length > 0) {
+    for (const { account_id: address, balances } of page.records) {
+      const line = balances.find(({ asset_code: code, asset_issuer: issuer }) => code === asset.code && issuer === asset.issuer);
+      const offers = whole(line.selling_liabilities) + whole(line.buying_liabilities) > 0n;
+      holders.push({ address, open: line.is_authorized, offers });
+    }
+    const before = page;
+    page = await ask(() => before.next());
+  }
+  return holders;
+}
+
+/** How many contracts may have a balance of the share: the fund, and the accounts that are contracts. */
+async function contractsKnown(fund) {
+  const { roles } = await fund.read("factsheet");
+  const steps = await readHistory(fund.address, Object.values(roles));
+  const approved = steps.filter(({ what, wallet }) => what === "wallet_approved" && isContract(wallet));
+  return 1 + new Set(approved.map(({ wallet }) => wallet)).size;
+}
+
+const some = (count, one, many) => (count === 1 ? `One ${one}` : `${count} ${many}`);
+
+/** What is wrong with a share, in words. */
+export const flawsOf = ({ inBooks, issued, locked, closed, strangers, contracts }) => [
+  issued > inBooks && "Stellar counts more shares than the fund made. Somebody made the others by hand before it opened, and could hand them in.",
+  !locked && "The key that issued the share still works, so somebody could make shares by hand.",
+  !closed && "The share is not set to need an approval, so wallets that the officer never approved can hold it.",
+  strangers > 0 && `${some(strangers, "wallet", "wallets")} that the officer did not approve can hold the share.`,
+  contracts > 0 && `${some(contracts, "contract", "contracts")} that the officer did not approve can hold the share.`,
+].filter(Boolean);
+
+/** What a reader should know about a sound share as well. */
+export const offersLeft = ({ offering }) => (offering > 0
+  ? `${some(offering, "locked wallet", "locked wallets")} still ${offering === 1 ? "has" : "have"} an open offer on Stellar's exchange, and it can be filled.`
+  : null);

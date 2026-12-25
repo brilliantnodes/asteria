@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { loadLists } from "../../lib/lists.js";
 import { newSecret } from "../../lib/name-proof.js";
-import { screen } from "../../lib/screening.js";
+import { isComparable, screen } from "../../lib/screening.js";
 import { fingerprint, hex } from "../../lib/network.js";
 import { day, short, when } from "../format.js";
 import { proveName, sealName } from "../prover.js";
@@ -89,12 +89,15 @@ function AskForm({ desk }) {
     if (signer === people.investor) desk.setName({ ...person, seal: hex(seal) });
     return house.attempt(signer, "ask_screening", { investor: signer.address, name: seal });
   };
+  const readable = isComparable(name);
   return (
-    <SignLine desk={desk} id="ask" role="investor" verb="Ask to be screened" act={ask}>
+    <SignLine desk={desk} id="ask" role="investor" verb="Ask to be screened" disabled={!readable} act={ask}>
       <label class="field">Name on the request
         <input value={name} maxLength={60} required onInput={(e) => setName(e.currentTarget.value)} />
         <small>The ledger gets a seal of the name, never the name itself. Try <button type="button" class="as-link"
           onClick={() => setName("Orlan Vexley")}>Orlan Vexley</button>, who is on our list of made-up names.</small>
+        {name.trim() && !readable && <small class="problem">Please write it in Latin letters, as in a passport.
+          The sanctions lists do, and no other name could be compared with them.</small>}
       </label>
     </SignLine>
   );
@@ -159,11 +162,15 @@ function WithoutTheAgent({ desk, file }) {
 
 function NameProof({ desk, view, file, person }) {
   const { house, people, lists } = desk;
-  if (isProved(file, view.terms)) {
+  if (isProved(file, view.terms, lists)) {
     return <p class="done">Proved: the name behind the seal is on none of the {file.cleared.length} lists.
       The contract checked that itself, and still does not know the name.</p>;
   }
   if (!person) return null;
+  if (!isComparable(person.name)) {
+    return <p class="problem">A proof about this name would say nothing, because the lists are written in
+      Latin letters. The investor should ask again with the name as a passport spells it.</p>;
+  }
   const work = async () => {
     const proofs = await proveName(person, lists.length);
     const listed = proofs.indexOf(null);

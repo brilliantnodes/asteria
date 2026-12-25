@@ -6,8 +6,9 @@ import { LiveContract, Refusal } from "../lib/contract.js";
 import {
   accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, isContract, Operation, personWithKey,
 } from "../lib/network.js";
-import { assetsOf, doubtsAbout, sharesOnLedger } from "../lib/inspect.js";
+import { assetsOf, doubtsAbout, lookAtShare } from "../lib/inspect.js";
 import { readFund } from "../lib/snapshot.js";
+import { readTransactions } from "../lib/transactions.js";
 import { roleName } from "./format.js";
 import { keep, recall } from "./session.js";
 import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
@@ -31,7 +32,8 @@ export function useDesk(address) {
   // The investor's name and secret number. Only this tab has them: the ledger has a seal.
   const [name, setName] = useState(null);
   const [agentOff, setAgentOff] = useState(false);
-  const [counted, setCounted] = useState(null); // the shares, as Stellar counts them
+  const [counted, setCounted] = useState(null); // the share, as Stellar has it
+  const [sent, setSent] = useState(null); // the transactions behind the steps, and the refused ones
   const contract = useRef();
   const placesSeen = useRef(0);
 
@@ -90,9 +92,18 @@ export function useDesk(address) {
   useEffect(() => {
     if (!share) return undefined;
     let latest = true;
-    sharesOnLedger(share, shares).then((found) => latest && setCounted(found), () => {});
+    lookAtShare(contract.current, share).then((found) => latest && setCounted(found), () => {});
     return () => { latest = false; };
   }, [share, shares]);
+
+  // This tab knows the transactions of its own fund. For any other fund it looks them up.
+  const visiting = Boolean(view) && !house;
+  useEffect(() => {
+    if (!visiting) return undefined;
+    let latest = true;
+    readTransactions(contract.current, view).then((found) => latest && setSent(found), () => {});
+    return () => { latest = false; };
+  }, [visiting, view?.book.steps]);
 
   useEffect(() => {
     if (house) keep(house, { lists, log, name, report });
@@ -150,7 +161,7 @@ export function useDesk(address) {
 
   return {
     address, deployment, house, view, problem, people, money, busy, answers, log, lists, report, name,
-    agentOff, counted, file: view?.file, statement: view?.statement,
+    agentOff, counted, sent, file: view?.file, statement: view?.statement,
     run, seatInvestor, setLists, setReport, setName, setAgentOff,
   };
 }

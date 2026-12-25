@@ -1,4 +1,6 @@
 // What a fund is waiting for: the next useful step, and where on the page to do it.
+import { isComparable } from "../../lib/screening.js";
+
 export const CANCELLED = 2; // the contract's number for a cancelled order
 export const IN_KIND = 4; // and for one that ended with a slice of everything
 
@@ -11,10 +13,11 @@ export const leavesAt = ({ order, priced, still_waiting: waiting }, terms) =>
 /** Whether an approval has run out, or the officer ended it. */
 export const hasEnded = (file) => file?.standing === 1 && Number(file.valid_until) * 1000 <= Date.now();
 
-/** Whether the ledger has a proof for every list that the terms ask for. */
-export const isProved = (file, terms) => file.cleared.length >= terms.required_lists.length;
+/** Whether the ledger has a proof for the newest copy of every list. `lists` are their numbers. */
+export const isProved = (file, terms, lists) =>
+  lists.length >= terms.required_lists.length && lists.every((number) => file.cleared.includes(number));
 
-export function nextStep({ people, file, statement, name, agentOff }, { sheet, waitingNav, payments, book, terms }) {
+export function nextStep({ people, file, statement, name, agentOff, lists }, { sheet, waitingNav, payments, book, terms }) {
   const step = (section, who, what) => ({ section, who, what });
   if (!people.investor) return step("screening", "You", "choose who invests");
   if (!file || (file.asked_at === 0n && file.standing !== 1 && file.standing !== 3)) {
@@ -26,7 +29,7 @@ export function nextStep({ people, file, statement, name, agentOff }, { sheet, w
         ? step("screening", "The compliance officer", "decides without the agent")
         : step("screening", "The screening agent", "checks the request");
     }
-    return !isProved(file, terms) && name && !name.listed
+    return !isProved(file, terms, lists) && name && !name.listed && isComparable(name.name)
       ? step("screening", "The investor", "proves the name is on no list")
       : step("screening", "The compliance officer", "decides on the wallet");
   }

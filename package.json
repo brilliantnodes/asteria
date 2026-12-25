@@ -13,6 +13,7 @@
     "page": "vite build app/page && vite preview app/page --open",
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",
+    "test:page": "node --test app/browser/walk.test.js",
     "lists": "node app/update-lists.js",
     "check-code": "node app/check-code.js",
     "check-lists": "node app/check-lists.js",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "fast-xml-parser": "5.12.1",
+    "playwright-core": "1.63.0",
     "vite": "8.4.5"
   },
   "overrides": {

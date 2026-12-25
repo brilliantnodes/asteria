@@ -43,11 +43,19 @@ export async function ask(question) {
     try {
       return await question();
     } catch (error) {
-      // A busy node answers with a plain record, not with an error.
-      if (tries === 6) throw error instanceof Error ? error : new Error(error.message);
+      if (tries === 6) throw inWords(error);
       await sleep(1000 * tries);
     }
   }
+}
+
+/** Browsers and nodes each have their own words for a line that is dead. */
+function inWords(error) {
+  if (/fetch|network ?error|timeout|load failed/i.test(error.message)) {
+    return new Error("Stellar's test network does not answer. Check the connection, and try again in a minute.", { cause: error });
+  }
+  // A busy node answers with a plain record, not with an error.
+  return error instanceof Error ? error : new Error(error.message);
 }
 
 export const latestLedger = async () => (await ask(() => node.getLatestLedger())).sequence;

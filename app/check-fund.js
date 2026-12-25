@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { LiveContract } from "./lib/contract.js";
 import { isComplete, readHistory } from "./lib/history.js";
-import { assetsOf, doubtsAbout, sharesOnLedger } from "./lib/inspect.js";
-import { codeOf } from "./lib/network.js";
+import { assetsOf, doubtsAbout, flawsOf, lookAtShare, offersLeft } from "./lib/inspect.js";
+import { codeOf, isContract } from "./lib/network.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const deployment = read("./deployment.json");
@@ -16,7 +16,14 @@ const say = (good, text) => {
 };
 
 console.log(`The fund ${address}`);
-if (await codeOf(address) !== deployment.code.fund) throw new Error("This contract does not run the fund's code.");
+if (!isContract(address)) {
+  console.log("  NO   this is not the address of a contract. One has 56 characters and starts with C.");
+  process.exit(1);
+}
+if (await codeOf(address) !== deployment.code.fund) {
+  console.log("  NO   no fund with the code of app/deployment.json is at this address.");
+  process.exit(1);
+}
 say(true, "runs the code of app/deployment.json");
 const fund = await LiveContract.at(address, deployment.code.fund);
 const [terms, { book, roles }, reserves] =
@@ -27,7 +34,13 @@ say(doubts.length === 0, doubts.join(" ") || "uses this project's own tokens, fe
 const names = ["dollars", ...assetsOf(terms, deployment).map(({ inText }) => inText)];
 reserves.forEach(({ in_books: books, in_contract: held }, i) =>
   say(held >= books, `${units(held)} ${names[i]} on the ledger, ${units(books)} in the books`));
-const { issued, locked } = await sharesOnLedger(terms.share, book.shares);
-say(issued === book.shares, `${units(issued)} shares on the ledger, ${units(book.shares)} in the books`);
-say(locked, "the key that issued the share is switched off for good");
+const look = await lookAtShare(fund, terms.share);
+if (look) {
+  say(look.issued === look.inBooks, `${units(look.issued)} shares on the ledger, ${units(look.inBooks)} in the books`);
+  const flaws = flawsOf(look);
+  say(flaws.length === 0, flaws.join(" ") || "only the fund can make shares, and only approved wallets can hold them");
+  if (offersLeft(look)) say(true, offersLeft(look));
+} else {
+  say(false, "the share could not be checked: Horizon is behind the ledger. Please try again in a minute");
+}
 say(isComplete(await readHistory(address, Object.values(roles)), book), `${book.steps} steps of history, none missing or changed`);

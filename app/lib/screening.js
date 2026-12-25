@@ -88,7 +88,7 @@ function alike(one, other) {
  * z, so for any other name "no match" would mean nothing. That includes letters that only look
  * like Latin ones.
  */
-function isComparable(name) {
+export function isComparable(name) {
   const letters = tidy(name).replace(/\P{L}+/gu, " ");
   return /[a-z]{2}/.test(letters) && !/[^a-z ]/.test(letters);
 }

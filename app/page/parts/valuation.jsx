@@ -20,7 +20,8 @@ export function Valuation({ desk, view }) {
       <SignLine desk={desk} id="close" role="administrator" verb={`Close period ${book.open_period}`}
         act={(person) => house.attempt(person, "close_period", { caller: person.address })}>
         <p>Orders are taken all through a period and dealt together, at one price that nobody
-          knows yet. Closing period {book.open_period} opens period {book.open_period + 1} at once.</p>
+          knows yet. Closing period {book.open_period} opens period {book.open_period + 1} at once. Only the
+          administrator can close it early. After {Number(view.terms.period) / 60} minutes anybody may, so a fund cannot stand still.</p>
       </SignLine>
       <Answer desk={desk} id="approve-nav" />
       <div class="sign-form">

@@ -128,7 +128,7 @@ export function Record({ desk, view, nameOf, stepName }) {
       <p class={sealMatches ? "seal" : "seal broken"}>
         {sealMatches
           ? `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
-          : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them.`}
+          : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them. An investor who has just asked is found once somebody has answered.`}
       </p>
       {refusals.length > 0 && <p class="small">Stellar also kept {refusals.length === 1 ? "one call" : `${refusals.length} calls`} of
         these people that the fund or the share refused. They are in red.</p>}

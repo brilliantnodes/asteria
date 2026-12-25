@@ -1,11 +1,12 @@
-// Opens a practice fund with everybody it needs: five people who run it, investors, and a
+// Opens a practice fund with everybody it needs: five seats for those who run it, investors, and a
 // management company. Every key is made here, holds only free test money, and is the
 // caller's to keep or forget.
+import { scValToNative } from "@stellar/stellar-sdk";
 import { callAsAgent } from "./agent.js";
 import { LiveContract } from "./contract.js";
 import { textOf } from "./lists.js";
 import {
-  act, Asset, fingerprint, fundWithTestXlm, idOf, latestLedger, Operation, personWithKey, UNIT, unhex,
+  act, Asset, fingerprint, fundWithTestXlm, idOf, latestLedger, Operation, personWithKey, readRaw, UNIT, unhex,
 } from "./network.js";
 
 /** The seats at the table. The agent's key works only through the agent account. */
@@ -43,16 +44,18 @@ export const practiceTerms = (deployment) => ({
 
 /**
  * Opens a fund and gives the agent its limited key. `investors` are names of people to
- * make as well, and `terms` replace the practice terms above. `report` hears about each
- * step and, where there is one, its transaction.
+ * make as well, and `terms` replace the practice terms above. `seated` holds the addresses of
+ * people who sign somewhere else, by seat. `report` hears about each step and, where there is
+ * one, its transaction.
  */
 export async function openHouse(deployment, {
-  name, currency = "TUSD", investors = [], terms = {}, report = () => {},
+  name, currency = "TUSD", investors = [], terms = {}, seated = {}, report = () => {},
 }) {
   const builder = personWithKey("builder");
   const people = Object.fromEntries(
-    [...SEATS, ...OTHERS, ...investors].map((who) => [who, personWithKey(who)]),
+    [...SEATS, ...OTHERS, ...investors].filter((who) => !seated[who]).map((who) => [who, personWithKey(who)]),
   );
+  const addresses = Object.fromEntries(SEATS.map((seat) => [seat, seated[seat] ?? people[seat].address]));
   const { issuer, officer, agent } = people;
   const dollar = new Asset(currency, deployment.dollars[currency].issuer);
   const share = new Asset("SHARE", issuer.address);
@@ -70,14 +73,13 @@ export async function openHouse(deployment, {
 
   report("Creating the share and the agent's account");
   const [account] = await Promise.all([
-    LiveContract.create(officer, deployment.code.agentAccount, {
-      officer: officer.address, limit: deployment.recommendOnly,
+    LiveContract.create(people.company, deployment.code.agentAccount, {
+      officer: addresses.officer, limit: deployment.recommendOnly,
     }),
     act(builder, Operation.createStellarAssetContract({ asset: share })),
   ]);
 
   const registry = await LiveContract.at(deployment.registry, deployment.code.registry);
-  const roles = Object.fromEntries(SEATS.map((seat) => [seat, people[seat].address]));
   const opened = await registry.call(issuer, "open_fund", {
     issuer: issuer.address,
     terms: {
@@ -89,32 +91,65 @@ export async function openHouse(deployment, {
       fee_payee: people.company.address,
       ...terms,
     },
-    roles: { ...roles, agent: account.address },
+    roles: { ...addresses, agent: account.address },
   });
   report("The registry opens the fund", opened.hash);
 
-  const until = await latestLedger() + LEDGERS_IN_A_DAY;
-  const [locked, appointed] = await Promise.all([
-    act(issuer, Operation.setOptions({ masterWeight: 0 })),
-    account.call(officer, "appoint", { fund: opened.value, agent: agent.address, until }),
-  ]);
-  report("The share issuer locks its account for good", locked.hash);
-  report("The officer gives the agent a key that can only recommend", appointed.hash);
-
-  return new House(deployment, {
+  const house = new House(deployment, {
     currency,
     share: { code: share.code, issuer: issuer.address },
     fund: await LiveContract.at(opened.value, deployment.code.fund),
     account,
-    rule: appointed.value,
     people,
+    agentKey: agent.address,
+    seated,
   });
+  const [locked, appointed] = await Promise.all([
+    act(issuer, Operation.setOptions({ masterWeight: 0 })),
+    officer && house.appointAgent(), // or else the officer does it, on their own device
+  ]);
+  report("The share issuer locks its account for good", locked.hash);
+  if (appointed) report("The officer gives the agent a key that can only recommend", appointed.hash);
+  return house;
 }
 
-/** A fund together with the keys of the people who run it. */
+/**
+ * The same fund for somebody who holds one seat in it. `helper` sends the transactions of an
+ * account that is a contract, and those that anybody may send. `seated` are all who took a seat.
+ */
+export async function joinHouse(deployment, { address, seat, person, helper, agentKey, seated }) {
+  const fund = await LiveContract.at(address, deployment.code.fund);
+  const [terms, { roles }] = await Promise.all([fund.read("terms"), fund.read("factsheet")]);
+  if (seat !== "investor" && roles[seat] !== person.address) {
+    throw new Error("This fund was opened with somebody else in your seat.");
+  }
+  const [currency] = Object.entries(deployment.dollars).find(([, { token }]) => token === terms.currency);
+  const [code, issuer] = scValToNative(await readRaw(terms.share, "name")).split(":");
+  const house = new House(deployment, {
+    currency,
+    share: { code, issuer },
+    fund,
+    account: await LiveContract.at(roles.agent, deployment.code.agentAccount),
+    people: { [seat]: person, company: helper },
+    agentKey,
+    seated,
+  });
+  if (seat === "investor") {
+    // An account that is a contract can hold any asset. Others have to accept it first.
+    if (!person.approve) await act(person, Operation.changeTrust({ asset: house.dollar }));
+    await house.giveTestDollars(person);
+  }
+  return house;
+}
+
+/**
+ * A fund together with the people who can sign here. In a practice fund that is everybody.
+ * `seated` are the people who sign on devices of their own.
+ */
 export class House {
-  constructor(deployment, { currency, share, fund, account, rule, people }) {
-    Object.assign(this, { deployment, currency, fund, account, rule, people });
+  constructor(deployment, { currency, share, fund, account, rule, people, agentKey, seated = {} }) {
+    Object.assign(this, { deployment, currency, fund, account, rule, people, agentKey, seated });
+    this.shared = Object.keys(seated).length > 0;
     this.share = new Asset(share.code, share.issuer);
     this.dollar = new Asset(currency, deployment.dollars[currency].issuer);
   }
@@ -125,9 +160,11 @@ export class House {
   }
 
   /** Makes a call through the agent account, with the agent's key. */
-  asAgent(name, args) {
-    const { people, account, rule, fund } = this;
-    return callAsAgent(people.agent, account, rule, fund, name, { agent: account.address, ...args });
+  async asAgent(name, args) {
+    const { people, account, fund } = this;
+    this.rule ??= (await account.read("appointment", { fund: fund.address }))?.rule;
+    if (this.rule === undefined) throw new Error("The officer has not given the agent its key.");
+    return callAsAgent(people.agent, account, this.rule, fund, name, { agent: account.address, ...args });
   }
 
   /** Gives a person a thousand test dollars. Anyone may ask the desk for this. */
@@ -166,6 +203,15 @@ export class House {
   recordScreening(wallet, request, file, lists) {
     const evidence = fingerprint(file);
     return this.asAgent("recommend", { wallet: wallet.address, request, evidence, lists });
+  }
+
+  /** The officer lets the agent's key in for a day. It can recommend, and nothing else. */
+  async appointAgent() {
+    const { people, account, fund, agentKey } = this;
+    const until = await latestLedger() + LEDGERS_IN_A_DAY;
+    const appointed = await account.call(people.officer, "appoint", { fund: fund.address, agent: agentKey, until });
+    this.rule = appointed.value;
+    return appointed;
   }
 
   dismissAgent() {

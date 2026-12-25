@@ -59,6 +59,10 @@ This builds the page and opens it in your browser. Press **Open a practice fund*
 five people, kept in that browser tab only. Sign from the right seat and it works. Sign from the wrong seat
 and it is refused. The investor can be a person made up by the page, your own fingerprint or face, or a wallet.
 
+**Run one with other people** does the same with real people. You get a link and a code to scan. Each person takes a seat on their own
+phone or computer, and signs there with a fingerprint, a wallet or a key made on that device. No server stands in between: the people
+find each other, and the fund, through the ledger. (While the page runs on your own computer, the link works only there, in other windows.)
+
 ## How it works
 
 ```mermaid
@@ -181,7 +185,7 @@ npm run check-code
 
 Build first: some tests run the compiled contracts. The tests include 12,000 random calls, after
 which the fund must still hold what its books say. `npm run test:page` clicks through the whole web page in Chrome, on the
-test network. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
+test network, and lets four browsers run one fund together. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
 
 | Folder | What is in it |
 | --- | --- |

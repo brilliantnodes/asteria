@@ -5,14 +5,19 @@ import { useEffect, useState } from "preact/hooks";
 import { NAME } from "./brand.js";
 import { Fund } from "./fund.jsx";
 import { Home } from "./home.jsx";
+import { Table } from "./table.jsx";
 
-const fundInAddressBar = () => /^#\/fund\/(.+)$/.exec(location.hash)?.[1];
+/** What the address bar asks for: a fund, a table where people take their seats, or the start. */
+const placeInAddressBar = () => {
+  const [, kind, address] = /^#\/(fund|table)\/(.+)$/.exec(location.hash) ?? [];
+  return { kind, address };
+};
 
 function App() {
-  const [fund, setFund] = useState(fundInAddressBar);
+  const [{ kind, address }, setPlace] = useState(placeInAddressBar);
   useEffect(() => {
     const follow = () => {
-      setFund(fundInAddressBar());
+      setPlace(placeInAddressBar());
       scrollTo(0, 0);
     };
     addEventListener("hashchange", follow);
@@ -24,7 +29,9 @@ function App() {
         <a href="#/" class="name">{NAME}</a>
         <span class="testnet">Test network, test money</span>
       </header>
-      {fund ? <Fund key={fund} address={fund} /> : <Home />}
+      {kind === "fund" && <Fund key={address} address={address} />}
+      {kind === "table" && <Table key={address} address={address} />}
+      {!kind && <Home />}
       <footer>Built by Brilliant Nodes, on Stellar</footer>
     </>
   );

@@ -13,7 +13,7 @@
     "page": "vite build app/page && vite preview app/page --open",
     "build": "vite build app/page",
     "test": "node --test \"app/test/*.test.js\"",
-    "test:page": "node --test app/browser/walk.test.js",
+    "test:page": "node --test \"app/browser/*.test.js\"",
     "lists": "node app/update-lists.js",
     "check-code": "node app/check-code.js",
     "check-lists": "node app/check-lists.js",
@@ -26,7 +26,8 @@
     "@fontsource-variable/archivo": "5.3.1",
     "@stellar/stellar-sdk": "17.4.0",
     "@stellar/varial-sdk": "7.0.0",
-    "preact": "11.3.0"
+    "preact": "11.3.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "fast-xml-parser": "5.12.1",

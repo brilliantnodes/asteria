@@ -6,6 +6,7 @@ import { fingerprint, hex } from "../../lib/network.js";
 import { day, short, when } from "../format.js";
 import { proveName, sealName } from "../prover.js";
 import { hasEnded, isProved } from "./next.js";
+import { ReceiveNote, SendNote } from "./private-note.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 const YEAR = 365 * 86_400;
@@ -13,14 +14,14 @@ const now = () => Math.floor(Date.now() / 1000);
 const [REFUSED, FROZEN] = [2, 3];
 
 export function Screening({ desk, view }) {
-  const { people, file, house, lists } = desk;
+  const { people, file, house, lists, applicant } = desk;
   const person = ownerOf(file, desk.name);
   const asked = file && file.asked_at > 0n;
   const screened = asked && file.screened_at > 0n;
   const ended = hasEnded(file);
   const decision = (signer, approve) => house.attempt(signer, "decide", {
     officer: signer.address,
-    wallet: people.investor.address,
+    wallet: applicant,
     request: file.request,
     evidence: desk.report ? fingerprint(desk.report) : file.evidence,
     approve,
@@ -28,7 +29,7 @@ export function Screening({ desk, view }) {
   });
 
   // A request whose name is lost cannot be checked, so a new one may take its place.
-  const mayAsk = file?.standing !== FROZEN && (asked ? !person && !screened : file?.standing !== 1 || ended);
+  const mayAsk = people.investor && file?.standing !== FROZEN && (asked ? !person && !screened : file?.standing !== 1 || ended);
 
   return (
     <>
@@ -40,25 +41,35 @@ export function Screening({ desk, view }) {
       {!asked && file?.standing === REFUSED && <p class="problem">The officer refused this request.</p>}
       {!asked && file?.standing === FROZEN && <p class="problem">The officer has frozen this wallet.</p>}
       {person && file && <TwoViews person={person} file={file} />}
-      {asked && !person && <p>Only the tab that asked knows the name behind this seal{screened ? "." : ", so the agent cannot check it. Ask again from here."}</p>}
+      {!screened && desk.agentOff && house.shared && people.officer && <LetTheAgentIn desk={desk} />}
+      {asked && !screened && house.shared && people.investor && !people.agent && person && (
+        <SendNote what={{ name: person.name, secret: person.secret }}>Now tell the screening agent your name and the secret number behind the seal, in
+          private. Send this note to the person who opened the fund.</SendNote>
+      )}
+      {asked && !person && people.agent && house.shared && !screened && <ReceiveName desk={desk} file={file} />}
+      {asked && !person && !house.shared && <p>Only the tab that asked knows the name behind this seal{screened ? "." : ", so the agent cannot check it. Ask again from here."}</p>}
       {mayAsk && <AskForm desk={desk} />}
-      {asked && !screened && person && <AgentCheck desk={desk} file={file} person={person} />}
-      {asked && !screened && person && desk.agentOff && <WithoutTheAgent desk={desk} file={file} />}
+      {asked && !screened && person && people.agent && <AgentCheck desk={desk} file={file} person={person} />}
+      {asked && !screened && desk.agentOff && (house.shared ? people.officer : person) && <WithoutTheAgent desk={desk} file={file} />}
       {screened && (
         <>
           <Signed role="agent" address={view.roles.agent}
             note={`checked ${when(file.screened_at)}`} />
           <PrivateFile desk={desk} file={file} />
+          {house.shared && people.agent && !people.officer && desk.report && (
+            <SendNote what={{ report: desk.report }}>Send the private file to the compliance officer.</SendNote>
+          )}
+          {house.shared && people.officer && !desk.report && <ReceiveReport desk={desk} file={file} />}
           <NameProof desk={desk} view={view} file={file} person={person} />
           <SignLine desk={desk} id="decide" role="officer" verb="Approve this wallet"
             act={(signer) => decision(signer, true)}>
             <p>The agent has only recommended. The officer decides, for one year at most, and signs
               the fingerprint of the file above. Without the proofs the fund refuses to approve.</p>
           </SignLine>
-          <button type="button" class="quiet" disabled={Boolean(desk.busy)}
+          {people.officer && <button type="button" class="quiet" disabled={Boolean(desk.busy)}
             onClick={() => desk.run("refuse", "officer", () => decision(people.officer, false))}>
             Refuse as the officer
-          </button>
+          </button>}
           <Answer desk={desk} id="refuse" />
         </>
       )}
@@ -105,7 +116,7 @@ function AskForm({ desk }) {
 
 /** The agent posts its lists if it has not, checks the request, and records that it did. */
 function AgentCheck({ desk, file, person }) {
-  const { house, people } = desk;
+  const { house } = desk;
   const work = async () => {
     // The investor told the agent the name and the secret number. Do they give this seal?
     if (hex(await sealName(person)) !== hex(file.asked_name)) {
@@ -113,13 +124,10 @@ function AgentCheck({ desk, file, person }) {
     }
     const known = await loadLists();
     const numbers = [...desk.lists];
-    for (const list of known.slice(numbers.length)) {
-      numbers.push((await house.postList(list)).value);
-      desk.setLists([...numbers]);
-    }
+    for (const list of known.slice(numbers.length)) numbers.push((await house.postList(list)).value);
     const paper = JSON.stringify({ ...screen(person, known), secret: person.secret });
     desk.setReport(paper);
-    return house.recordScreening(people.investor, file.request, paper, numbers);
+    return house.recordScreening({ address: desk.applicant }, file.request, paper, numbers);
   };
   const label = desk.busy === "agent" ? "The agent is checking…" : "Let the agent check";
   return (
@@ -129,12 +137,12 @@ function AgentCheck({ desk, file, person }) {
         lists. Its key opens one door: it can recommend, nothing else.</p>
       <button type="button" disabled={Boolean(desk.busy) || desk.agentOff}
         onClick={() => desk.run("agent", "agent", work)}>
-        {desk.agentOff ? "The agent is switched off" : label}
+        {desk.agentOff ? (house.shared ? "Waiting for the officer to let the agent in" : "The agent is switched off") : label}
       </button>
       <Answer desk={desk} id="agent" />
       <SignLine desk={desk} id="too-soon" role="officer" verb="Approve without a check"
         act={(signer) => house.attempt(signer, "decide", {
-          officer: signer.address, wallet: people.investor.address, request: file.request,
+          officer: signer.address, wallet: desk.applicant, request: file.request,
           evidence: fingerprint("no file"), approve: true, valid_until: BigInt(now() + 86_400),
         })}>
         <p>Or see what happens when the officer signs too soon.</p>
@@ -143,13 +151,44 @@ function AgentCheck({ desk, file, person }) {
   );
 }
 
+/** The officer owns the agent's account, so only the officer can give the agent's key its one right. */
+export const LetTheAgentIn = ({ desk }) => (
+  <div class="sign-form">
+    <p>The screening agent has a key that opens nothing yet. You can let it in for a day. It can
+      then recommend, and nothing else.</p>
+    <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.run("let-in", "officer", async () =>
+      ({ ...await desk.house.appointAgent(), did: "Let the agent in" }))}>Let the agent in</button>
+    <Answer desk={desk} id="let-in" />
+  </div>
+);
+
+function ReceiveName({ desk, file }) {
+  const take = async ({ name, secret }) => {
+    const person = { name, secret, wallet: desk.applicant };
+    const seal = name && secret ? hex(await sealName(person)) : null;
+    if (seal !== hex(file.asked_name)) return "This name does not belong to the seal on the ledger.";
+    desk.setName({ ...person, seal });
+    return null;
+  };
+  return <ReceiveNote take={take}>The investor sends you the name and the secret number in private, so that the agent can check them.</ReceiveNote>;
+}
+
+function ReceiveReport({ desk, file }) {
+  const take = async ({ report }) => {
+    if (!report || hex(fingerprint(report)) !== hex(file.evidence)) return "This is not the file whose fingerprint the agent put on the ledger.";
+    desk.setReport(report);
+    return null;
+  };
+  return <ReceiveNote take={take}>The person who runs the agent sends you its private file. Read it before you decide.</ReceiveNote>;
+}
+
 /** The officer's other way: without an agent and without a proof, but with a reason for all to read. */
 function WithoutTheAgent({ desk, file }) {
   const [reason, setReason] = useState("Passport and lists checked by hand");
   return (
     <SignLine desk={desk} id="by-hand" role="officer" verb="Approve by hand" disabled={!reason.trim()}
       act={(signer) => desk.house.attempt(signer, "decide_unscreened", {
-        officer: signer.address, wallet: desk.people.investor.address, request: file.request,
+        officer: signer.address, wallet: desk.applicant, request: file.request,
         approve: true, valid_until: BigInt(now() + YEAR - 3600), reason,
       })}>
       <label class="field">Why without the agent
@@ -166,7 +205,7 @@ function NameProof({ desk, view, file, person }) {
     return <p class="done">Proved: the name behind the seal is on none of the {file.cleared.length} lists.
       The contract checked that itself, and still does not know the name.</p>;
   }
-  if (!person) return null;
+  if (!person || !people.investor) return house.shared && <p>The investor still has to prove, on their own device, that the name is on none of the lists.</p>;
   if (!isComparable(person.name)) {
     return <p class="problem">A proof about this name would say nothing, because the lists are written in
       Latin letters. The investor should ask again with the name as a passport spells it.</p>;

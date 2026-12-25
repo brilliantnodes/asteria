@@ -26,11 +26,11 @@ export function Payments({ desk, view }) {
           <SignLine desk={desk} id={`pay-${payment.number}`} role="reviewer" verb="Countersign and pay"
             act={(person) => house.attempt(person, "approve_payment",
               { reviewer: person.address, payment: payment.number })} />
-          <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
+          {people.reviewer && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
             desk.run("decline", "reviewer", () => house.attempt(people.reviewer, "decline_payment",
               { reviewer: people.reviewer.address, payment: payment.number, reason: "Not now" }))}>
             Decline as the reviewer
-          </button>
+          </button>}
         </div>
       ))}
       <Answer desk={desk} id="decline" />
@@ -58,15 +58,15 @@ export const PaymentTable = ({ title, payments, assets }) => (
 );
 
 function Propose({ desk, view }) {
-  const { house, people } = desk;
+  const { house } = desk;
   const choices = {
     ...Object.fromEntries(view.assets.flatMap(({ inText }, i) => [
       [`buy-${i}`, { label: `Buy ${inText}`, unit: "dollars", purpose: { tag: "Buy", values: [i] } }],
       [`sell-${i}`, { label: `Sell ${inText}`, unit: "units", purpose: { tag: "Sell", values: [i] } }],
     ])),
-    auditor: { label: "Pay the auditor", unit: "dollars", purpose: { tag: "Expense", values: [people.auditor.address] } },
+    auditor: { label: "Pay the auditor", unit: "dollars", purpose: { tag: "Expense", values: [view.terms.payees[0]] } },
     fee: { label: "Pay the management fee", unit: "dollars", purpose: { tag: "Fee" } },
-    friend: { label: "Pay the manager's friend", unit: "dollars", purpose: { tag: "Expense", values: [people.issuer.address] } },
+    friend: { label: "Pay the manager's friend", unit: "dollars", purpose: { tag: "Expense", values: [house.share.issuer] } },
   };
   const [choice, setChoice] = useState("buy-0");
   const [text, setText] = useState("100");

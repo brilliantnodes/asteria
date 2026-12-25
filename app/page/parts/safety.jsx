@@ -9,21 +9,22 @@ const FROZEN = 3;
 
 export function Safety({ desk, view }) {
   const { house, people, file, statement } = desk;
-  const wallet = people.investor?.address;
+  const wallet = desk.applicant;
+  const stranger = people.auditor ?? people.company; // any account that the officer never approved
   const frozen = file?.standing === FROZEN;
   const leak = async () => {
-    await act(people.auditor, Operation.changeTrust({ asset: house.share }));
+    await act(stranger, Operation.changeTrust({ asset: house.share }));
     if (people.investor.passkey) {
-      return { refusal: await refusedTransfer(wallet, people.auditor.address, idOf(house.share), UNIT) };
+      return { refusal: await refusedTransfer(wallet, stranger.address, idOf(house.share), UNIT) };
     }
     const { name, hash } = await refusedPayment(people.investor, {
-      to: people.auditor.address, asset: house.share, amount: "1",
+      to: stranger.address, asset: house.share, amount: "1",
     });
     return { refusal: { why: `Stellar itself stopped this payment: ${name}.`, hash } };
   };
   return (
     <>
-      <div class="sign-form">
+      {people.investor && <div class="sign-form">
         <p>The shares are an ordinary Stellar asset, so you could try to send one to somebody
           nobody screened, without asking the fund.</p>
         <button type="button" disabled={Boolean(desk.busy) || !(statement?.shares >= 10_000_000n)}
@@ -32,7 +33,7 @@ export function Safety({ desk, view }) {
         </button>
         {statement?.shares >= 10_000_000n ? null : <p class="hint">You need a share first.</p>}
         <Answer desk={desk} id="leak" />
-      </div>
+      </div>}
       <SignLine desk={desk} id="freeze" role="officer" disabled={!file || file.standing === 0}
         verb={frozen ? "Lift the freeze" : "Freeze the investor"}
         act={(person) => (frozen
@@ -49,7 +50,7 @@ export function Safety({ desk, view }) {
             shares and put no more money in, but can still leave.</p>
         </SignLine>
       )}
-      <div class="sign-form">
+      {people.officer && <div class="sign-form">
         <p>The officer can also switch the agent off. Its key stops working in the same moment.</p>
         <button type="button" disabled={Boolean(desk.busy) || desk.agentOff}
           onClick={() => desk.run("dismiss", "officer", async () => {
@@ -59,7 +60,7 @@ export function Safety({ desk, view }) {
             return { ...done, did: "Switched the agent off" };
           })}>{desk.agentOff ? "The agent is switched off" : "Switch the agent off"}</button>
         <Answer desk={desk} id="dismiss" />
-      </div>
+      </div>}
       <Vanished terms={view.terms} statement={statement} />
     </>
   );

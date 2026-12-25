@@ -1,81 +1,11 @@
 // Clicks through the whole page in a real browser, against the test network: a practice fund
 // from its opening to an investor who leaves, with the wrong person signing on the way. Then a
-// stranger opens the same fund and has to see the same refusals.
-//
-// Uses the Chrome that is installed, or the one at CHROME_PATH. Takes about four minutes.
+// stranger opens the same fund and has to see the same refusals. Takes about four minutes.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { after, before, test } from "node:test";
-import { chromium } from "playwright-core";
-import { build, preview } from "vite";
+import { test } from "node:test";
+import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 
 const NAME = "Quillon Vantrease"; // must never leave the browser
-const MINUTE = 60_000;
-const outDir = mkdtempSync(join(tmpdir(), "asteria-walk-"));
-let server;
-let browser;
-
-before(async () => {
-  const page = {
-    root: fileURLToPath(new URL("../page", import.meta.url)),
-    logLevel: "error",
-    build: { outDir },
-    preview: { port: 0 },
-  };
-  await build(page);
-  server = await preview(page);
-  const { CHROME_PATH: executablePath, HTTPS_PROXY: proxy } = process.env;
-  browser = await chromium.launch({
-    ...(executablePath ? { executablePath } : { channel: "chrome" }),
-    ...(proxy && { proxy: { server: proxy, bypass: "localhost" } }),
-  });
-});
-
-after(async () => {
-  await browser?.close();
-  await server?.close();
-  rmSync(outDir, { recursive: true, force: true });
-});
-
-/** A window of its own, which notes every request and every error of the page. */
-async function open(path = "") {
-  const context = await browser.newContext({ ignoreHTTPSErrors: Boolean(process.env.HTTPS_PROXY) });
-  const page = await context.newPage();
-  page.setDefaultTimeout(MINUTE);
-  const [errors, requests] = [[], []];
-  page.on("pageerror", (error) => errors.push(String(error)));
-  page.on("request", (request) => requests.push(request.url() + (request.postData() ?? "")));
-  await page.goto(server.resolvedUrls.local[0] + path);
-  return { page, errors, requests };
-}
-
-const wordsIn = async (found) => (await found.innerText()).replace(/\s+/g, " ").trim();
-
-/** The hands of a visitor. */
-function visitor(page) {
-  const settled = async () => {
-    await page.waitForTimeout(300);
-    await page.waitForFunction(() => !document.querySelector(".next .writing"), null, { timeout: 3 * MINUTE });
-  };
-  const press = async (text) => {
-    await page.getByRole("button", { name: text }).first().click();
-    await settled();
-  };
-  /** Signs a line from a seat, and returns what the page answers, or what it says comes next. */
-  const sign = async (line, seat) => {
-    const form = page.locator(`form:has(#${line}-seat)`);
-    await form.locator(`#${line}-seat`).selectOption(seat);
-    await form.locator("button[type=submit]").click();
-    await settled();
-    const answer = form.locator(".stamp, .problem[role=alert], .done[role=status]");
-    return wordsIn(await answer.count() ? answer.first() : page.locator(".next"));
-  };
-  const next = () => wordsIn(page.locator(".next"));
-  return { press, sign, next, settled };
-}
 
 test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE }, async (t) => {
   const { page, errors, requests } = await open();

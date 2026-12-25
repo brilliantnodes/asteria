@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { contractPage } from "../lib/network.js";
+import { SEATS } from "../lib/house.js";
 import { passkeysWork } from "../lib/passkey.js";
 import { useDesk } from "./desk.js";
 import { inSentence, roleName, short, stepName } from "./format.js";
@@ -11,10 +12,11 @@ import { nextStep } from "./parts/next.js";
 import { ContractNote, StatementPaper } from "./parts/papers.jsx";
 import { Payments, PaymentTable } from "./parts/payments.jsx";
 import { Safety } from "./parts/safety.jsx";
-import { Screening } from "./parts/screening.jsx";
+import { LetTheAgentIn, Screening } from "./parts/screening.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
+const SEATS_BY_NAME = [...SEATS, "investor"];
 const SECTIONS = {
   screening: { title: "Screening", about: "Only wallets that a person approved can hold a share.", Part: Screening },
   dealing: { title: "Dealing", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
@@ -40,7 +42,7 @@ export function Fund({ address }) {
 
   const fund = { name: view.sheet.name, address };
   const next = house && nextStep(desk, view);
-  const seats = [...Object.entries(view.roles), ...(people.investor ? [["investor", people.investor.address]] : [])];
+  const seats = [...Object.entries(view.roles), ...(desk.applicant ? [["investor", desk.applicant]] : [])];
   const nameOf = (who) => {
     const seat = seats.find(([, holder]) => holder === who);
     if (seat) return roleName(seat[0]);
@@ -52,6 +54,7 @@ export function Fund({ address }) {
       <header class="fund-head">
         <p class="small"><a href={contractPage(address)} target="_blank" rel="noreferrer">{short(address)}</a> on Stellar's test network</p>
         <h1>{fund.name}</h1>
+        {house?.shared && <p>You are {mySeats(house)}. The others sign on their own devices, and this page follows them.</p>}
         {!next && <p>You are reading this fund. To sign in it, <a href="#/">open one of your own</a>.</p>}
       </header>
       {view.doubts.length > 0 && (
@@ -62,7 +65,7 @@ export function Fund({ address }) {
       )}
       {next && (
         <div class="next" role="status">
-          <span><b>Next:</b> {next.who} <a href={`#${next.section}`} onClick={(e) => jump(e, next.section)}>{next.what}</a>.</span>
+          <span><b>Next:</b> {next.who} <a href={`#${next.section}`} onClick={(e) => jump(e, next.section)}>{next.what}</a>.{house.shared && people[next.seat] && <strong> Your turn.</strong>}</span>
           <Latest desk={desk} steps={view.steps} />
         </div>
       )}
@@ -73,10 +76,10 @@ export function Fund({ address }) {
             <section key={id} id={id} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
               <h2 id={`${id}-title`}>{title}</h2>
               <p class="about">{about}</p>
-              {people.investor || id === "valuation" || id === "payments"
+              {canShow(id, desk)
                 ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
-                : id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>}
-              {id === "dealing" && desk.statement && (
+                : <NotYet id={id} desk={desk} />}
+              {id === "dealing" && people.investor && desk.statement && (
                 <button type="button" class="quiet" onClick={() => setPaper({ statement: desk.statement })}>Statement</button>
               )}
             </section>
@@ -93,6 +96,26 @@ export function Fund({ address }) {
       {paper?.statement && <StatementPaper statement={paper.statement} fund={fund} close={() => setPaper(null)} />}
     </main>
   );
+}
+
+const mySeats = ({ people }) => {
+  const mine = SEATS_BY_NAME.filter((seat) => people[seat]).map((seat) => `the ${roleName(seat).toLowerCase()}`);
+  return mine.length > 1 ? `${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}` : mine[0];
+};
+
+/** Prices and payments need no investor. An investor's orders are for their own device. */
+const canShow = (id, { people, applicant, file }) =>
+  id === "valuation" || id === "payments" || Boolean(id === "dealing" ? people.investor : applicant && (people.investor || file));
+
+function NotYet({ id, desk }) {
+  const { house, applicant, people } = desk;
+  if (id === "screening" && house.shared && desk.agentOff && people.officer) return <LetTheAgentIn desk={desk} />;
+  if (house.seated.investor || (house.shared && (applicant || !people.agent))) {
+    return <p class="small">{id === "dealing"
+      ? "The investor puts money in and takes it out on their own device. What happens is in the record."
+      : "Waiting for the investor to ask, on another device."}</p>;
+  }
+  return id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>;
 }
 
 /** What a visitor without a seat can read: every payment and every price, newest first. */
@@ -125,7 +148,9 @@ function SeatInvestor({ desk }) {
   const given = desk.house.currency === "TUSD"; // Circle's dollars have to come from Circle
   return (
     <div class="sign-form">
-      <p>Five people run this fund, and you hold all their practice keys. Who puts the money in?</p>
+      <p>{desk.house.shared
+        ? "Nobody took the investor's seat, so it is yours to fill."
+        : "Five people run this fund, and you hold all their practice keys."} Who puts the money in?</p>
       <p class="choices">
         {given && <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
         {given && passkeysWork() && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("passkey")}>My fingerprint or face</button>}

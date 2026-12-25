@@ -134,11 +134,11 @@ function WaitingNav({ desk, view }) {
         <p>The second key. The reviewer signs exactly {dollars(nav.nav)} dollars, and every order of
           period {nav.period} is dealt in the same transaction.</p>
       </SignLine>
-      <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
+      {people.reviewer && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
         desk.run("reject", "reviewer", () => house.attempt(people.reviewer, "reject_nav",
           { reviewer: people.reviewer.address, reason: "Please check the prices again" }))}>
         Send it back as the reviewer
-      </button>
+      </button>}
       <Answer desk={desk} id="reject" />
     </>
   );

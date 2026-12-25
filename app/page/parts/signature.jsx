@@ -51,15 +51,19 @@ const investorName = ({ wallet, passkey }) => {
 
 /**
  * A line waiting for a signature. `act` gets the person who signs and makes the call.
- * The right seat is chosen at first, and the visitor can put anybody else in it.
+ * The right seat is chosen at first, and the visitor can put anybody else in it. If the right
+ * person signs on another device, this one can still try, and is refused.
  */
 export function SignLine({ desk, role, verb, act, id, disabled, children }) {
-  const [seat, setSeat] = useState(role);
   const { people, busy, run } = desk;
+  const [chosen, setSeat] = useState(role);
   const working = busy === id;
   // To the fund the agent's own key is a stranger's, and a stranger may ask to invest.
   const seats = [...SEATS, "investor"].filter((name) => people[name] && !(role === "investor" && name === "agent"));
-  const signer = people[seat] ?? people[role];
+  if (seats.length === 0) return null;
+  const elsewhere = !people[role];
+  const seat = people[chosen] ? chosen : seats[0];
+  const signer = people[seat];
   const submit = (event) => {
     event.preventDefault();
     run(id, seat, () => act(signer));
@@ -67,6 +71,7 @@ export function SignLine({ desk, role, verb, act, id, disabled, children }) {
   return (
     <form class="sign-form" onSubmit={submit}>
       {children}
+      {elsewhere && <p class="elsewhere">Waiting for the {roleName(role).toLowerCase()}, who signs on another device.</p>}
       <div class="sign-line">
         <label class="sign-role" for={`${id}-seat`}>{roleName(role)}</label>
         <span class="ink empty">{working ? <span class="writing">Waiting for the ledger…</span> : null}</span>

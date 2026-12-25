@@ -22,6 +22,7 @@ export const idOf = (asset) => asset.contractId(NETWORK);
 export const fingerprint = (text) => hash(new TextEncoder().encode(text));
 export const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 export const unhex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+export const unbase64 = (text) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
 /** Several pieces of bytes, one after the other. */
 export function joined(...parts) {
   const all = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));

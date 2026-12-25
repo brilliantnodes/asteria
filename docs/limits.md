@@ -16,7 +16,11 @@ reviewers of the code found. The five that matter most are also in the [README](
 - A role changes hands with a second person's approval and a waiting time. Whoever holds the old
   key can object, so a stolen key can block its own replacement. It still cannot move money alone.
 - The agent's smart account belongs to one officer. When the officer changes, the new one needs a new agent account.
-- On the web page and in the demo, one computer holds all the practice keys. A real fund would have five people with a key each.
+- In the demo and in a practice fund, one computer holds all the practice keys. A fund run with other people has one key on each device.
+- Whoever sees the link to a shared table can take a free seat. The link gives away no key, and everybody sees who sits where
+  before the fund opens. The person who opens it keeps the seats that nobody took, and runs the screening agent.
+- A shared fund has been tested with four browsers on one computer, one of them with a stand-in for a fingerprint reader. Real phones have not been tried yet.
+- In a shared fund the investor's name and the agent's private file go from person to person as a note to copy. How they send it is up to them.
 
 ## Screening and names
 

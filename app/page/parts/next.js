@@ -10,6 +10,15 @@ export const leavesAt = ({ order, priced, still_waiting: waiting }, terms) =>
     ? Number(order.placed_at + terms.exit_after)
     : null);
 
+const SEAT_OF = {
+  "The manager": "manager",
+  "The administrator": "administrator",
+  "The reviewer": "reviewer",
+  "The compliance officer": "officer",
+  "The screening agent": "agent",
+  "The investor": "investor",
+};
+
 /** Whether an approval has run out, or the officer ended it. */
 export const hasEnded = (file) => file?.standing === 1 && Number(file.valid_until) * 1000 <= Date.now();
 
@@ -17,9 +26,18 @@ export const hasEnded = (file) => file?.standing === 1 && Number(file.valid_unti
 export const isProved = (file, terms, lists) =>
   lists.length >= terms.required_lists.length && lists.every((number) => file.cleared.includes(number));
 
-export function nextStep({ people, file, statement, name, agentOff, lists }, { sheet, waitingNav, payments, book, terms }) {
-  const step = (section, who, what) => ({ section, who, what });
-  if (!people.investor) return step("screening", "You", "choose who invests");
+/** `seat` is who has to act, so that a shared fund can tell people that it is their turn. */
+export function nextStep(desk, { sheet, waitingNav, payments, book, terms, steps }) {
+  const { house, applicant, file, statement, name, agentOff, lists } = desk;
+  const step = (section, who, what) => ({ section, who, what, seat: SEAT_OF[who] });
+  if (house.shared && agentOff && !steps.some(({ what }) => what === "screened")) {
+    return step("screening", "The compliance officer", "lets the agent in");
+  }
+  if (!applicant) {
+    return house.people.agent
+      ? step("screening", "You", "choose who invests")
+      : step("screening", "The person who opened the fund", "chooses who invests");
+  }
   if (!file || (file.asked_at === 0n && file.standing !== 1 && file.standing !== 3)) {
     return step("screening", "The investor", "asks to be screened");
   }
@@ -29,7 +47,9 @@ export function nextStep({ people, file, statement, name, agentOff, lists }, { s
         ? step("screening", "The compliance officer", "decides without the agent")
         : step("screening", "The screening agent", "checks the request");
     }
-    return !isProved(file, terms, lists) && name && !name.listed && isComparable(name.name)
+    // Only the investor's own device knows the name. On the others the proof is still to come.
+    const provable = name ? !name.listed && isComparable(name.name) : house.shared;
+    return !isProved(file, terms, lists) && provable
       ? step("screening", "The investor", "proves the name is on no list")
       : step("screening", "The compliance officer", "decides on the wallet");
   }

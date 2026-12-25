@@ -166,6 +166,18 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
 .seal { font-weight: 550; }
 .seal.broken { color: var(--refusal); }
 
+/* A table where people take their seats, and notes between them */
+.table-page { max-width: 60rem; padding: 1.5rem 0 3rem; }
+.invite { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem; align-items: center; margin: 1.5rem 0; }
+.code { width: 100%; background: #fff; }
+.code path { fill: var(--ink); }
+.ink-small { display: flex; align-items: center; gap: 0.6rem; }
+.ink-small .scribble { width: 5rem; height: 1.6rem; }
+.table-page .writing { font-size: 1.1rem; }
+.elsewhere { font-weight: 550; }
+textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding: 0.5rem; border: 1px solid #7f929d; border-radius: 4px; background: #fff; color: inherit; resize: vertical; }
+.note-out, .note-in { margin: 1rem 0; }
+
 .paper { width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
 .paper::backdrop { background: rgb(19 33 43 / 0.55); }
 .paper-actions { display: flex; gap: 0.6rem; margin-top: 1.5rem; }
@@ -180,10 +192,12 @@ footer { padding: 3rem 0 2rem; color: var(--faded); }
   .sign-as { width: 100%; }
   .sign-as select { flex: 1; }
   .actions { justify-content: flex-start; }
+  .invite { grid-template-columns: minmax(0, 1fr); }
+  .code { max-width: 14rem; }
   .seats thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .seats tr { display: block; padding: 0.7rem 0; border-bottom: 1px solid var(--rule); }
   .seats tr > * { display: block; border: 0; padding: 0; }
-  .seats td:last-child::before { content: "Can never "; font-weight: 600; }
+  .home .seats td:last-child::before { content: "Can never "; font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 @media print {

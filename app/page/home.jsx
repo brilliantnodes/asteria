@@ -6,7 +6,9 @@ import { NAME } from "./brand.js";
 import example from "./example.json";
 import { short } from "./format.js";
 import { OnLedger, Scribble } from "./parts/signature.jsx";
-import { keep, ownFunds } from "./session.js";
+import { setTable } from "../lib/table.js";
+import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
+import { keep, keepPlace, ownFunds } from "./session.js";
 
 const SEATS = [
   ["Manager", "proposes investments and payments", "pay anyone alone"],
@@ -95,6 +97,7 @@ function OpenFund() {
   const [currency, setCurrency] = useState("TUSD");
   const [steps, setSteps] = useState(null);
   const [problem, setProblem] = useState(null);
+  const [inviting, setInviting] = useState(false);
   const mine = ownFunds();
   const open = async (event) => {
     event.preventDefault();
@@ -102,9 +105,9 @@ function OpenFund() {
     setSteps([]);
     try {
       const house = await openHouse(deployment, {
-        name: "Lantern Practice Fund",
+        name: FUND_NAME,
         currency,
-        terms: { required_lists: ["OFAC", "UN", "PRACTICE"] },
+        terms: { required_lists: PRACTICE_LISTS },
         report: (text, hash) => setSteps((before) => [...before, { text, hash }]),
       });
       keep(house);
@@ -112,6 +115,18 @@ function OpenFund() {
     } catch (error) {
       setProblem(error.message);
       setSteps(null);
+    }
+  };
+  const invite = async () => {
+    setProblem(null);
+    setInviting(true);
+    try {
+      const host = await setTable();
+      keepPlace(host.address, { host });
+      location.hash = `#/table/${host.address}`;
+    } catch (error) {
+      setProblem(error.message);
+      setInviting(false);
     }
   };
   if (steps) {
@@ -125,6 +140,7 @@ function OpenFund() {
   return (
     <form class="open-fund" onSubmit={open}>
       <button type="submit" class="big">Open a practice fund</button>
+      <button type="button" class="quiet" disabled={inviting} onClick={invite}>{inviting ? "Setting the table…" : "Run one with other people"}</button>
       <label class="field">Investors pay in
         <select value={currency} onChange={(e) => setCurrency(e.currentTarget.value)}>
           <option value="TUSD">Test dollars, given to you</option>

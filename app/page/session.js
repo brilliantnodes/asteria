@@ -15,15 +15,15 @@ const slot = (fund) => `practice:${fund}`;
 const tableSlot = (table) => `table:${table}`;
 
 /** A person as plain text. A wallet or a device keeps its own key, so only its address is needed. */
-function written({ wallet, passkey, address, key }) {
+function written({ wallet, passkeys, address, key }) {
   if (wallet) return { wallet: address };
-  return passkey ? { passkey, address } : { secret: key.secret() };
+  return passkeys ? { passkeys, address } : { secret: key.secret() };
 }
 
 /** `helper` sends the transactions of people who sign with a passkey. */
-function revived(name, { wallet, passkey, address, secret }, helper) {
+function revived(name, { wallet, passkeys, address, secret }, helper) {
   if (wallet) return walletPerson(wallet);
-  return passkey ? passkeyPerson(address, passkey, helper) : personWithKey(name, Keypair.fromSecret(secret));
+  return passkeys ? passkeyPerson(address, passkeys, helper) : personWithKey(name, Keypair.fromSecret(secret));
 }
 
 export function keep(house, extra) {
@@ -64,6 +64,15 @@ export const ownFunds = () => Object.keys(sessionStorage)
 /** Keeps this device's place at a table: the host's key, or the seat that was taken. */
 export const keepPlace = (table, { host, seat, person, helper }) => localStorage.setItem(tableSlot(table),
   JSON.stringify(host ? { host: written(host) } : { seat, person: written(person), helper: written(helper) }));
+
+/** Somebody at a table opened their account to another device, or closed it to one. */
+export function keepDevices({ address, passkeys }) {
+  Object.keys(localStorage).filter((key) => key.startsWith(tableSlot(""))).forEach((key) => {
+    const place = JSON.parse(localStorage.getItem(key));
+    if (place.person?.address !== address) return;
+    localStorage.setItem(key, JSON.stringify({ ...place, person: { ...place.person, passkeys } }));
+  });
+}
 
 export function placeAt(table) {
   const kept = JSON.parse(localStorage.getItem(tableSlot(table)));

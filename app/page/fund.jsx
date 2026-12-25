@@ -1,19 +1,22 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { contractPage } from "../lib/network.js";
 import { SEATS } from "../lib/house.js";
 import { passkeysWork } from "../lib/passkey.js";
+import { FUND } from "../lib/statements.js";
 import { useDesk } from "./desk.js";
 import { inSentence, roleName, short, stepName } from "./format.js";
 import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
 import { Dealing } from "./parts/dealing.jsx";
+import { Devices } from "./parts/devices.jsx";
 import { Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
-import { ContractNote, StatementPaper } from "./parts/papers.jsx";
+import { ContractNote } from "./parts/papers.jsx";
 import { Payments, PaymentTable } from "./parts/payments.jsx";
 import { Safety } from "./parts/safety.jsx";
 import { LetTheAgentIn, Screening } from "./parts/screening.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
+import { StatementPaper } from "./parts/statement.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
@@ -25,10 +28,11 @@ const SECTIONS = {
   safety: { title: "Try to break it", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
-export function Fund({ address }) {
+export function Fund({ address, asked }) {
   const desk = useDesk(address);
   const { view, house, problem, people } = desk;
-  const [paper, setPaper] = useState(null);
+  const [paper, setPaper] = useState(asked ? { statement: asked } : null);
+  useEffect(() => { if (asked) setPaper({ statement: asked }); }, [asked]);
   if (problem) {
     return (
       <main class="message">
@@ -80,20 +84,21 @@ export function Fund({ address }) {
                 ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
                 : <NotYet id={id} desk={desk} />}
               {id === "dealing" && people.investor && desk.statement && (
-                <button type="button" class="quiet" onClick={() => setPaper({ statement: desk.statement })}>Statement</button>
+                <button type="button" class="quiet" onClick={() => setPaper({ statement: people.investor.address })}>Monthly or annual statement</button>
               )}
             </section>
           ))
           : <Papers view={view} />}
+        {Object.keys(people).filter((seat) => people[seat].passkeys).map((seat) => <Devices key={seat} desk={desk} seat={seat} />)}
       </div>
 
       <div class="side">
-        <Factsheet view={view} counted={desk.counted} />
+        <Factsheet desk={desk} view={view} showStatement={() => setPaper({ statement: FUND })} />
         <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
       </div>
 
       {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} deployment={desk.deployment} close={() => setPaper(null)} />}
-      {paper?.statement && <StatementPaper statement={paper.statement} fund={fund} close={() => setPaper(null)} />}
+      {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
     </main>
   );
 }

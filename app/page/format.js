@@ -18,6 +18,17 @@ const hour = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digi
 export const clock = (seconds) => hour.format(new Date(Number(seconds) * 1000));
 const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 export const day = (seconds) => date.format(new Date(Number(seconds) * 1000));
+/** On paper every day is a day in UTC, wherever the reader is. */
+const inUtc = (options) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
+const [longDay, shortDay, utcTime] = [
+  inUtc({ dateStyle: "long" }),
+  inUtc({ day: "numeric", month: "short" }),
+  inUtc({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+];
+export const utcDay = (seconds, brief = false) => (brief ? shortDay : longDay).format(new Date(Number(seconds) * 1000));
+export const utcMoment = (seconds) => `${utcTime.format(new Date(Number(seconds) * 1000))} UTC`;
+const percent = new Intl.NumberFormat("en", { style: "percent", minimumFractionDigits: 2, signDisplay: "exceptZero" });
+export const change = (part) => percent.format(part);
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
 export const AMOUNT_HINT = "Write an amount like 250, 1,250 or 250.50.";

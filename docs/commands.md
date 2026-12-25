@@ -7,7 +7,7 @@
 | `npm run lists` | fetches the newest OFAC and UN lists |
 | `npm run keep-alive` | pays for the shared contracts to stay on the ledger for almost half a year more. Anybody can |
 | `npm run deploy` | puts new shared contracts on the test network and rewrites `app/deployment.json`. Needed only after Stellar resets the test network |
-| `npm run test:page` | clicks through the web page in Chrome, on the test network, and lets four browsers run one fund together, in about six minutes. `CHROME_PATH` names another browser |
+| `npm run test:page` | clicks through the web page in Chrome, on the test network, lets four browsers run one fund together, replaces a lost device and reads the statements, in about eight minutes. `CHROME_PATH` names another browser |
 
 ## What the checks look at
 
@@ -24,6 +24,15 @@ The web page asks the ledger the same question, and shows no contract that runs 
 - whether any step of its history is missing or changed
 
 Without an address it takes the demo fund. The web page makes the same comparisons and warns when something differs.
+
+`npm run check-file -- <file>` checks an auditor's file. **File for an auditor** on a fund's page saves one. From the file alone:
+
+- whether the steps give the fund's seal, so that none is missing or changed
+- whether every price follows from what the fund held, less the fee it owed
+- whether the orders, prices and payments, played again from the first step, end at the fund's shares and net assets
+
+Then it reads the fund again and compares. With `--offline` it stops before that. One such file is in
+[`app/test/files`](../app/test/files/eight-periods.json).
 
 `npm run check-lists -- <fund>` works out the fingerprint and the tree of every list again, and compares them with what the
 agent posted in that fund.

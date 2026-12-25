@@ -180,6 +180,11 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 
 .paper { width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
 .paper::backdrop { background: rgb(19 33 43 / 0.55); }
+.statement-choice { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; margin: 1rem 0; }
+.proof { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: 1.5rem; break-inside: avoid; }
+.paper td:first-child { white-space: nowrap; }
+.devices { margin: 1rem 0; padding: 0; list-style: none; }
+.devices li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
 .paper-actions { display: flex; gap: 0.6rem; margin-top: 1.5rem; }
 
 @media (max-width: 60rem) {
@@ -189,6 +194,10 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   .is-visited .work { order: 1; }
 }
 @media (max-width: 34rem) {
+  .proof { grid-template-columns: minmax(0, 1fr); }
+  .paper { width: calc(100% - 1rem); padding: 1.2rem 1rem; }
+  .paper table { font-size: 0.78rem; }
+  .proof .code { max-width: 9rem; }
   .sign-as { width: 100%; }
   .sign-as select { flex: 1; }
   .actions { justify-content: flex-start; }
@@ -201,8 +210,8 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 @media print {
-  body * { visibility: hidden; }
-  .paper, .paper * { visibility: visible; }
-  .paper { position: absolute; inset: 0 auto auto 0; border: 0; }
+  /* Only the paper is printed. What is hidden takes no room, or empty pages would follow. */
+  body :not(:has(.paper), .paper, .paper *) { display: none; }
+  .paper { position: static; width: auto; max-width: none; max-height: none; padding: 0; border: 0; }
   .no-print { display: none; }
 }

@@ -47,6 +47,22 @@ export async function open(path = "", options = {}) {
   return { page, errors, requests };
 }
 
+/**
+ * Chrome's own stand-ins for fingerprint readers and security keys. What comes back adds one, and
+ * then lays it down or picks it up again.
+ */
+export async function withDevices(page) {
+  const devices = await page.context().newCDPSession(page);
+  await devices.send("WebAuthn.enable");
+  return async (transport) => {
+    const { authenticatorId } = await devices.send("WebAuthn.addVirtualAuthenticator", { options: {
+      protocol: "ctap2", transport, hasResidentKey: true, hasUserVerification: true,
+      isUserVerified: true, automaticPresenceSimulation: true,
+    } });
+    return (enabled) => devices.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled });
+  };
+}
+
 export const wordsIn = async (found) => (await found.innerText()).replace(/\s+/g, " ").trim();
 
 /** The hands of a visitor. */

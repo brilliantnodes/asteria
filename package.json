@@ -18,6 +18,7 @@
     "check-code": "node app/check-code.js",
     "check-lists": "node app/check-lists.js",
     "check-fund": "node app/check-fund.js",
+    "check-file": "node app/check-file.js",
     "listen": "node app/listen.js",
     "keep-alive": "node app/keep-alive.js",
     "deploy": "node app/deploy.js && node app/keep-alive.js"

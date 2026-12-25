@@ -14,7 +14,7 @@ export function Safety({ desk, view }) {
   const frozen = file?.standing === FROZEN;
   const leak = async () => {
     await act(stranger, Operation.changeTrust({ asset: house.share }));
-    if (people.investor.passkey) {
+    if (people.investor.passkeys) {
       return { refusal: await refusedTransfer(wallet, stranger.address, idOf(house.share), UNIT) };
     }
     const { name, hash } = await refusedPayment(people.investor, {

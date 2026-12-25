@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
-import qrcode from "qrcode-generator";
+import { useEffect, useState } from "preact/hooks";
 import deployment from "../deployment.json";
 import { joinHouse, openHouse } from "../lib/house.js";
 import { fundWithTestXlm, personWithKey } from "../lib/network.js";
@@ -7,6 +6,7 @@ import { newPasskey, openPasskeyAccount, passkeysWork } from "../lib/passkey.js"
 import { announce, readTable, TABLE_SEATS, takeSeat } from "../lib/table.js";
 import { NAME } from "./brand.js";
 import { roleName, short } from "./format.js";
+import { Code, isLocal } from "./parts/code.jsx";
 import { Scribble } from "./parts/signature.jsx";
 import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
 import { keep, keepPlace, ownFunds, placeAt } from "./session.js";
@@ -143,27 +143,10 @@ function Invite({ address }) {
           on their own phone or computer.</p>
         <p><code>{link}</code></p>
         <button type="button" class="quiet" onClick={copy}>{copied ? "Copied" : "Copy the link"}</button>
-        {["localhost", "127.0.0.1"].includes(location.hostname) && <p class="small">This page runs on your own computer, so the
+        {isLocal() && <p class="small">This page runs on your own computer, so the
           link works only here: open it in other windows. Online it works anywhere.</p>}
       </div>
     </div>
-  );
-}
-
-function Code({ text }) {
-  const path = useMemo(() => {
-    const code = qrcode(0, "M");
-    code.addData(text);
-    code.make();
-    const size = code.getModuleCount();
-    const dots = [];
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (code.isDark(y, x)) dots.push(`M${x} ${y}h1v1h-1z`);
-    return { size, dots: dots.join("") };
-  }, [text]);
-  return (
-    <svg class="code" viewBox={`-3 -3 ${path.size + 6} ${path.size + 6}`} role="img" aria-label="The link as a code to scan">
-      <path d={path.dots} />
-    </svg>
   );
 }
 

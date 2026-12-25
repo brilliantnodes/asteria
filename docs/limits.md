@@ -97,10 +97,24 @@ reviewers of the code found. The five that matter most are also in the [README](
   not in the page's list.
 - A call from an account that opens with a passkey is checked first and not sent if it would fail, so its refusal is only shown.
 
+## Statements and the auditor's file
+
+- A statement counts what went through the fund: orders, prices, fees and expenses. Shares that one approved wallet sends to another directly are
+  not in it. The statement says so when the wallet holds more or fewer shares than its orders explain.
+- A redemption counts from the price that paid it, not from the day the investor collects the money. Months and years are in UTC.
+- Values between two prices use the last price. An investor's part of the fee and the expenses is worked out from the shares held when they were charged.
+- Anybody who knows the fund can read any wallet's statement, because the ledger is public. It shows the wallet, never the name.
+- The seal covers the steps, not their amounts. The amounts are checked by playing the history again, and in full only by comparing the file with the
+  ledger.
+- They are not tax documents, and no accountant has looked at their form.
+
 ## Accounts and wallets
 
 - An account that opens with a passkey cannot send transactions itself. On the web page the practice fund's
   management company sends them and pays the fee, and can change nothing in them.
-- If the device or its password manager loses the passkey, the account is lost. Some password managers copy passkeys to other devices.
+- If every device of a passkey account is lost, the account is lost. The web page can add up to five devices and remove a lost one, with
+  the approval of one that is left. Some password managers also copy passkeys to other devices.
+- The web page remembers a passkey account in the browser that opened it. The contract would accept a second device anywhere, but the page has no way yet to
+  open the account in another browser.
 - The wallet button is written for Varial (formerly Freighter), and has only been tested with a stand-in. A real fingerprint reader and Circle's
   test USDC have not been tried either.

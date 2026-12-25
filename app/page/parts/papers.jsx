@@ -1,7 +1,6 @@
-// The papers an investor gets: a contract note for one order, and a statement.
+// A sheet of paper on the screen, ready to print, and the contract note for one order.
 import { useEffect, useRef } from "preact/hooks";
 import { sliceOf } from "./dealing.jsx";
-import { CANCELLED, IN_KIND } from "./next.js";
 import { dollars, sharePrice, short, units, when } from "../format.js";
 
 export function Paper({ title, close, children }) {
@@ -37,30 +36,6 @@ export function ContractNote({ note, fund, currency, deployment, close }) {
         ))}
         {note.still_waiting > 0n && <div><dt>Shares behind the gate</dt><dd>{units(note.still_waiting)}</dd></div>}
       </dl>
-    </Paper>
-  );
-}
-
-export function StatementPaper({ statement, fund, close }) {
-  return (
-    <Paper title="Statement" close={close}>
-      <p>{fund.name}, contract {short(fund.address)}<br />Investor {short(statement.wallet)}<br />{when(statement.at)}</p>
-      <dl>
-        <div><dt>Shares held</dt><dd>{units(statement.shares)}</dd></div>
-        <div><dt>Latest price</dt><dd>{sharePrice(statement.share_price)}</dd></div>
-        <div class="total"><dt>Value</dt><dd>{dollars(statement.value)}</dd></div>
-      </dl>
-      <table>
-        <thead><tr><th>No.</th><th>Order</th><th class="n">Amount</th><th class="n">Collected</th></tr></thead>
-        <tbody>
-          {statement.notes.map((note) => (
-            <tr key={note.number}>
-              <td>{note.number}</td><td>{note.order.kind === 0 ? "Subscription" : "Redemption"}{note.order.status === CANCELLED && ", cancelled"}{note.order.status === IN_KIND && ", taken in kind"}</td>
-              <td class="n">{units(note.order.amount)}</td><td class="n">{units(note.order.collected)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </Paper>
   );
 }

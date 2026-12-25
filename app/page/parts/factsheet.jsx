@@ -1,9 +1,10 @@
 import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, sharePrice, short, units, when } from "../format.js";
-import { OnLedger } from "./signature.jsx";
+import { Answer, OnLedger } from "./signature.jsx";
 
-export function Factsheet({ view, counted }) {
+export function Factsheet({ desk, view, showStatement }) {
+  const { counted } = desk;
   const { sheet, book, reserves, navs, terms } = view;
   const latest = navs.at(-1);
   const names = ["Dollars", ...view.assets.map(({ name }) => name)];
@@ -27,6 +28,11 @@ export function Factsheet({ view, counted }) {
       {counted && <CountedShares counted={counted} inBooks={book.shares} />}
 
       {navs.length > 2 && <PriceLine navs={navs} />}
+      <p class="choices">
+        <button type="button" class="quiet" onClick={showStatement}>Monthly and annual statements</button>
+        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={desk.saveAuditFile}>File for an auditor</button>
+      </p>
+      <Answer desk={desk} id="audit" />
 
       <h3>Held by the contract</h3>
       <table>

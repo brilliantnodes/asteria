@@ -32,12 +32,19 @@ export const plainKey = (wrapped) => new Uint8Array(wrapped).slice(-65);
 
 export const passkeysWork = () => Boolean(globalThis.PublicKeyCredential && navigator.credentials);
 
-const said = (error) => (error.name === "NotAllowedError"
-  ? new Error("The device did not confirm it was you, or you closed its window. Nothing was signed.")
-  : error);
+const SAID = {
+  NotAllowedError: "The device did not confirm it was you, or you closed its window. Nothing was signed.",
+  InvalidStateError: "This device already opens the account. Choose another phone, tablet or security key.",
+};
+const said = (error) => (SAID[error.name] ? new Error(SAID[error.name]) : error);
 
-/** Asks the device to make a passkey. Returns its public key and the number it goes by. */
-export async function newPasskey(name) {
+const listed = ({ id }) => ({ type: "public-key", id: unhex(id) });
+
+/**
+ * Asks a device to make a passkey. Returns its public key and the number it goes by. A device
+ * that holds one of the `known` passkeys is turned away, because a second key on it saves nothing.
+ */
+export async function newPasskey(name, known = []) {
   const credential = await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -45,6 +52,7 @@ export async function newPasskey(name) {
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: `${name} investor`, displayName: `${name} investor` },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }], // the curve secp256r1
       authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+      excludeCredentials: known.map(listed),
     },
   }).catch((error) => { throw said(error); });
   return {
@@ -54,40 +62,72 @@ export async function newPasskey(name) {
 }
 
 const field = (key, val) => new xdr.ScMapEntry({ key: ScVal.scvSymbol(key), val });
-const bytes = (value) => ScVal.scvBytes(new Uint8Array(value));
 
-/** What the account's contract takes as a signature. */
-export const approvalFrom = (key, { signature, authenticatorData, clientDataJSON }) => ScVal.scvMap([
-  field("key", bytes(unhex(key))),
-  field("signed", ScVal.scvMap([
-    field("authenticator_data", bytes(authenticatorData)),
-    field("client_data", bytes(clientDataJSON)),
-    field("signature", bytes(plainSignature(signature))),
-  ])),
+/** What the account's contract takes as an approval. */
+const approvalFrom = (key, { signature, authenticatorData, clientDataJSON }) => ({
+  key: unhex(key),
+  signed: {
+    authenticator_data: new Uint8Array(authenticatorData),
+    client_data: new Uint8Array(clientDataJSON),
+    signature: plainSignature(signature),
+  },
+});
+
+/** The same as the ledger writes it, for a signature that travels with a call. */
+const onLedger = ({ key, signed }) => ScVal.scvMap([
+  field("key", ScVal.scvBytes(key)),
+  field("signed", ScVal.scvMap(Object.entries(signed).map(([name, value]) => field(name, ScVal.scvBytes(value))))),
 ]);
 
-/** Asks the device to approve something. It shows its own window and checks who is there. */
-const askDevice = ({ id, key }) => async (payload) => {
-  const { response } = await navigator.credentials.get({
+/** Asks one of the devices to approve something. It shows its own window and checks who is there. */
+async function askDevice(passkeys, payload) {
+  const { response, rawId } = await navigator.credentials.get({
     publicKey: {
       challenge: payload,
-      allowCredentials: [{ type: "public-key", id: unhex(id) }],
+      allowCredentials: passkeys.map(listed),
       userVerification: "required",
     },
   }).catch((error) => { throw said(error); });
-  return approvalFrom(key, response);
-};
+  const used = passkeys.find(({ id }) => id === hex(new Uint8Array(rawId)));
+  return approvalFrom(used.key, response);
+}
 
 /**
- * The owner of a passkey account. `payer` sends the transactions and pays the fees, and can do
+ * The owner of a passkey account, who can sign with any of its devices. `payer` sends the transactions and pays the fees, and can do
  * nothing else in the account's name.
  */
-export const passkeyPerson = (address, passkey, payer, approve = askDevice(passkey)) =>
-  ({ name: "You", address, passkey, payer, approve });
+export const passkeyPerson = (address, passkeys, payer, approve = async (payload) => onLedger(await askDevice(passkeys, payload))) =>
+  ({ name: "You", address, passkeys, payer, approve });
 
 /** Opens an account for a passkey. The payer sends the transaction, but gets no say in it. */
 export async function openPasskeyAccount(deployment, passkey, payer) {
   const account = await LiveContract.create(payer, deployment.code.passkeyAccount,
     { key: unhex(passkey.key) });
-  return passkeyPerson(account.address, passkey, payer);
+  return passkeyPerson(account.address, [passkey], payer);
+}
+
+const accountOf = (deployment, { address }) => LiveContract.at(address, deployment.code.passkeyAccount);
+
+/** The new device's part: it makes a passkey and signs the account's invitation with it. */
+export async function askToJoin(deployment, person, name) {
+  const account = await accountOf(deployment, person);
+  const invitation = await account.read("invitation");
+  const passkey = await newPasskey(name, person.passkeys);
+  return { passkey, joining: await askDevice([passkey], invitation) };
+}
+
+/** The other part: a device that opens the account already lets the new one in. */
+export async function letIn(deployment, person, { passkey, joining }) {
+  const account = await accountOf(deployment, person);
+  const { hash } = await account.call(person, "add_passkey", { joining });
+  return { hash, person: passkeyPerson(person.address, [...person.passkeys, passkey], person.payer) };
+}
+
+/** Removes a device. One that stays has to approve it, which also shows that it works. */
+export async function removeDevice(deployment, person, lost) {
+  const rest = person.passkeys.filter(({ id }) => id !== lost.id);
+  const left = passkeyPerson(person.address, rest, person.payer);
+  const account = await accountOf(deployment, person);
+  const { hash } = await account.call(left, "remove_passkey", { key: unhex(lost.key) });
+  return { hash, person: left };
 }

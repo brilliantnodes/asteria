@@ -6,11 +6,13 @@ import { LiveContract, Refusal } from "../lib/contract.js";
 import {
   accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, isContract, Operation, personWithKey,
 } from "../lib/network.js";
+import { auditFile } from "../lib/audit.js";
 import { assetsOf, doubtsAbout, lookAtShare } from "../lib/inspect.js";
 import { readFund } from "../lib/snapshot.js";
+import { readLedger } from "../lib/statements.js";
 import { readTransactions } from "../lib/transactions.js";
 import { roleName } from "./format.js";
-import { keep, recall } from "./session.js";
+import { keep, keepDevices, recall } from "./session.js";
 import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
 import { NAME } from "./brand.js";
 import { connectWallet } from "./wallet.js";
@@ -163,10 +165,31 @@ export function useDesk(address) {
     return { text: "The investor's seat is taken." };
   });
 
+  /** Everything the ledger keeps about the fund, as one file to save. */
+  const saveAuditFile = () => run("audit", "visitor", async () => {
+    if (!view.sealMatches) throw new Error("Not every step of the fund's history was found, so there is no file.");
+    const about = { fund: address, name: view.sheet.name, code: deployment.code.fund };
+    const text = auditFile(about, await readLedger(contract.current, view), seconds());
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    link.download = `${view.sheet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-audit.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    return { text: `Saved as ${link.download}. To check it: npm run check-file -- <file>` };
+  });
+
+  /** One of the people here now signs with other devices than before. */
+  const changeDevices = (seat, person) => {
+    house.people[seat] = person;
+    keepDevices(person);
+    setPeople({ ...house.people });
+  };
+
   return {
     address, deployment, house, view, problem, people, money, busy, answers, log, report, name,
     lists: (view?.steps ?? []).filter(({ what }) => what === "list_posted").map(({ number }) => number),
     applicant: view?.applicant, agentOff, counted, sent, file: view?.file, statement: view?.statement,
-    run, seatInvestor, setReport, setName, setAgentOff,
+    readLedger: () => readLedger(contract.current, view),
+    run, seatInvestor, saveAuditFile, changeDevices, setReport, setName, setAgentOff,
   };
 }

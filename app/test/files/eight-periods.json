@@ -1,0 +1,1326 @@
+{
+ "kind": "asteria-audit-1",
+ "fund": "CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH",
+ "name": "Lantern Eight Period Fund",
+ "code": "85b198bb504bcc630d012f86ae9096c20c5c2add514c3151df10ec31de3820de",
+ "read_at": 1798219000,
+ "how_to_read": "Amounts of money, shares and assets have 7 decimals: 12500000n is 1.25. Prices from the feeds have 14. Times are seconds since 1970, UTC.",
+ "how_to_check": "npm run check-file -- <this file>",
+ "book": {
+  "cash": "5462635390n",
+  "fees_due": "11611n",
+  "fees_until": "1798147414n",
+  "left": [
+   "0n",
+   "0n",
+   "0n"
+  ],
+  "lists": 2,
+  "net_assets": "15469589420n",
+  "open_period": 9,
+  "owed": "1n",
+  "payments": 6,
+  "priced": 8,
+  "queue_from": 9,
+  "seal": "0x9846df14bc106e42c06e85dcf4ebc170ae54376295eb9c2f7fe01d998c7b6046",
+  "seen": [
+   {
+    "heard": [
+     {
+      "price": "357066296420971513n",
+      "since": "1798144909n"
+     }
+    ],
+    "trusted": "357066296420971513n"
+   },
+   {
+    "heard": [
+     {
+      "price": "106950041496616n",
+      "since": "1798144909n"
+     },
+     {
+      "price": "107004873962451n",
+      "since": "1798180289n"
+     }
+    ],
+    "trusted": "106950041496616n"
+   }
+  ],
+  "shares": "1551072664n",
+  "spent": "0n",
+  "steps": 71,
+  "units": [
+   "1625325n",
+   "3930319054n"
+  ],
+  "waiting": "0n"
+ },
+ "terms": {
+  "assets": [
+   {
+    "others": [],
+    "symbol": "XAU",
+    "token": "CAYKGGBYTMLJY5MXTCKTVESM3O5ZWPDQSYNJGRUHAUWMS7RCFAIHZSX7"
+   },
+   {
+    "others": [
+     {
+      "feed": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+      "symbol": "EURC"
+     }
+    ],
+    "symbol": "EUR",
+    "token": "CARK5LCSBVX7GBTZCOOS4KRMMTJ77FIFPYULGN3ZNJDZQ6SIWJ3Y7Q3I"
+   }
+  ],
+  "cost_cap_bps": 100,
+  "currency": "CCFJC3VRVRIZUCHY4N4HEIKVRUMUSN2EJM5VMUQ6IQINFYLVJ363Q4UI",
+  "desk": "CAIUCM3PN4BTF4DPY57BXVRSRN6TXJJIYUBDWTWJUNFS3YT2AVNLYVDE",
+  "exit_after": "120n",
+  "fee_bps": 100,
+  "fee_payee": "GD55DLOSYAOO4OMOBGXXTKW7CVK6RKCBULDHIH3IDIFETKHTD4AOSLDR",
+  "feed": "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+  "first_price": "100000000n",
+  "gate_bps": 1000,
+  "gate_floor": "100000000n",
+  "gate_max_wait": 12,
+  "key_notice": "600n",
+  "max_approval": "31536000n",
+  "max_holding_bps": 5000,
+  "min_period": "300n",
+  "min_subscription": "100000000n",
+  "name": "Lantern Eight Period Fund",
+  "name_check": "CCEWLHPBLAVVQCOFGBRMSYBVBNIGOE54OJUGHZ6PDUZJWAMWQZN6JBDY",
+  "payees": [
+   "GBF2FQGUFDDAQBKJVEDNYFCIZDKG5Z23MSGTZAG2ZNMNAHWHVVSMILLN"
+  ],
+  "period": "300n",
+  "price_max_age": "900n",
+  "price_max_still": "86400n",
+  "required_lists": [
+   "OFAC",
+   "UN"
+  ],
+  "share": "CAUCJ7H4R3IQS2CCG44WTIW4AU5STYGBFIR36J4TFHELJPWO7PRLNG3M",
+  "silent_move_bps": 1000,
+  "stall": "604800n",
+  "tolerance_bps": 100
+ },
+ "navs": [
+  {
+   "approved_at": "1798144924n",
+   "cash": "0n",
+   "fee": "0n",
+   "feed_silent": false,
+   "fees_due": "0n",
+   "lines": [
+    {
+     "feed_at": "1798144800n",
+     "feed_price": "357066296420971513n",
+     "price": "0n",
+     "symbol": "XAU",
+     "units": "0n",
+     "value": "0n"
+    },
+    {
+     "feed_at": "1798144800n",
+     "feed_price": "106950041496616n",
+     "price": "0n",
+     "symbol": "EUR",
+     "units": "0n",
+     "value": "0n"
+    }
+   ],
+   "nav": "0n",
+   "officer_confirmed": false,
+   "period": 1,
+   "proposed_at": "1798144919n",
+   "share_price": "100000000n",
+   "shares": "0n"
+  },
+  {
+   "approved_at": "1798145284n",
+   "cash": "4000000000n",
+   "fee": "1140n",
+   "feed_silent": false,
+   "fees_due": "1140n",
+   "lines": [
+    {
+     "feed_at": "1798145100n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "1119119n",
+     "value": "3995996765n"
+    },
+    {
+     "feed_at": "1798145100n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "1868161968n",
+     "value": "1997999999n"
+    }
+   ],
+   "nav": "9993995624n",
+   "officer_confirmed": false,
+   "period": 2,
+   "proposed_at": "1798145279n",
+   "share_price": "99939956n",
+   "shares": "1000000000n"
+  },
+  {
+   "approved_at": "1798145634n",
+   "cash": "4000000000n",
+   "fee": "1109n",
+   "feed_silent": false,
+   "fees_due": "2249n",
+   "lines": [
+    {
+     "feed_at": "1798145400n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "1119119n",
+     "value": "3995996765n"
+    },
+    {
+     "feed_at": "1798145400n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "1868161968n",
+     "value": "1997999999n"
+    }
+   ],
+   "nav": "9993994515n",
+   "officer_confirmed": false,
+   "period": 3,
+   "proposed_at": "1798145629n",
+   "share_price": "99939945n",
+   "shares": "1000000000n"
+  },
+  {
+   "approved_at": "1798145989n",
+   "cash": "8970000000n",
+   "fee": "2134n",
+   "feed_silent": false,
+   "fees_due": "4383n",
+   "lines": [
+    {
+     "feed_at": "1798145700n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "2238238n",
+     "value": "7991993531n"
+    },
+    {
+     "feed_at": "1798145700n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "1868161968n",
+     "value": "1997999999n"
+    }
+   ],
+   "nav": "18959989147n",
+   "officer_confirmed": false,
+   "period": 4,
+   "proposed_at": "1798145984n",
+   "share_price": "99761020n",
+   "shares": "1900540818n"
+  },
+  {
+   "approved_at": "1798146339n",
+   "cash": "8970000000n",
+   "fee": "2104n",
+   "feed_silent": false,
+   "fees_due": "6487n",
+   "lines": [
+    {
+     "feed_at": "1798146300n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "2238238n",
+     "value": "7991993531n"
+    },
+    {
+     "feed_at": "1798146300n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "1868161968n",
+     "value": "1997999999n"
+    }
+   ],
+   "nav": "18959987043n",
+   "officer_confirmed": false,
+   "period": 5,
+   "proposed_at": "1798146334n",
+   "share_price": "99761009n",
+   "shares": "1900540818n"
+  },
+  {
+   "approved_at": "1798146699n",
+   "cash": "4574001304n",
+   "fee": "1947n",
+   "feed_silent": false,
+   "fees_due": "8434n",
+   "lines": [
+    {
+     "feed_at": "1798146600n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "2238238n",
+     "value": "7991993531n"
+    },
+    {
+     "feed_at": "1798146600n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "4203364428n",
+     "value": "4495499999n"
+    }
+   ],
+   "nav": "17061486400n",
+   "officer_confirmed": false,
+   "period": 6,
+   "proposed_at": "1798146694n",
+   "share_price": "99746382n",
+   "shares": "1710486737n"
+  },
+  {
+   "approved_at": "1798147064n",
+   "cash": "4349250235n",
+   "fee": "1661n",
+   "feed_silent": false,
+   "fees_due": "10095n",
+   "lines": [
+    {
+     "feed_at": "1798146900n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "1625325n",
+     "value": "5803487782n"
+    },
+    {
+     "feed_at": "1798146900n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "3930319054n",
+     "value": "4203477859n"
+    }
+   ],
+   "nav": "14356205781n",
+   "officer_confirmed": false,
+   "period": 7,
+   "proposed_at": "1798147059n",
+   "share_price": "99734793n",
+   "shares": "1439438064n"
+  },
+  {
+   "approved_at": "1798147419n",
+   "cash": "3462635390n",
+   "fee": "1516n",
+   "feed_silent": false,
+   "fees_due": "11611n",
+   "lines": [
+    {
+     "feed_at": "1798147200n",
+     "feed_price": "357066296420971513n",
+     "price": "357066296420971513n",
+     "symbol": "XAU",
+     "units": "1625325n",
+     "value": "5803487782n"
+    },
+    {
+     "feed_at": "1798147200n",
+     "feed_price": "106950041496616n",
+     "price": "106950041496616n",
+     "symbol": "EUR",
+     "units": "3930319054n",
+     "value": "4203477859n"
+    }
+   ],
+   "nav": "13469589420n",
+   "officer_confirmed": false,
+   "period": 8,
+   "proposed_at": "1798147414n",
+   "share_price": "99734782n",
+   "shares": "1350540818n"
+  }
+ ],
+ "payments": [
+  {
+   "amount": "4000000000n",
+   "finished_at": "1798144944n",
+   "memo": "buy gold",
+   "proposed_at": "1798144939n",
+   "purpose": {
+    "tag": "Buy",
+    "values": [
+     0
+    ]
+   },
+   "received": "1119119n",
+   "status": 1
+  },
+  {
+   "amount": "2000000000n",
+   "finished_at": "1798144954n",
+   "memo": "buy euro",
+   "proposed_at": "1798144949n",
+   "purpose": {
+    "tag": "Buy",
+    "values": [
+     1
+    ]
+   },
+   "received": "1868161968n",
+   "status": 1
+  },
+  {
+   "amount": "4000000000n",
+   "finished_at": "1798145649n",
+   "memo": "buy gold with the new money",
+   "proposed_at": "1798145644n",
+   "purpose": {
+    "tag": "Buy",
+    "values": [
+     0
+    ]
+   },
+   "received": "1119119n",
+   "status": 1
+  },
+  {
+   "amount": "30000000n",
+   "finished_at": "1798145659n",
+   "memo": "pay the auditor",
+   "proposed_at": "1798145654n",
+   "purpose": {
+    "tag": "Expense",
+    "values": [
+     "GBF2FQGUFDDAQBKJVEDNYFCIZDKG5Z23MSGTZAG2ZNMNAHWHVVSMILLN"
+    ]
+   },
+   "received": "0n",
+   "status": 1
+  },
+  {
+   "amount": "2500000000n",
+   "finished_at": "1798146359n",
+   "memo": "buy more euro",
+   "proposed_at": "1798146354n",
+   "purpose": {
+    "tag": "Buy",
+    "values": [
+     1
+    ]
+   },
+   "received": "2335202460n",
+   "status": 1
+  },
+  {
+   "amount": "500000n",
+   "finished_at": "1798146724n",
+   "memo": "sell some gold",
+   "proposed_at": "1798146719n",
+   "purpose": {
+    "tag": "Sell",
+    "values": [
+     0
+    ]
+   },
+   "received": "1783546151n",
+   "status": 1
+  }
+ ],
+ "notes": [
+  {
+   "due": "600000000n",
+   "investor": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "number": 1,
+   "order": {
+    "amount": "6000000000n",
+    "collected": "600000000n",
+    "in_kind": [],
+    "kind": 0,
+    "left": [],
+    "period": 1,
+    "placed_at": "1798144639n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "100000000n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "400000000n",
+   "investor": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "number": 1,
+   "order": {
+    "amount": "4000000000n",
+    "collected": "400000000n",
+    "in_kind": [],
+    "kind": 0,
+    "left": [],
+    "period": 1,
+    "placed_at": "1798144644n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "100000000n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "900540818n",
+   "investor": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "number": 1,
+   "order": {
+    "amount": "9000000000n",
+    "collected": "900540818n",
+    "in_kind": [],
+    "kind": 0,
+    "left": [],
+    "period": 3,
+    "placed_at": "1798145319n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "99939945n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "1496362530n",
+   "investor": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "number": 2,
+   "order": {
+    "amount": "150000000n",
+    "collected": "1496362530n",
+    "in_kind": [],
+    "kind": 1,
+    "left": [],
+    "period": 5,
+    "placed_at": "1798145994n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "99761009n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "997575020n",
+   "investor": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "number": 2,
+   "order": {
+    "amount": "100000000n",
+    "collected": "997575020n",
+    "in_kind": [],
+    "kind": 1,
+    "left": [],
+    "period": 5,
+    "placed_at": "1798145999n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "99761009n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "1994824622n",
+   "investor": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "number": 2,
+   "order": {
+    "amount": "200000000n",
+    "collected": "1994824622n",
+    "in_kind": [],
+    "kind": 1,
+    "left": [],
+    "period": 6,
+    "placed_at": "1798146364n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "99746382n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "0n",
+   "investor": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "number": 3,
+   "order": {
+    "amount": "100000000n",
+    "collected": "0n",
+    "in_kind": [
+     {
+      "cash": "302148588n",
+      "shares": "100000000n",
+      "units": [
+       "112913n",
+       "273045374n"
+      ]
+     }
+    ],
+    "kind": 1,
+    "left": [],
+    "period": 7,
+    "placed_at": "1798146729n",
+    "status": 4
+   },
+   "priced": true,
+   "share_price": "99734793n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  },
+  {
+   "due": "200531846n",
+   "investor": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "number": 3,
+   "order": {
+    "amount": "2000000000n",
+    "collected": "200531846n",
+    "in_kind": [],
+    "kind": 0,
+    "left": [],
+    "period": 8,
+    "placed_at": "1798147074n",
+    "status": 1
+   },
+   "priced": true,
+   "share_price": "99734782n",
+   "still_waiting": "0n",
+   "to_collect": "0n"
+  }
+ ],
+ "balances": {
+  "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4": "650531846n",
+  "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC": "200000000n",
+  "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN": "700540818n"
+ },
+ "steps": [
+  {
+   "at": "1798144559n",
+   "note": "Lantern Eight Period Fund",
+   "number": 1,
+   "place": 1,
+   "wallet": null,
+   "what": "fund_opened",
+   "who": "CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYIvAAAADwAAAARub3RlAAAADgAAABlMYW50ZXJuIEVpZ2h0IFBlcmlvZCBGdW5kAAAAAAAADwAAAAZudW1iZXIAAAAAAAMAAAABAAAADwAAAAVwbGFjZQAAAAAAAAMAAAABAAAADwAAAAZ3YWxsZXQAAAAAAAEAAAAPAAAABHdoYXQAAAAPAAAAC2Z1bmRfb3BlbmVkAAAAAA8AAAADd2hvAAAAABIAAAABWydyT1dbF1iO9FsxU9IPL2/9wcRW+A8NpJ8J8XuH2XY="
+  },
+  {
+   "at": "1798144569n",
+   "note": null,
+   "number": 1,
+   "place": 2,
+   "wallet": null,
+   "what": "list_posted",
+   "who": "CCR3F57TCRKY4DHFBLFIOYRLKLGB7XZ4EZ4J5G6NHU3TVMM34QGWQ3KA",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYI5AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAAgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAtsaXN0X3Bvc3RlZAAAAAAPAAAAA3dobwAAAAASAAAAAaOy9/MUVY4M5QrKh2IrUswf3zwmeJ6bzT03OrGb5A1o"
+  },
+  {
+   "at": "1798144574n",
+   "note": null,
+   "number": 2,
+   "place": 3,
+   "wallet": null,
+   "what": "list_posted",
+   "who": "CCR3F57TCRKY4DHFBLFIOYRLKLGB7XZ4EZ4J5G6NHU3TVMM34QGWQ3KA",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYI+AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAAwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAtsaXN0X3Bvc3RlZAAAAAAPAAAAA3dobwAAAAASAAAAAaOy9/MUVY4M5QrKh2IrUswf3zwmeJ6bzT03OrGb5A1o"
+  },
+  {
+   "at": "1798144584n",
+   "note": null,
+   "number": 1,
+   "place": 4,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "screening_asked",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJIAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAABAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAPc2NyZWVuaW5nX2Fza2VkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  },
+  {
+   "at": "1798144589n",
+   "note": null,
+   "number": 1,
+   "place": 5,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "screened",
+   "who": "CCR3F57TCRKY4DHFBLFIOYRLKLGB7XZ4EZ4J5G6NHU3TVMM34QGWQ3KA",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJNAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAABQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAIc2NyZWVuZWQAAAAPAAAAA3dobwAAAAASAAAAAaOy9/MUVY4M5QrKh2IrUswf3zwmeJ6bzT03OrGb5A1o"
+  },
+  {
+   "at": "1798144599n",
+   "note": null,
+   "number": 1,
+   "place": 6,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "name_proved",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJXAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAABgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAALbmFtZV9wcm92ZWQAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAFwsw1F0QrpF9ovuuaLo6XmnPUocRBUbTy1jTJYGGO/U="
+  },
+  {
+   "at": "1798144604n",
+   "note": null,
+   "number": 1,
+   "place": 7,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "wallet_approved",
+   "who": "GAB3AFWLJWP4FNF4G7RFK2ZW7SB46Z2EZH6Q4KLJ2RSZAH4XIWJXKMNL",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJcAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAABwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAPd2FsbGV0X2FwcHJvdmVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAAOwFstNn8K0vDfiVWs2/IPPZ0TJ/Q4padRlkB+XRZN1"
+  },
+  {
+   "at": "1798144614n",
+   "note": null,
+   "number": 1,
+   "place": 8,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "screening_asked",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJmAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAACAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAPc2NyZWVuaW5nX2Fza2VkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798144619n",
+   "note": null,
+   "number": 1,
+   "place": 9,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "screened",
+   "who": "CCR3F57TCRKY4DHFBLFIOYRLKLGB7XZ4EZ4J5G6NHU3TVMM34QGWQ3KA",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJrAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAACQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAIc2NyZWVuZWQAAAAPAAAAA3dobwAAAAASAAAAAaOy9/MUVY4M5QrKh2IrUswf3zwmeJ6bzT03OrGb5A1o"
+  },
+  {
+   "at": "1798144629n",
+   "note": null,
+   "number": 1,
+   "place": 10,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "name_proved",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJ1AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAACgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAALbmFtZV9wcm92ZWQAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAvsjN884a63WGA4aOPI0lQEcwrGCOIzbcZ66LmxLa8eI="
+  },
+  {
+   "at": "1798144634n",
+   "note": null,
+   "number": 1,
+   "place": 11,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "wallet_approved",
+   "who": "GAB3AFWLJWP4FNF4G7RFK2ZW7SB46Z2EZH6Q4KLJ2RSZAH4XIWJXKMNL",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJ6AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAACwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAPd2FsbGV0X2FwcHJvdmVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAAOwFstNn8K0vDfiVWs2/IPPZ0TJ/Q4padRlkB+XRZN1"
+  },
+  {
+   "at": "1798144639n",
+   "note": null,
+   "number": 1,
+   "place": 12,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "subscribed",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYJ/AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAADAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAKc3Vic2NyaWJlZAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAFwsw1F0QrpF9ovuuaLo6XmnPUocRBUbTy1jTJYGGO/U="
+  },
+  {
+   "at": "1798144644n",
+   "note": null,
+   "number": 1,
+   "place": 13,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "subscribed",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYKEAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAADQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAKc3Vic2NyaWJlZAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAvsjN884a63WGA4aOPI0lQEcwrGCOIzbcZ66LmxLa8eI="
+  },
+  {
+   "at": "1798144914n",
+   "note": null,
+   "number": 1,
+   "place": 14,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOSAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAADgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798144919n",
+   "note": null,
+   "number": 1,
+   "place": 15,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOXAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAADwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798144924n",
+   "note": null,
+   "number": 1,
+   "place": 16,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOcAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAEAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798144929n",
+   "note": null,
+   "number": 1,
+   "place": 17,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "shares_collected",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOhAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAEQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAQc2hhcmVzX2NvbGxlY3RlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  },
+  {
+   "at": "1798144934n",
+   "note": null,
+   "number": 1,
+   "place": 18,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "shares_collected",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOmAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAEgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAQc2hhcmVzX2NvbGxlY3RlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798144939n",
+   "note": null,
+   "number": 1,
+   "place": 19,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOrAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAEwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798144944n",
+   "note": null,
+   "number": 1,
+   "place": 20,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYOwAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAFAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798144949n",
+   "note": null,
+   "number": 2,
+   "place": 21,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYO1AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAFQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798144954n",
+   "note": null,
+   "number": 2,
+   "place": 22,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYO6AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAFgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145274n",
+   "note": null,
+   "number": 2,
+   "place": 23,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYT6AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAFwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798145279n",
+   "note": null,
+   "number": 2,
+   "place": 24,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYT/AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAGAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798145284n",
+   "note": null,
+   "number": 2,
+   "place": 25,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUEAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAGQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145294n",
+   "note": null,
+   "number": 1,
+   "place": 26,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "screening_asked",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUOAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAGgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAPc2NyZWVuaW5nX2Fza2VkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAALx6A2m4GeIjGlChr1/67DuwWeHjsN7s6rbJ74vnOGir"
+  },
+  {
+   "at": "1798145299n",
+   "note": null,
+   "number": 1,
+   "place": 27,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "screened",
+   "who": "CCR3F57TCRKY4DHFBLFIOYRLKLGB7XZ4EZ4J5G6NHU3TVMM34QGWQ3KA",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUTAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAGwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAIc2NyZWVuZWQAAAAPAAAAA3dobwAAAAASAAAAAaOy9/MUVY4M5QrKh2IrUswf3zwmeJ6bzT03OrGb5A1o"
+  },
+  {
+   "at": "1798145309n",
+   "note": null,
+   "number": 1,
+   "place": 28,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "name_proved",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUdAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAHAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAALbmFtZV9wcm92ZWQAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAvHoDabgZ4iMaUKGvX/rsO7BZ4eOw3uzqtsnvi+c4aKs="
+  },
+  {
+   "at": "1798145314n",
+   "note": null,
+   "number": 1,
+   "place": 29,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "wallet_approved",
+   "who": "GAB3AFWLJWP4FNF4G7RFK2ZW7SB46Z2EZH6Q4KLJ2RSZAH4XIWJXKMNL",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUiAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAHQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAPd2FsbGV0X2FwcHJvdmVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAAOwFstNn8K0vDfiVWs2/IPPZ0TJ/Q4padRlkB+XRZN1"
+  },
+  {
+   "at": "1798145319n",
+   "note": null,
+   "number": 1,
+   "place": 30,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "subscribed",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYUnAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAHgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAKc3Vic2NyaWJlZAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAvHoDabgZ4iMaUKGvX/rsO7BZ4eOw3uzqtsnvi+c4aKs="
+  },
+  {
+   "at": "1798145624n",
+   "note": null,
+   "number": 3,
+   "place": 31,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZYAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAHwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798145629n",
+   "note": null,
+   "number": 3,
+   "place": 32,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZdAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAIAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798145634n",
+   "note": null,
+   "number": 3,
+   "place": 33,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZiAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAIQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145639n",
+   "note": null,
+   "number": 1,
+   "place": 34,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "shares_collected",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZnAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAIgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAQc2hhcmVzX2NvbGxlY3RlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAALx6A2m4GeIjGlChr1/67DuwWeHjsN7s6rbJ74vnOGir"
+  },
+  {
+   "at": "1798145644n",
+   "note": null,
+   "number": 3,
+   "place": 35,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZsAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAIwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798145649n",
+   "note": null,
+   "number": 3,
+   "place": 36,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZxAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAJAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145654n",
+   "note": null,
+   "number": 4,
+   "place": 37,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZ2AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABAAAAA8AAAAFcGxhY2UAAAAAAAADAAAAJQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798145659n",
+   "note": null,
+   "number": 4,
+   "place": 38,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYZ7AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABAAAAA8AAAAFcGxhY2UAAAAAAAADAAAAJgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145979n",
+   "note": null,
+   "number": 4,
+   "place": 39,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYe7AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABAAAAA8AAAAFcGxhY2UAAAAAAAADAAAAJwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798145984n",
+   "note": null,
+   "number": 4,
+   "place": 40,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYfAAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABAAAAA8AAAAFcGxhY2UAAAAAAAADAAAAKAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798145989n",
+   "note": null,
+   "number": 4,
+   "place": 41,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYfFAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABAAAAA8AAAAFcGxhY2UAAAAAAAADAAAAKQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798145994n",
+   "note": null,
+   "number": 2,
+   "place": 42,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "redemption_asked",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYfKAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAKgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAQcmVkZW1wdGlvbl9hc2tlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  },
+  {
+   "at": "1798145999n",
+   "note": null,
+   "number": 2,
+   "place": 43,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "redemption_asked",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYfPAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAKwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAQcmVkZW1wdGlvbl9hc2tlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798146329n",
+   "note": null,
+   "number": 5,
+   "place": 44,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYkZAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABQAAAA8AAAAFcGxhY2UAAAAAAAADAAAALAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798146334n",
+   "note": null,
+   "number": 5,
+   "place": 45,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYkeAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABQAAAA8AAAAFcGxhY2UAAAAAAAADAAAALQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798146339n",
+   "note": null,
+   "number": 5,
+   "place": 46,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYkjAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABQAAAA8AAAAFcGxhY2UAAAAAAAADAAAALgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798146344n",
+   "note": null,
+   "number": 2,
+   "place": 47,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "money_collected",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYkoAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAALwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  },
+  {
+   "at": "1798146349n",
+   "note": null,
+   "number": 2,
+   "place": 48,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "money_collected",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYktAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAMAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798146354n",
+   "note": null,
+   "number": 5,
+   "place": 49,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYkyAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAMQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798146359n",
+   "note": null,
+   "number": 5,
+   "place": 50,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYk3AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABQAAAA8AAAAFcGxhY2UAAAAAAAADAAAAMgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798146364n",
+   "note": null,
+   "number": 2,
+   "place": 51,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "redemption_asked",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYk8AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAMwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAQcmVkZW1wdGlvbl9hc2tlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAALx6A2m4GeIjGlChr1/67DuwWeHjsN7s6rbJ74vnOGir"
+  },
+  {
+   "at": "1798146689n",
+   "note": null,
+   "number": 6,
+   "place": 52,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqBAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABgAAAA8AAAAFcGxhY2UAAAAAAAADAAAANAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798146694n",
+   "note": null,
+   "number": 6,
+   "place": 53,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqGAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABgAAAA8AAAAFcGxhY2UAAAAAAAADAAAANQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798146699n",
+   "note": null,
+   "number": 6,
+   "place": 54,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqLAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABgAAAA8AAAAFcGxhY2UAAAAAAAADAAAANgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798146704n",
+   "note": null,
+   "number": 2,
+   "place": 55,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "money_collected",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqQAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAANwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  },
+  {
+   "at": "1798146709n",
+   "note": null,
+   "number": 2,
+   "place": 56,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "money_collected",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqVAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAOAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798146714n",
+   "note": null,
+   "number": 2,
+   "place": 57,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "money_collected",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqaAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAOQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAALx6A2m4GeIjGlChr1/67DuwWeHjsN7s6rbJ74vnOGir"
+  },
+  {
+   "at": "1798146719n",
+   "note": null,
+   "number": 6,
+   "place": 58,
+   "wallet": null,
+   "what": "payment_proposed",
+   "who": "GBBVFSZWDN7OX3W7BCKD33JHMN5DBPVG326QAXZKWYBOHXXSMUE6355G",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqfAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAOgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAABBwYXltZW50X3Byb3Bvc2VkAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAQ1LLNht+6+7fCJQ97SdjejC+pt69AF8qtgLj3vJlCe0="
+  },
+  {
+   "at": "1798146724n",
+   "note": null,
+   "number": 6,
+   "place": 59,
+   "wallet": null,
+   "what": "payment_made",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqkAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAOwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxwYXltZW50X21hZGUAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798146729n",
+   "note": null,
+   "number": 3,
+   "place": 60,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "redemption_asked",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYqpAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAPAAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAQcmVkZW1wdGlvbl9hc2tlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798146879n",
+   "note": null,
+   "number": 3,
+   "place": 61,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "left_in_kind",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYs/AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAPQAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAMbGVmdF9pbl9raW5kAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAvsjN884a63WGA4aOPI0lQEcwrGCOIzbcZ66LmxLa8eI="
+  },
+  {
+   "at": "1798146884n",
+   "note": null,
+   "number": 3,
+   "place": 62,
+   "wallet": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "what": "rest_collected",
+   "who": "GC7MRTPTZYNOW5MGAODI4PENEVAEOMFMMCHCGNW4M6XIXGYS3LY6EYCC",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYtEAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAPgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC+yM3zzhrrdYYDho48jSVARzCsYI4jNtxnroubEtrx4gAAAA8AAAAEd2hhdAAAAA8AAAAOcmVzdF9jb2xsZWN0ZWQAAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAAL7IzfPOGut1hgOGjjyNJUBHMKxgjiM23Geui5sS2vHi"
+  },
+  {
+   "at": "1798147054n",
+   "note": null,
+   "number": 7,
+   "place": 63,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYvuAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAPwAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798147059n",
+   "note": null,
+   "number": 7,
+   "place": 64,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYvzAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAQAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798147064n",
+   "note": null,
+   "number": 7,
+   "place": 65,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYv4AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAABwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAQQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798147069n",
+   "note": null,
+   "number": 2,
+   "place": 66,
+   "wallet": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "what": "money_collected",
+   "who": "GC6HUA3JXAM6EIY2KCQ26X725Q53AWPB4OYN53HKW3E67C7HHBUKWTJN",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYv9AAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAgAAAA8AAAAFcGxhY2UAAAAAAAADAAAAQgAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAC8egNpuBniIxpQoa9f+uw7sFnh47De7Oq2ye+L5zhoqwAAAA8AAAAEd2hhdAAAAA8AAAAPbW9uZXlfY29sbGVjdGVkAAAAAA8AAAADd2hvAAAAABIAAAAAAAAAALx6A2m4GeIjGlChr1/67DuwWeHjsN7s6rbJ74vnOGir"
+  },
+  {
+   "at": "1798147074n",
+   "note": null,
+   "number": 3,
+   "place": 67,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "subscribed",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLYwCAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAAQwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAKc3Vic2NyaWJlZAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAAFwsw1F0QrpF9ovuuaLo6XmnPUocRBUbTy1jTJYGGO/U="
+  },
+  {
+   "at": "1798147409n",
+   "note": null,
+   "number": 8,
+   "place": 68,
+   "wallet": null,
+   "what": "period_closed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLY1RAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAACAAAAA8AAAAFcGxhY2UAAAAAAAADAAAARAAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAA1wZXJpb2RfY2xvc2VkAAAAAAAADwAAAAN3aG8AAAAAEgAAAAAAAAAATW7W7tOHblJ0kXDWpUXjVcZmGsCOfqYIlqVRk6E6gmQ="
+  },
+  {
+   "at": "1798147414n",
+   "note": null,
+   "number": 8,
+   "place": 69,
+   "wallet": null,
+   "what": "nav_proposed",
+   "who": "GBGW5VXO2ODW4UTUSFYNNJKF4NK4MZQ2YCHH5JQIS2SVDE5BHKBGJ4NF",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLY1WAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAACAAAAA8AAAAFcGxhY2UAAAAAAAADAAAARQAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfcHJvcG9zZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAABNbtbu04duUnSRcNalReNVxmYawI5+pgiWpVGToTqCZA=="
+  },
+  {
+   "at": "1798147419n",
+   "note": null,
+   "number": 8,
+   "place": 70,
+   "wallet": null,
+   "what": "nav_approved",
+   "who": "GA5SKJPTW5HASV2OKRLED2Z4KDT5DF2KPJOKYUNKBTU7CYHSG67TPVA2",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLY1bAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAACAAAAA8AAAAFcGxhY2UAAAAAAAADAAAARgAAAA8AAAAGd2FsbGV0AAAAAAABAAAADwAAAAR3aGF0AAAADwAAAAxuYXZfYXBwcm92ZWQAAAAPAAAAA3dobwAAAAASAAAAAAAAAAA7JSXzt04JV05UVkHrPFDn0ZdKelysUaoM6fFg8je/Nw=="
+  },
+  {
+   "at": "1798147424n",
+   "note": null,
+   "number": 3,
+   "place": 71,
+   "wallet": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "what": "shares_collected",
+   "who": "GALQWMGULUIK5EL5UL5242F2HJPGTT2SQ4IQKRWTZNMNGJMBQY57KIM4",
+   "as_kept": "AAAAEQAAAAEAAAAHAAAADwAAAAJhdAAAAAAABQAAAABrLY1gAAAADwAAAARub3RlAAAAAQAAAA8AAAAGbnVtYmVyAAAAAAADAAAAAwAAAA8AAAAFcGxhY2UAAAAAAAADAAAARwAAAA8AAAAGd2FsbGV0AAAAAAASAAAAAAAAAAAXCzDUXRCukX2i+65oujpeac9ShxEFRtPLWNMlgYY79QAAAA8AAAAEd2hhdAAAAA8AAAAQc2hhcmVzX2NvbGxlY3RlZAAAAA8AAAADd2hvAAAAABIAAAAAAAAAABcLMNRdEK6RfaL7rmi6Ol5pz1KHEQVG08tY0yWBhjv1"
+  }
+ ]
+}

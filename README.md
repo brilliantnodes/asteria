@@ -13,7 +13,11 @@ It also protects the investor from the fund:
   terms, signs alone, and leaves with an exact part of the cash, the gold and the euro.
 - **A name that stays private.** The ledger gets a sealed name and a zero-knowledge proof that it is on
   neither the OFAC nor the UN sanctions list. The contract checks the proof and never learns the name.
-- **No wallet needed.** A fingerprint, a face or a screen lock opens an investor account and signs for it.
+- **No wallet needed.** The investor's phone or computer makes a secret key and keeps it. A fingerprint, a face or a
+  screen lock tells the device to sign with it, and a contract checks the signature. The fingerprint itself never
+  leaves the device. A second device can be added, so that a lost phone does not lose the account.
+- **Statements that anyone can check.** Monthly and annual statements are worked out from the ledger and must agree with
+  the contract to the last digit. A code on each one opens it again, worked out afresh.
 
 <img src="docs/refused.png" width="718" alt="A payment to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
 
@@ -103,6 +107,9 @@ flowchart LR
 - **A slice in kind.** Shares that have waited longer than the terms allow can be exchanged for an exact slice of the cash and
   of every asset, with the investor's signature alone. It needs no price, no sale and no feed.
 - **A history that shows gaps.** Every step is chained to the one before, so a missing or changed step shows.
+- **Statements and an auditor's file.** The web page plays the fund's life again, step by step with the contract's own rounding,
+  for a month, a year or a dealing period. If the end is not exactly what the contract says, it gives no statement. The
+  auditor's file holds the whole history, and `npm run check-file` checks it without the network, then against the ledger.
 
 These numbers are the demo fund's own terms, and each fund sets its own when it opens. The waiting times here are a few
 minutes, so that nobody has to wait. A real fund would set months.
@@ -118,7 +125,7 @@ minutes, so that nobody has to wait. A real fund would set months.
 4. **Zero-knowledge proofs** (Groth16) checked with Stellar's own BLS12-381 functions, made in the investor's browser in
    about ten seconds.
 5. **Passkeys**: an investor account is a contract that checks a fingerprint or face signature (secp256r1)
-   with OpenZeppelin's library.
+   with OpenZeppelin's library. It takes up to five devices, and a new one joins only when it and an old one both sign.
 6. **Many funds from one deployment**: the registry opens each fund as its own contract, and nobody owns it.
 
 ## Check it on the ledger
@@ -166,6 +173,7 @@ All shared addresses and code hashes are in [`app/deployment.json`](app/deployme
 | --- | --- |
 | `npm run check-code` | your own build of all eight contracts, and the key of the proofs, against the ledger |
 | `npm run check-fund -- <fund>` | from outside: the terms, the money, the shares and who may hold them, and the history |
+| `npm run check-file -- <file>` | an auditor's file, saved from the web page: its history, its sums, and that the ledger says the same |
 | `npm run check-lists -- <fund>` | the sanctions lists that the agent posted, against the official copies in this repository |
 
 ## Build and test
@@ -185,7 +193,7 @@ npm run check-code
 
 Build first: some tests run the compiled contracts. The tests include 12,000 random calls, after
 which the fund must still hold what its books say. `npm run test:page` clicks through the whole web page in Chrome, on the
-test network, and lets four browsers run one fund together. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
+test network, lets four browsers run one fund together, replaces a lost device and reads the statements. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
 
 | Folder | What is in it |
 | --- | --- |

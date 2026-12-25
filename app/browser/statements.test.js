@@ -1,0 +1,48 @@
+// A visitor reads a fund that already has a history: its statements, on the screen and on paper,
+// and the auditor's file. Signs nothing. Takes about half a minute.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { checksOf, readAuditFile } from "../lib/audit.js";
+import { MINUTE, open, wordsIn } from "./visitor.js";
+
+const { history } = JSON.parse(readFileSync(new URL("../page/example.json", import.meta.url)));
+
+test("a visitor's statements and the auditor's file", { timeout: 5 * MINUTE }, async (t) => {
+  const { page, errors } = await open(`#/fund/${history}`);
+  const paper = page.locator(".paper");
+  const choose = (which, value) => paper.locator("select").nth(which).selectOption(value);
+
+  await t.test("a month and a year, for the fund and for an investor", async () => {
+    await page.getByRole("button", { name: "Monthly and annual statements" }).click();
+    await paper.locator(".proof").waitFor();
+    assert.match(await wordsIn(paper), /The whole fund, all investors together/);
+    await choose(0, { index: 1 });
+    await choose(1, "2026");
+    assert.match(await wordsIn(paper), /Statement, year 2026.*Money put in 800\.00.*Month by month.*December.*What happened/);
+  });
+
+  await t.test("it fits on paper, without empty pages", async () => {
+    const pages = (await page.pdf({ format: "A4" })).toString("latin1").match(/\/Type\s*\/Page\b/g);
+    assert.ok(pages.length <= 2, `${pages.length} pages`);
+  });
+
+  await t.test("its link works the same figures out again", async () => {
+    const link = await paper.getByRole("link", { name: "Open this statement" }).getAttribute("href");
+    const again = await open(new URL(link).hash);
+    await again.page.locator(".proof").waitFor();
+    const figures = async (from) => wordsIn(from.locator(".paper dl").first());
+    assert.equal(await figures(again.page), await figures(page));
+    assert.deepEqual(again.errors, []);
+  });
+
+  await t.test("the auditor's file holds everything", async () => {
+    await paper.getByRole("button", { name: "Close" }).click();
+    const saving = page.waitForEvent("download");
+    await page.getByRole("button", { name: "File for an auditor" }).click();
+    const file = readAuditFile(readFileSync(await (await saving).path(), "utf8"));
+    assert.equal(file.fund, history);
+    assert.ok(checksOf(file).every(([good]) => good));
+  });
+  assert.deepEqual(errors, []);
+});

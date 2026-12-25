@@ -44,9 +44,9 @@ export const Signed = ({ role, address, note }) => (
   </div>
 );
 
-const investorName = ({ wallet, passkey }) => {
+const investorName = ({ wallet, passkeys }) => {
   if (wallet) return "You, with your wallet";
-  return passkey ? "You, with your passkey" : roleName("investor");
+  return passkeys ? "You, with your passkey" : roleName("investor");
 };
 
 /**

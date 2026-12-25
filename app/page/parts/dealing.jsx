@@ -82,7 +82,7 @@ function Orders({ desk, terms, open, notes, showNote }) {
   const leave = async (note) => {
     const { investor } = people;
     // Ordinary accounts have to accept an asset before they can receive it.
-    if (!investor.passkey) {
+    if (!investor.passkeys) {
       const { issuer } = deployment.dollars.TUSD;
       await act(investor, deployment.assets.map(({ code }) =>
         Operation.changeTrust({ asset: new Asset(code, issuer) })));

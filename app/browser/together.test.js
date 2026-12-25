@@ -3,7 +3,7 @@
 // Takes about three minutes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
+import { MINUTE, open, visitor, withDevices, wordsIn } from "./visitor.js";
 
 const NAME = "Quillon Vantrease";
 
@@ -11,16 +11,6 @@ const NAME = "Quillon Vantrease";
 async function guest(link, options) {
   const window = await open(link, options);
   return { ...window, ...visitor(window.page) };
-}
-
-/** Chrome's own stand-in for a fingerprint reader. */
-async function withFingerprint(page) {
-  const devices = await page.context().newCDPSession(page);
-  await devices.send("WebAuthn.enable");
-  await devices.send("WebAuthn.addVirtualAuthenticator", { options: {
-    protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true,
-    isUserVerified: true, automaticPresenceSimulation: true,
-  } });
 }
 
 const sit = async ({ page }, seat, how) => {
@@ -45,7 +35,7 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
       guest(link, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
       guest(link),
     ]);
-    await withFingerprint(reviewer.page);
+    await (await withDevices(reviewer.page))("internal");
     await Promise.all([
       sit(officer, "officer", "A key made on this device"),
       sit(reviewer, "reviewer", "My fingerprint or face"),

@@ -103,6 +103,15 @@ footer a:hover { text-decoration: underline; }
 .stamp .code { color: var(--faded); font-size: 0.875rem; }
 .slip { background: var(--paper); border: 1px solid var(--rule); padding: 1.1rem 1.25rem; margin: 1rem 0; }
 
+.screens { grid-column: 1 / -1; padding: 0.9rem 1.25rem; background: var(--paper); border: 1px solid var(--rule); border-top: 4px solid var(--signature); }
+.screens p { margin: 0; max-width: none; }
+.screens-title { font-weight: 640; }
+.screens .screens-choice { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; }
+.screens button { padding: 0.4rem 0.9rem; color: var(--ink); background: transparent; border-color: #7f929d; }
+.screens button:hover:enabled { background: var(--desk); }
+.screens button[aria-pressed="true"], .screens button[aria-pressed="true"]:hover { color: var(--paper); background: var(--signature); border-color: var(--signature); }
+.turn { margin-left: 0.5rem; padding: 0.1rem 0.45rem; font-size: 0.75rem; color: var(--ink); background: var(--gold); border-radius: 3px; }
+button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; font-size: 1rem; }
 .whose { margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 640; color: var(--signature); }
 .seat-now { align-self: center; font-size: 0.95rem; }
 .try-other { margin: 0.35rem 0 0; }

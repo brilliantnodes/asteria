@@ -3,7 +3,8 @@
 import { useState } from "preact/hooks";
 import { transactionPage } from "../../lib/network.js";
 import { SEATS } from "../../lib/house.js";
-import { roleName, short } from "../format.js";
+import { inSentence, roleName, short } from "../format.js";
+import { Elsewhere, EVERYBODY, isFor } from "./screens.jsx";
 
 /** A signature drawn from an address: the same person always signs the same way. */
 export function Scribble({ address }) {
@@ -55,9 +56,10 @@ const playing = (role, person, house) =>
 
 /**
  * A line waiting for a signature. `act` gets the person who signs and makes the call. It is the
- * place of one person. Others who work for the fund can still be put there on purpose, to see them
- * refused. An investor never can: only `role` "investor" is theirs. If the right person signs on
- * another device, this one shows no form. An `optional` line is not on the way to the next step.
+ * place of one person, and only their screen has it. On the screen with everybody, others who work
+ * for the fund can be put there on purpose, to see them refused. An investor never can: only `role`
+ * "investor" is theirs. If the right person signs on another device, this one shows no form. An
+ * `optional` line is not on the way to the next step.
  */
 export function SignLine({ desk, role, verb, act, id, disabled, optional, children }) {
   const { house, people, busy, run } = desk;
@@ -71,11 +73,12 @@ export function SignLine({ desk, role, verb, act, id, disabled, optional, childr
   const seat = trying ? (seats.includes(chosen) ? chosen : seats[0]) : role;
   const signer = people[seat];
   const wrong = seat !== role;
+  if (!isFor(desk, role)) return optional ? null : <Elsewhere desk={desk} role={role} what={inSentence(verb)} />;
   const submit = (event) => {
     event.preventDefault();
     run(id, seat, () => act(signer));
   };
-  const change = others.length > 0 && (
+  const change = desk.screen === EVERYBODY && others.length > 0 && (
     <button type="button" class="as-link small" disabled={Boolean(busy)} onClick={() => setTrying(!trying)}>
       {trying ? `Back to the ${title}` : "Try as somebody else"}</button>
   );

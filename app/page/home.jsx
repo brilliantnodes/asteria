@@ -36,7 +36,7 @@ export function Home() {
       <section aria-labelledby="seats-title">
         <h2 id="seats-title">Take every seat</h2>
         <p>Your practice fund comes with the keys of all five people. Each signature belongs to one
-          of them. Press "Try as somebody else" to sign from the wrong seat: the fund refuses. This page sends the call anyway, so that the
+          of them. Choose "Everybody" at the top and press "Try as somebody else" to sign from the wrong seat: the fund refuses. This page sends the call anyway, so that the
           ledger keeps the failed attempt.</p>
         <table class="seats">
           <thead><tr><th>Seat</th><th>Does</th><th>Can never</th></tr></thead>

@@ -7,6 +7,7 @@ import { day, short, when } from "../format.js";
 import { proveName, sealName } from "../prover.js";
 import { hasEnded, isProved } from "./next.js";
 import { ReceiveNote, SendNote } from "./private-note.jsx";
+import { Elsewhere, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 const YEAR = 365 * 86_400;
@@ -41,13 +42,13 @@ export function Screening({ desk, view }) {
       )}
       {!asked && file?.standing === REFUSED && <p class="problem">The officer refused this request.</p>}
       {!asked && file?.standing === FROZEN && <p class="problem">The officer has frozen this wallet.</p>}
-      {person && file && <TwoViews person={person} file={file} />}
-      {!screened && desk.agentOff && house.shared && people.officer && <LetTheAgentIn desk={desk} />}
-      {asked && !screened && house.shared && people.investor && !people.agent && person && (
+      {person && file && isFor(desk, "investor", "agent") && <TwoViews person={person} file={file} />}
+      {!screened && desk.agentOff && house.shared && people.officer && isFor(desk, "officer") && <LetTheAgentIn desk={desk} />}
+      {asked && !screened && house.shared && people.investor && !people.agent && person && isFor(desk, "investor") && (
         <SendNote what={{ name: person.name, secret: person.secret }}>Now tell the screening agent your name and the secret number behind the seal, in
           private. Send this note to the person who opened the fund.</SendNote>
       )}
-      {asked && !person && people.agent && house.shared && !screened && <ReceiveName desk={desk} file={file} />}
+      {asked && !person && people.agent && house.shared && !screened && isFor(desk, "agent") && <ReceiveName desk={desk} file={file} />}
       {asked && !person && !house.shared && <p>Only the tab that asked knows the name behind this seal{screened ? "." : ", so the agent cannot check it. Ask again from here."}</p>}
       {mayAsk && <AskForm desk={desk} />}
       {asked && !screened && person && people.agent && <AgentCheck desk={desk} file={file} person={person} />}
@@ -56,11 +57,11 @@ export function Screening({ desk, view }) {
         <>
           <Signed role="agent" address={view.roles.agent}
             note={`checked ${when(file.screened_at)}`} />
-          <PrivateFile desk={desk} file={file} />
-          {house.shared && people.agent && !people.officer && desk.report && (
+          {isFor(desk, "agent", "officer") && <PrivateFile desk={desk} file={file} />}
+          {house.shared && people.agent && !people.officer && desk.report && isFor(desk, "agent") && (
             <SendNote what={{ report: desk.report }}>Send the private file to the compliance officer.</SendNote>
           )}
-          {house.shared && people.officer && !desk.report && <ReceiveReport desk={desk} file={file} />}
+          {house.shared && people.officer && !desk.report && isFor(desk, "officer") && <ReceiveReport desk={desk} file={file} />}
           <NameProof desk={desk} view={view} file={file} person={person} />
           <SignLine desk={desk} id="decide" role="officer" optional={!proved}
             verb={proved ? "Approve this wallet" : "Try to approve without the proof"} act={(signer) => decision(signer, true)}>
@@ -70,7 +71,7 @@ export function Screening({ desk, view }) {
               : <p><b>Optional: see the fund refuse.</b> The proof that the name is on no list is still missing.
                 Until the investor has made it, the fund does not let the officer approve.</p>}
           </SignLine>
-          {people.officer && <button type="button" class="quiet" disabled={Boolean(desk.busy)}
+          {people.officer && isFor(desk, "officer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)}
             onClick={() => desk.run("refuse", "officer", () => decision(people.officer, false))}>
             Refuse as the officer
           </button>}
@@ -135,8 +136,10 @@ function AgentCheck({ desk, file, person }) {
     return house.recordScreening({ address: desk.applicant }, file.request, paper, numbers);
   };
   const label = desk.busy === "agent" ? "The agent is checking…" : "Let the agent check";
+  if (!isFor(desk, "agent", "officer")) return !desk.agentOff && <Elsewhere desk={desk} role="agent" what="check the name" />;
   return (
     <div class="sign-form">
+      {isFor(desk, "agent") ? <>
       <p>Now the investor gives the name, <b>{person.name}</b>, to the agent in private, with the secret number
         behind the seal. {!house.shared && "Here you are both, so it stays in this browser. "}The agent compares the
         name and the wallet with the official OFAC and UN sanctions lists. Its key opens one door: it can
@@ -146,6 +149,7 @@ function AgentCheck({ desk, file, person }) {
         {desk.agentOff ? (house.shared ? "Waiting for the officer to let the agent in" : "The agent is switched off") : label}
       </button>
       <Answer desk={desk} id="agent" />
+      </> : !desk.agentOff && <Elsewhere desk={desk} role="agent" what="check the name" />}
       <SignLine desk={desk} id="too-soon" role="officer" optional verb="Try to approve without a check"
         act={(signer) => house.attempt(signer, "decide", {
           officer: signer.address, wallet: desk.applicant, request: file.request,
@@ -210,6 +214,10 @@ function NameProof({ desk, view, file, person }) {
   if (isProved(file, view.terms, lists)) {
     return <p class="done">Proved: the name behind the seal is on none of the {file.cleared.length} lists.
       The contract checked that itself, and still does not know the name.</p>;
+  }
+  if (!isFor(desk, "investor")) {
+    return (person ? isComparable(person.name) && !person.listed : house.shared)
+      && <Elsewhere desk={desk} role="investor" what="prove that the name is on no list" />;
   }
   if (!person || !people.investor) return house.shared && <p>The investor still has to prove, on their own device, that the name is on none of the lists.</p>;
   if (!isComparable(person.name)) {

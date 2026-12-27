@@ -15,21 +15,23 @@ import { ContractNote } from "./parts/papers.jsx";
 import { Payments, PaymentTable } from "./parts/payments.jsx";
 import { Safety } from "./parts/safety.jsx";
 import { LetTheAgentIn, Screening } from "./parts/screening.jsx";
+import { Elsewhere, EVERYBODY, isFor, ScreenBar, useScreen } from "./parts/screens.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
 import { StatementPaper } from "./parts/statement.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
 const SECTIONS = {
-  screening: { title: "Screening", whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
-  dealing: { title: "Dealing", whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
-  valuation: { title: "Pricing", whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
-  payments: { title: "Payments", whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
-  safety: { title: "Try to break it", whose: "Anybody", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
+  screening: { title: "Screening", roles: ["investor", "agent", "officer"], whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
+  dealing: { title: "Dealing", roles: ["investor"], whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
+  valuation: { title: "Pricing", roles: ["administrator", "reviewer"], whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
+  payments: { title: "Payments", roles: ["manager", "reviewer"], whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
+  safety: { title: "Try to break it", roles: ["investor", "officer"], whose: "The investor and the compliance officer", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
 export function Fund({ address, asked }) {
-  const desk = useDesk(address);
+  const whole = useDesk(address);
+  const desk = { ...whole, ...useScreen(whole) };
   const { view, house, problem, people } = desk;
   const [paper, setPaper] = useState(asked ? { statement: asked } : null);
   useEffect(() => { if (asked) setPaper({ statement: asked }); }, [asked]);
@@ -67,18 +69,19 @@ export function Fund({ address, asked }) {
           <ul>{view.doubts.map((doubt) => <li key={doubt}>{doubt}</li>)}</ul>
         </div>
       )}
+      {next && <ScreenBar desk={desk} turn={next.seat} />}
       {next && (
         <div class="next" role="status">
-          <span><b>Next:</b> {next.who} <a href={`#${next.section}`} onClick={(e) => jump(e, next.section)}>{next.what}</a>.{house.shared && people[next.seat] && <strong> Your turn.</strong>}</span>
+          <span><NextLine desk={desk} next={next} /></span>
           <Latest desk={desk} steps={view.steps} />
         </div>
       )}
 
       <div class="work">
         {house
-          ? Object.entries(SECTIONS).map(([id, { title, whose, about, Part }]) => (
+          ? Object.entries(SECTIONS).filter(([id, { roles }]) => isFor(desk, ...roles) || (id === "valuation" && view.waitingNav && isFor(desk, "officer"))).map(([id, { title, whose, about, Part }]) => (
             <section key={id} id={id} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
-              <p class="whose">{whose}</p>
+              {desk.screen === EVERYBODY && <p class="whose">{whose}</p>}
               <h2 id={`${id}-title`}>{title}</h2>
               <p class="about">{about}</p>
               {canShow(id, desk)
@@ -90,7 +93,7 @@ export function Fund({ address, asked }) {
             </section>
           ))
           : <Papers view={view} />}
-        {Object.keys(people).filter((seat) => people[seat].passkeys).map((seat) => <Devices key={seat} desk={desk} seat={seat} />)}
+        {Object.keys(people).filter((seat) => people[seat].passkeys && isFor(desk, seat)).map((seat) => <Devices key={seat} desk={desk} seat={seat} />)}
       </div>
 
       <div class="side">
@@ -101,6 +104,21 @@ export function Fund({ address, asked }) {
       {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} deployment={desk.deployment} close={() => setPaper(null)} />}
       {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
     </main>
+  );
+}
+
+/** What comes next, with the way to the place where it is done. */
+function NextLine({ desk, next: { who, what, section, seat = "investor" } }) {
+  const { house, people, screen, screens } = desk;
+  const here = screen === EVERYBODY || screen === seat;
+  return (
+    <>
+      <b>Next:</b> {who} {here ? <a href={`#${section}`} onClick={(e) => jump(e, section)}>{what}</a> : what}.
+      {house.shared && people[seat] && <strong> Your turn.</strong>}
+      {!here && screens.includes(seat) && (
+        <> <button type="button" class="go" onClick={() => desk.open(seat, section)}>Open the {roleName(seat).toLowerCase()}'s screen</button></>
+      )}
+    </>
   );
 }
 
@@ -122,12 +140,13 @@ function NotYet({ id, desk }) {
     return <p class="small">An investor cannot do anything here. The fund's own people do this on their devices, and you can follow
       every step in the record.</p>;
   }
-  if (id === "screening" && house.shared && desk.agentOff && people.officer) return <LetTheAgentIn desk={desk} />;
+  if (id === "screening" && house.shared && desk.agentOff && people.officer && isFor(desk, "officer")) return <LetTheAgentIn desk={desk} />;
   if (house.seated.investor || (house.shared && (applicant || !people.agent))) {
     return <p class="small">{id === "dealing"
       ? "The investor puts money in and takes it out on their own device. What happens is in the record."
       : "Waiting for the investor to ask, on another device."}</p>;
   }
+  if (!isFor(desk, "investor")) return <Elsewhere desk={desk} role="investor" what="choose who invests" />;
   return id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>;
 }
 

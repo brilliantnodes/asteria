@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount, toPropose } from "../../lib/feeds.js";
 import { AMOUNT_HINT, dollars, feedDollars, short, toUnits, units } from "../format.js";
+import { Elsewhere, EVERYBODY, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 const PROPOSED = 0;
@@ -89,7 +90,9 @@ function DealFirst({ desk, view }) {
     <div class="sign-form">
       <p><b>{dollars(comes)} dollars from the investor are waiting.</b> They become the fund's money when the administrator closes the
         period and proposes the price, and the reviewer signs it. So everybody in a period gets the same price.</p>
-      {people.administrator && people.reviewer && (
+      {desk.screen !== EVERYBODY && <Elsewhere desk={desk} role={waitingNav ? "reviewer" : "administrator"}
+        what={waitingNav ? "approve the price" : sheet.to_price ? "propose the price" : `close period ${book.open_period}`} />}
+      {desk.screen === EVERYBODY && people.administrator && people.reviewer && (
         <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.run("deal", "reviewer", work)}>
           {desk.busy === "deal" ? "Three signatures, about 20 seconds…" : "Sign all three now"}
         </button>
@@ -114,7 +117,8 @@ export function Payments({ desk, view }) {
     <>
       <DealFirst desk={desk} view={view} />
       <Answer desk={desk} id="deal" />
-      <Propose desk={desk} view={view} prices={prices} />
+      {isFor(desk, "manager") && <Propose desk={desk} view={view} prices={prices} />}
+      {!isFor(desk, "manager") && waiting.length === 0 && <Elsewhere desk={desk} role="manager" what="propose a payment" />}
       {waiting.map((payment) => (
         <div class="slip" key={payment.number}>
           <h4>Payment {payment.number}: {describe(payment, view.assets)}</h4>
@@ -123,7 +127,7 @@ export function Payments({ desk, view }) {
           <SignLine desk={desk} id={`pay-${payment.number}`} role="reviewer" verb="Countersign and pay"
             act={(person) => house.attempt(person, "approve_payment",
               { reviewer: person.address, payment: payment.number })} />
-          {people.reviewer && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
+          {people.reviewer && isFor(desk, "reviewer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
             desk.run("decline", "reviewer", () => house.attempt(people.reviewer, "decline_payment",
               { reviewer: people.reviewer.address, payment: payment.number, reason: "Not now" }))}>
             Decline as the reviewer

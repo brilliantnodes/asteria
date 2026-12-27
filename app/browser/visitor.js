@@ -71,12 +71,19 @@ export function visitor(page) {
     await page.waitForTimeout(300);
     await page.waitForFunction(() => !document.querySelector(".next .writing"), null, { timeout: 3 * MINUTE });
   };
+  /** Whoever wants to try every seat needs the screen that has them all. */
+  const everybody = async () => {
+    const all = page.getByRole("button", { name: "Everybody", exact: true, pressed: false });
+    if (await all.count()) await all.click();
+  };
   const press = async (text) => {
+    await everybody();
     await page.getByRole("button", { name: text }).first().click();
     await settled();
   };
   /** Signs a line from a seat, and returns what the page answers, or what it says comes next. */
   const sign = async (line, seat) => {
+    await everybody();
     const form = page.locator(`form:has(#${line}-seat)`);
     const place = page.locator(`#${line}-seat`);
     if (await place.getAttribute("data-seat") !== seat) {
@@ -90,5 +97,5 @@ export function visitor(page) {
     return wordsIn(await answer.count() ? answer.first() : page.locator(".next"));
   };
   const next = () => wordsIn(page.locator(".next"));
-  return { press, sign, next, settled };
+  return { press, sign, next, settled, everybody };
 }

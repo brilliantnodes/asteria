@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount, toPropose } from "../../lib/feeds.js";
 import { cost, dollars, feedDollars, units, when } from "../format.js";
+import { Elsewhere, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 export function Valuation({ desk, view }) {
@@ -13,7 +14,9 @@ export function Valuation({ desk, view }) {
   };
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
-    return <Proposal desk={desk} view={view} period={sheet.to_price} />;
+    return isFor(desk, "administrator")
+      ? <Proposal desk={desk} view={view} period={sheet.to_price} />
+      : <Elsewhere desk={desk} role="administrator" what={`propose the price of period ${sheet.to_price}`} />;
   }
   return (
     <>
@@ -24,14 +27,14 @@ export function Valuation({ desk, view }) {
           administrator can close it early. After {Number(view.terms.period) / 60} minutes anybody may, so a fund cannot stand still.</p>
       </SignLine>
       <Answer desk={desk} id="approve-nav" />
-      <div class="sign-form">
+      {isFor(desk, "administrator") && <div class="sign-form">
         <p>A price feed can stop and go on repeating its last number. The fund notices only while it
           listens, so between two prices anybody may make it ask.</p>
         <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.run("listen", "company", ask)}>
           Ask the price feeds now
         </button>
         <Answer desk={desk} id="listen" />
-      </div>
+      </div>}
     </>
   );
 }
@@ -130,7 +133,7 @@ function WaitingNav({ desk, view }) {
         <p>The second key. The reviewer signs exactly {dollars(nav.nav)} dollars, and every order of
           period {nav.period} is dealt in the same transaction.</p>
       </SignLine>
-      {people.reviewer && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
+      {people.reviewer && isFor(desk, "reviewer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
         desk.run("reject", "reviewer", () => house.attempt(people.reviewer, "reject_nav",
           { reviewer: people.reviewer.address, reason: "Please check the prices again" }))}>
         Send it back as the reviewer

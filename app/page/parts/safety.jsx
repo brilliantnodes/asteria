@@ -2,6 +2,7 @@ import { refusedTransfer } from "../../lib/contract.js";
 import { act, idOf, Operation, refusedPayment, UNIT } from "../../lib/network.js";
 import { jump } from "../jump.js";
 import { hasEnded } from "./next.js";
+import { isFor } from "./screens.jsx";
 import { Answer, SignLine } from "./signature.jsx";
 
 const APPROVED = 1;
@@ -24,7 +25,7 @@ export function Safety({ desk, view }) {
   };
   return (
     <>
-      {people.investor && <div class="sign-form">
+      {people.investor && isFor(desk, "investor") && <div class="sign-form">
         <p>The shares are an ordinary Stellar asset, so you could try to send one to somebody
           nobody screened, without asking the fund.</p>
         <button type="button" disabled={Boolean(desk.busy) || !(statement?.shares >= 10_000_000n)}
@@ -34,7 +35,7 @@ export function Safety({ desk, view }) {
         {statement?.shares >= 10_000_000n ? null : <p class="hint">You need a share first.</p>}
         <Answer desk={desk} id="leak" />
       </div>}
-      <SignLine desk={desk} id="freeze" role="officer" disabled={!file || file.standing === 0}
+      <SignLine desk={desk} id="freeze" role="officer" optional={!frozen} disabled={!file || file.standing === 0}
         verb={frozen ? "Lift the freeze" : "Freeze the investor"}
         act={(person) => (frozen
           ? house.attempt(person, "unfreeze", { officer: person.address, wallet })
@@ -44,13 +45,13 @@ export function Safety({ desk, view }) {
           : "If a list changes, the officer can freeze a wallet at once."}</p>
       </SignLine>
       {file?.standing === APPROVED && !hasEnded(file) && (
-        <SignLine desk={desk} id="end" role="officer" verb="End the approval"
+        <SignLine desk={desk} id="end" role="officer" optional verb="End the approval"
           act={(person) => house.attempt(person, "end_approval", { caller: person.address, wallet })}>
           <p>A freeze stops everything. Ending an approval is milder: the investor can receive no more
             shares and put no more money in, but can still leave.</p>
         </SignLine>
       )}
-      {people.officer && <div class="sign-form">
+      {people.officer && isFor(desk, "officer") && <div class="sign-form">
         <p>The officer can also switch the agent off. Its key stops working in the same moment.</p>
         <button type="button" disabled={Boolean(desk.busy) || desk.agentOff}
           onClick={() => desk.run("dismiss", "officer", async () => {
@@ -61,7 +62,7 @@ export function Safety({ desk, view }) {
           })}>{desk.agentOff ? "The agent is switched off" : "Switch the agent off"}</button>
         <Answer desk={desk} id="dismiss" />
       </div>}
-      <Vanished terms={view.terms} statement={statement} />
+      {isFor(desk, "investor") && <Vanished terms={view.terms} statement={statement} />}
     </>
   );
 }

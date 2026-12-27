@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { pricesThatCount } from "../../lib/feeds.js";
+import { pricesThatCount, toPropose } from "../../lib/feeds.js";
 import { cost, dollars, feedDollars, units, when } from "../format.js";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -36,8 +36,6 @@ export function Valuation({ desk, view }) {
   );
 }
 
-const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
-
 function Proposal({ desk, view: { terms, book, assets }, period }) {
   const { house } = desk;
   const [feed, setFeed] = useState(null);
@@ -52,9 +50,7 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
     return <p class="problem">The test network did not answer. <button type="button" class="quiet" onClick={ask}>Try again</button></p>;
   }
   if (!feed) return <p>Reading the live prices from Reflector…</p>;
-  // Without a live price the administrator starts from the last one the fund remembers.
-  const known = (i) => feed[i].price ?? (book.seen[i].trusted || ONE_DOLLAR);
-  const prices = feed.map((_, i) => (known(i) * BigInt(1000 + off * 10)) / 1000n);
+  const prices = toPropose(feed, book).map((price) => (price * BigInt(1000 + off * 10)) / 1000n);
   const far = Math.abs(off) > terms.tolerance_bps / 100;
   const holds = book.units.some((held) => held > 0n);
   return (

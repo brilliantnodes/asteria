@@ -21,11 +21,11 @@ import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
 const SECTIONS = {
-  screening: { title: "Screening", about: "Only wallets that a person approved can hold a share.", Part: Screening },
-  dealing: { title: "Dealing", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
-  valuation: { title: "Pricing", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
-  payments: { title: "Payments", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
-  safety: { title: "Try to break it", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
+  screening: { title: "Screening", whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
+  dealing: { title: "Dealing", whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
+  valuation: { title: "Pricing", whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
+  payments: { title: "Payments", whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
+  safety: { title: "Try to break it", whose: "Anybody", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
 export function Fund({ address, asked }) {
@@ -76,8 +76,9 @@ export function Fund({ address, asked }) {
 
       <div class="work">
         {house
-          ? Object.entries(SECTIONS).map(([id, { title, about, Part }]) => (
+          ? Object.entries(SECTIONS).map(([id, { title, whose, about, Part }]) => (
             <section key={id} id={id} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
+              <p class="whose">{whose}</p>
               <h2 id={`${id}-title`}>{title}</h2>
               <p class="about">{about}</p>
               {canShow(id, desk)
@@ -108,12 +109,19 @@ const mySeats = ({ people }) => {
   return mine.length > 1 ? `${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}` : mine[0];
 };
 
-/** Prices and payments need no investor. An investor's orders are for their own device. */
-const canShow = (id, { people, applicant, file }) =>
-  id === "valuation" || id === "payments" || Boolean(id === "dealing" ? people.investor : applicant && (people.investor || file));
+const forStaff = (id) => id === "valuation" || id === "payments";
+
+/** Prices and payments are for the fund's own people. An investor's orders are for their own device. */
+const canShow = (id, { people, applicant, file }) => (forStaff(id)
+  ? SEATS.some((seat) => people[seat])
+  : Boolean(id === "dealing" ? people.investor : applicant && (people.investor || file)));
 
 function NotYet({ id, desk }) {
   const { house, applicant, people } = desk;
+  if (forStaff(id)) {
+    return <p class="small">An investor cannot do anything here. The fund's own people do this on their devices, and you can follow
+      every step in the record.</p>;
+  }
   if (id === "screening" && house.shared && desk.agentOff && people.officer) return <LetTheAgentIn desk={desk} />;
   if (house.seated.investor || (house.shared && (applicant || !people.agent))) {
     return <p class="small">{id === "dealing"
@@ -155,7 +163,7 @@ function SeatInvestor({ desk }) {
     <div class="sign-form">
       <p>{desk.house.shared
         ? "Nobody took the investor's seat, so it is yours to fill."
-        : "Five people run this fund, and you hold all their practice keys."} Who puts the money in?</p>
+        : "Five people run this fund, and here you play them all. An investor only invests, and has no say in what the fund buys."} Who puts the money in?</p>
       <p class="choices">
         {given && <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("practice")}>A practice investor</button>}
         {given && passkeysWork() && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.seatInvestor("passkey")}>My fingerprint or face</button>}

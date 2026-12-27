@@ -63,8 +63,8 @@ npm run page
 ```
 
 This builds the page and opens it in your browser. Press **Open a practice fund**. You get the keys of all
-five people, kept in that browser tab only. Sign from the right seat and it works. Sign from the wrong seat
-and it is refused. The investor can be a person made up by the page, your own fingerprint or face, or a wallet.
+five people, kept in that browser tab only. Each signature belongs to one of them. Press **Try as somebody else** to sign from
+the wrong seat, and the fund refuses. The investor only invests, and has no say in what the fund buys. The investor can be a person made up by the page, your own fingerprint or face, or a wallet.
 
 **Run one with other people** does the same with real people. You get a link and a code to scan. Each person takes a seat on their own
 phone or computer, and signs there with a fingerprint, a wallet or a key made on that device. No server stands in between: the people

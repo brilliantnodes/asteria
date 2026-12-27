@@ -39,6 +39,11 @@ export async function pricesThatCount(terms, book) {
   }));
 }
 
+const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
+
+/** What an administrator starts from: the live prices, or the last ones that the fund remembers. */
+export const toPropose = (found, book) => found.map(({ price }, i) => price ?? (book.seen[i].trusted || ONE_DOLLAR));
+
 /** The price that counts for every asset. Says so if one is missing. */
 export async function livePrices(terms, book) {
   const found = await pricesThatCount(terms, book);

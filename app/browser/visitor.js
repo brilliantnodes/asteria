@@ -78,7 +78,12 @@ export function visitor(page) {
   /** Signs a line from a seat, and returns what the page answers, or what it says comes next. */
   const sign = async (line, seat) => {
     const form = page.locator(`form:has(#${line}-seat)`);
-    await form.locator(`#${line}-seat`).selectOption(seat);
+    const place = page.locator(`#${line}-seat`);
+    if (await place.getAttribute("data-seat") !== seat) {
+      const other = page.locator(`.sign-form:has(#${line}-seat), #${line}-seat.sign-form`).getByRole("button", { name: "Try as somebody else" });
+      if (await other.count()) await other.click();
+      await place.selectOption(seat);
+    }
     await form.locator("button[type=submit]").click();
     await settled();
     const answer = form.locator(".stamp, .problem[role=alert], .done[role=status]");

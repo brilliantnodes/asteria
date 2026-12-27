@@ -47,7 +47,7 @@ function App() {
       {kind === "table" && <Table key={address} address={address} />}
       {!kind && <Home />}
       <WalletWaits />
-      <footer>Built by Brilliant Nodes, on Stellar</footer>
+      <footer><a href="https://www.brilliantnodes.com/" target="_blank" rel="noreferrer">Built by <b>Brilliant Nodes</b>, on Stellar</a></footer>
     </>
   );
 }

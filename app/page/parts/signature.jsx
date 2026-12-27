@@ -1,5 +1,5 @@
 // Signature lines, the heart of the page. Everything that needs a person has a line, and
-// the visitor may sign it from any seat. The wrong seat gets a real refusal.
+// it belongs to one person. Somebody else who tries it gets a real refusal.
 import { useState } from "preact/hooks";
 import { transactionPage } from "../../lib/network.js";
 import { SEATS } from "../../lib/house.js";
@@ -49,49 +49,63 @@ const investorName = ({ wallet, passkeys }) => {
   return passkeys ? "You, with your passkey" : roleName("investor");
 };
 
+/** Who signs here, for a visitor who may be playing every person in the fund. */
+const playing = (role, person, house) =>
+  (person.wallet || person.passkeys ? investorName(person) : house.shared ? "You" : `You play the ${roleName(role).toLowerCase()}`);
+
 /**
- * A line waiting for a signature. `act` gets the person who signs and makes the call.
- * The right seat is chosen at first, and the visitor can put anybody else in it. If the right
- * person signs on another device, this one can still try, and is refused. An `optional` line is
- * not on the way to the next step.
+ * A line waiting for a signature. `act` gets the person who signs and makes the call. It is the
+ * place of one person. Others who work for the fund can still be put there on purpose, to see them
+ * refused. An investor never can: only `role` "investor" is theirs. If the right person signs on
+ * another device, this one shows no form. An `optional` line is not on the way to the next step.
  */
 export function SignLine({ desk, role, verb, act, id, disabled, optional, children }) {
-  const { people, busy, run } = desk;
-  const [chosen, setSeat] = useState(role);
+  const { house, people, busy, run } = desk;
+  const others = SEATS.filter((name) => people[name] && name !== role && !(role === "investor" && name === "agent"));
+  const here = Boolean(people[role]);
+  const [trying, setTrying] = useState(false);
+  const [chosen, setChosen] = useState(others[0]);
   const working = busy === id;
-  // To the fund the agent's own key is a stranger's, and a stranger may ask to invest.
-  const seats = [...SEATS, "investor"].filter((name) => people[name] && !(role === "investor" && name === "agent"));
-  if (seats.length === 0) return null;
-  const elsewhere = !people[role];
-  const seat = people[chosen] ? chosen : seats[0];
+  const title = roleName(role).toLowerCase();
+  const seats = here ? [role, ...others] : others;
+  const seat = trying ? (seats.includes(chosen) ? chosen : seats[0]) : role;
   const signer = people[seat];
+  const wrong = seat !== role;
   const submit = (event) => {
     event.preventDefault();
     run(id, seat, () => act(signer));
   };
+  const change = others.length > 0 && (
+    <button type="button" class="as-link small" disabled={Boolean(busy)} onClick={() => setTrying(!trying)}>
+      {trying ? `Back to the ${title}` : "Try as somebody else"}</button>
+  );
+  if (!here && !trying) {
+    return (
+      <div class="sign-form" id={`${id}-seat`} data-seat="">
+        <p class="elsewhere">Waiting for the {title}, who signs on another device. {change}</p>
+        <Answer desk={desk} id={id} />
+      </div>
+    );
+  }
   return (
     <form class="sign-form" onSubmit={submit}>
       {children}
-      {elsewhere && <p class="elsewhere">Waiting for the {roleName(role).toLowerCase()}, who signs on another device.</p>}
       <div class="sign-line">
-        <label class="sign-role" for={`${id}-seat`}>{roleName(role)}</label>
+        <label class="sign-role" for={trying ? `${id}-seat` : undefined}>{roleName(role)}</label>
         <span class="ink empty">{working ? <span class="writing">Waiting for the ledger…</span> : null}</span>
         <span class="sign-as">
-          <select id={`${id}-seat`} value={seat} onChange={(e) => setSeat(e.currentTarget.value)}
-            title="Who signs" aria-label={`Who signs as ${roleName(role)}`}>
-            {seats.map((name) => (
-              <option key={name} value={name}>
-                {name === "investor" ? investorName(people.investor) : roleName(name)}
-              </option>
-            ))}
-          </select>
+          {trying ? (
+            <select id={`${id}-seat`} value={seat} onChange={(e) => setChosen(e.currentTarget.value)}
+              title="Who signs" aria-label={`Who signs as ${roleName(role)}`}>
+              {seats.map((name) => <option key={name} value={name}>{name === "investor" ? investorName(people.investor) : roleName(name)}</option>)}
+            </select>
+          ) : <span class="seat-now" id={`${id}-seat`} data-seat={role}>{playing(role, signer, house)}</span>}
           <button type="submit" disabled={disabled || Boolean(busy)}
-            class={seat === role ? (optional ? "quiet" : "") : "wrong-seat"}>{verb}</button>
+            class={wrong ? "wrong-seat" : optional ? "quiet" : ""}>{verb}</button>
         </span>
       </div>
-      {seat !== role && !working
-        ? <p class="hint">The {roleName(seat).toLowerCase()} should not be able to do this. Try it.</p>
-        : null}
+      {wrong && !working && <p class="hint">The {roleName(seat).toLowerCase()} should not be able to do this. Try it.</p>}
+      {change && <p class="try-other">{change}</p>}
       <Answer desk={desk} id={id} />
     </form>
   );

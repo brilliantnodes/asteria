@@ -33,3 +33,10 @@ export function keepLooking(look, { soon, late }) {
     document.removeEventListener("visibilitychange", comeBack);
   };
 }
+
+/** Seconds that a step of opening a fund usually takes. */
+const USUAL = 6;
+
+/** How full a progress bar is, from 0 to 1. Within a step it creeps on, and never reaches the next one. */
+export const filled = (done, all, secondsInStep) =>
+  (done >= all ? 1 : (done + 0.9 * (1 - Math.exp(-secondsInStep / USUAL))) / all);

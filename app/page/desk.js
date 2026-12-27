@@ -16,7 +16,7 @@ import { keep, keepDevices, recall } from "./session.js";
 import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
 import { NAME } from "./brand.js";
 import { keepLooking } from "./patience.js";
-import { connectWallet } from "./wallet.js";
+import { connectWallet, NEW_TO_VARIAL } from "./wallet.js";
 
 const REFRESH = { soon: 20_000, late: 20_000 };
 const REFRESH_SHARED = { soon: 6_000, late: 20_000 }; // others are signing too
@@ -150,12 +150,14 @@ export function useDesk(address) {
   /** Gives the investor's seat to the visitor's wallet or passkey, or to a person made up here. */
   const seatInvestor = (kind) => run("seat", "investor", async () => {
     const { dollar, people: seated } = house;
-    const trust = Operation.changeTrust({ asset: dollar });
     let investor;
+    let isNew = false; // a wallet that never had XLM on this network
     if (kind === "wallet") {
       investor = await connectWallet();
-      if (!await accountExists(investor.address)) await fundWithTestXlm(investor.address);
-      await act(investor, trust);
+      isNew = !await accountExists(investor.address);
+      if (isNew) await fundWithTestXlm(investor.address);
+      // The company pays the fee, because a wallet may not know yet that it has XLM.
+      await act(seated.company, Operation.changeTrust({ asset: dollar, source: investor.address }), [investor]);
     } else if (kind === "passkey") {
       investor = await openPasskeyAccount(deployment, await newPasskey(NAME), seated.company);
     } else {
@@ -168,7 +170,7 @@ export function useDesk(address) {
     if (house.currency === "TUSD") await house.giveTestDollars(investor);
     house.people.investor = investor;
     setPeople({ ...house.people });
-    return { text: "The investor's seat is taken." };
+    return { text: `The investor's seat is taken.${isNew ? ` ${NEW_TO_VARIAL}` : ""}` };
   });
 
   const readWhole = () => readLedger(contract.current, view.applicant);

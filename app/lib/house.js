@@ -42,11 +42,22 @@ export const practiceTerms = (deployment) => ({
   key_notice: 600n,
 });
 
+const OPENING = [
+  "The people who run the fund get their accounts",
+  "The share and the agent's account are made",
+  "The registry opens the fund",
+  "The share issuer locks its account for good",
+  "The officer gives the agent a key that can only recommend",
+];
+
+/** What `openHouse` does, in order. An officer on another device does the last step there. */
+export const openingSteps = ({ officer } = {}) => (officer ? OPENING.slice(0, -1) : OPENING);
+
 /**
  * Opens a fund and gives the agent its limited key. `investors` are names of people to
  * make as well, and `terms` replace the practice terms above. `seated` holds the addresses of
- * people who sign somewhere else, by seat. `report` hears about each step and, where there is
- * one, its transaction.
+ * people who sign somewhere else, by seat. `report` hears of each of the `openingSteps`
+ * when it is done, with its transaction.
  */
 export async function openHouse(deployment, {
   name, currency = "TUSD", investors = [], terms = {}, seated = {}, report = () => {},
@@ -60,24 +71,26 @@ export async function openHouse(deployment, {
   const dollar = new Asset(currency, deployment.dollars[currency].issuer);
   const share = new Asset("SHARE", issuer.address);
 
-  report("Making the people who run the fund");
   await fundWithTestXlm(builder.address);
   const paid = ["company", "auditor", ...investors].map((who) => people[who]);
-  await act(builder, [
+  const ready = await act(builder, [
     ...Object.values(people).map(({ address }) =>
       Operation.createAccount({ destination: address, startingBalance: "300" })),
     // Holders of the share need approval, and approval can be withdrawn.
     Operation.setOptions({ source: issuer.address, setFlags: 1 | 2 }),
     ...paid.map(({ address }) => Operation.changeTrust({ source: address, asset: dollar })),
   ], [issuer, ...paid]);
+  const steps = openingSteps(seated).values();
+  const done = ({ hash }) => report(steps.next().value, hash);
+  done(ready);
 
-  report("Creating the share and the agent's account");
-  const [account] = await Promise.all([
+  const [account, shareMade] = await Promise.all([
     LiveContract.create(people.company, deployment.code.agentAccount, {
       officer: addresses.officer, limit: deployment.recommendOnly,
     }),
     act(builder, Operation.createStellarAssetContract({ asset: share })),
   ]);
+  done(shareMade);
 
   const registry = await LiveContract.at(deployment.registry, deployment.code.registry);
   const opened = await registry.call(issuer, "open_fund", {
@@ -93,7 +106,7 @@ export async function openHouse(deployment, {
     },
     roles: { ...addresses, agent: account.address },
   });
-  report("The registry opens the fund", opened.hash);
+  done(opened);
 
   const house = new House(deployment, {
     currency,
@@ -108,8 +121,8 @@ export async function openHouse(deployment, {
     act(issuer, Operation.setOptions({ masterWeight: 0 })),
     officer && house.appointAgent(), // or else the officer does it, on their own device
   ]);
-  report("The share issuer locks its account for good", locked.hash);
-  if (appointed) report("The officer gives the agent a key that can only recommend", appointed.hash);
+  done(locked);
+  if (appointed) done(appointed);
   return house;
 }
 

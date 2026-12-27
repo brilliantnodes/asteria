@@ -7,11 +7,12 @@ import { announce, readTable, TABLE_SEATS, takeSeat } from "../lib/table.js";
 import { NAME } from "./brand.js";
 import { roleName, short } from "./format.js";
 import { Code, isLocal } from "./parts/code.jsx";
+import { Opening } from "./parts/opening.jsx";
 import { keepLooking } from "./patience.js";
 import { Scribble } from "./parts/signature.jsx";
 import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
 import { keep, keepPlace, ownFunds, placeAt } from "./session.js";
-import { connectWallet } from "./wallet.js";
+import { connectWallet, NEW_TO_VARIAL } from "./wallet.js";
 
 const LOOKS = { soon: 4_000, late: 15_000 };
 const DOES = {
@@ -29,6 +30,7 @@ export function Table({ address }) {
   const [problem, setProblem] = useState(null);
   const [unread, setUnread] = useState(null); // why the table cannot be read
   const [busy, setBusy] = useState(null); // what is going on, in words
+  const [opening, setOpening] = useState(null); // transactions of the steps that are done, while the fund opens
 
   useEffect(() => {
     let latest = true;
@@ -62,6 +64,7 @@ export function Table({ address }) {
     const person = how === "wallet" ? await connectWallet() : personWithKey(seat);
     const needsXlm = passkey ? [helper] : [helper, ...(await accountExists(person.address) ? [] : [person])];
     await Promise.all(needsXlm.map((one) => fundWithTestXlm(one.address)));
+    if (how === "wallet" && needsXlm.includes(person)) setBusy(`Sign in Varial to take the seat. ${NEW_TO_VARIAL}`);
     const salt = passkey ? newSalt() : undefined;
     const owner = passkey ? await openPasskeyAccount(deployment, passkey, helper, salt) : person;
     const mine = { seat, person: owner, helper };
@@ -71,7 +74,7 @@ export function Table({ address }) {
     setPlace({ ...mine, taken: true });
   });
 
-  const open = () => attempt("Opening the fund…", async () => {
+  const open = () => attempt("Looking who has a seat…", async () => {
     // Somebody may have sat down since the last look. The host should see who, and then decide.
     const fresh = await readTable(address);
     const { seats } = fresh;
@@ -79,11 +82,15 @@ export function Table({ address }) {
       setTable(fresh);
       throw new Error("Somebody has just sat down. Look at the seats again, and then open the fund.");
     }
+    setOpening([]);
     const house = await openHouse(deployment, {
       name: FUND_NAME,
       terms: { required_lists: PRACTICE_LISTS },
       seated: seats,
-      report: (text) => setBusy(`${text}…`),
+      report: (text, hash) => setOpening((before) => [...before, hash]),
+    }).catch((error) => {
+      setOpening(null);
+      throw error;
     });
     keep(house);
     await announce(place.host, { fund: house.fund.address, agent: house.agentKey });
@@ -119,14 +126,15 @@ export function Table({ address }) {
       {fund && seated && !busy && <p><button type="button" onClick={goToFund}>Go to the fund</button></p>}
       {fund && place?.host && ownFunds().includes(fund) && <p><a href={`#/fund/${fund}`}>The fund is open. Go there.</a></p>}
       {fund && !(place?.host && ownFunds().includes(fund)) && (!seated || problem) && <p><a href={`#/fund/${fund}`}>The fund is open. Look at it as a visitor.</a></p>}
-      {place?.host && !fund && (
+      {place?.host && !fund && !opening && (
         <>
           <button type="button" class="big" disabled={Boolean(busy)} onClick={open}>Open the fund</button>
           <p class="small">Seats that nobody took stay with you, on practice keys. So does the screening agent, which is a program. This
             browser keeps them, so come back to it if you close the page.</p>
         </>
       )}
-      {busy && <p role="status" class="writing">{busy}</p>}
+      {opening && !fund && <Opening hashes={opening} seated={table.seats} />}
+      {busy && !opening && <p role="status" class="writing">{busy}</p>}
       {problem && <p class="problem" role="alert">{problem}</p>}
     </main>
   );

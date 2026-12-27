@@ -5,6 +5,7 @@ import { contractPage } from "../lib/network.js";
 import { NAME } from "./brand.js";
 import example from "./example.json";
 import { short } from "./format.js";
+import { Opening } from "./parts/opening.jsx";
 import { OnLedger, Scribble } from "./parts/signature.jsx";
 import { setTable } from "../lib/table.js";
 import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
@@ -95,26 +96,26 @@ const Example = () => (
 
 function OpenFund() {
   const [currency, setCurrency] = useState("TUSD");
-  const [steps, setSteps] = useState(null);
+  const [hashes, setHashes] = useState(null); // of the steps that are done, while a fund opens
   const [problem, setProblem] = useState(null);
   const [inviting, setInviting] = useState(false);
   const mine = ownFunds();
   const open = async (event) => {
     event.preventDefault();
     setProblem(null);
-    setSteps([]);
+    setHashes([]);
     try {
       const house = await openHouse(deployment, {
         name: FUND_NAME,
         currency,
         terms: { required_lists: PRACTICE_LISTS },
-        report: (text, hash) => setSteps((before) => [...before, { text, hash }]),
+        report: (text, hash) => setHashes((before) => [...before, hash]),
       });
       keep(house);
       location.hash = `#/fund/${house.fund.address}`;
     } catch (error) {
       setProblem(error.message);
-      setSteps(null);
+      setHashes(null);
     }
   };
   const invite = async () => {
@@ -129,14 +130,7 @@ function OpenFund() {
       setInviting(false);
     }
   };
-  if (steps) {
-    return (
-      <div class="opening-steps" role="status">
-        <p><b>Opening your fund.</b> This takes about half a minute.</p>
-        <ol>{steps.map(({ text, hash }) => <li key={text}>{text} <OnLedger hash={hash} /></li>)}</ol>
-      </div>
-    );
-  }
+  if (hashes) return <Opening hashes={hashes} />;
   return (
     <form class="open-fund" onSubmit={open}>
       <button type="submit" class="big">Open a practice fund</button>

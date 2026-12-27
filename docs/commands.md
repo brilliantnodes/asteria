@@ -7,7 +7,7 @@
 | `npm run lists` | fetches the newest OFAC and UN lists |
 | `npm run keep-alive` | pays for the shared contracts to stay on the ledger for almost half a year more. Anybody can |
 | `npm run deploy` | puts new shared contracts on the test network and rewrites `app/deployment.json`. Needed only after Stellar resets the test network |
-| `npm run test:page` | clicks through the web page in Chrome, on the test network, lets four browsers run one fund together, replaces a lost device and reads the statements, in about eight minutes. `CHROME_PATH` names another browser |
+| `npm run test:page` | clicks through the web page in Chrome, on the test network, lets four browsers run one fund together, replaces a lost device, invests from a new wallet and reads the statements, in about eight minutes. `CHROME_PATH` names another browser |
 
 ## What the checks look at
 

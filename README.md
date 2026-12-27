@@ -196,7 +196,7 @@ npm run check-code
 
 Build first: some tests run the compiled contracts. The tests include 12,000 random calls, after
 which the fund must still hold what its books say. `npm run test:page` clicks through the whole web page in Chrome, on the
-test network, lets four browsers run one fund together, replaces a lost device and reads the statements. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
+test network, lets four browsers run one fund together, replaces a lost device, invests from a new wallet and reads the statements. GitHub builds and tests every change on a clean machine, and compares the contracts with the ledger.
 
 | Folder | What is in it |
 | --- | --- |

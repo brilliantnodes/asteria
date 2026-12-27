@@ -1,7 +1,7 @@
 // How often a page looks while it waits for others. No network, and no waiting: the clock is moved by hand.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepLooking } from "../page/patience.js";
+import { filled, keepLooking } from "../page/patience.js";
 
 const settled = () => new Promise((done) => setImmediate(done));
 
@@ -37,4 +37,12 @@ test("a page looks less often while nothing happens, and at once when somebody c
   await pass(5000);
   await show(true);
   assert.equal(looks, 5);
+});
+
+test("a progress bar always moves on, and never claims a step that is not done", () => {
+  const seen = [0, 1, 2].flatMap((done) => [0, 1, 5, 20, 600].map((seconds) => filled(done, 3, seconds)));
+  assert.equal(seen[0], 0);
+  for (const [i, now] of seen.entries()) assert.ok(i === 0 || now > seen[i - 1], `${now} after ${seen[i - 1]}`);
+  assert.ok(filled(0, 3, 600) < 1 / 3);
+  assert.equal(filled(3, 3, 0), 1);
 });

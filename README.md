@@ -21,7 +21,7 @@ It also protects the investor from the fund:
 
 <img src="docs/refused.png" width="718" alt="A payment to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
 
-**Try it:** [brilliantnodes.github.io/asteria](https://brilliantnodes.github.io/asteria/) opens a practice fund in about half a minute.
+**Try it:** [asteria.brilliantnodes.com](https://asteria.brilliantnodes.com/) opens a practice fund in about half a minute.
 **Watch it:** [a three-minute film](https://youtu.be/zzZBfiTxmTs).
 
 Everything here runs on Stellar's test network with money that is worth nothing.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount } from "../../lib/feeds.js";
-import { dollars, feedDollars, units, when } from "../format.js";
+import { cost, dollars, feedDollars, units, when } from "../format.js";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 export function Valuation({ desk, view }) {
@@ -156,7 +156,7 @@ export const NavTable = ({ nav }) => (
           <td class="n">{dollars(line.value)}</td>
         </tr>
       ))}
-      <tr><td>Management fee owed</td><td /><td class="n">{dollars(-nav.fees_due)}</td></tr>
+      <tr><td>Less the management fee owed</td><td /><td class="n">{cost(nav.fees_due)}</td></tr>
       <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
     </tbody>
   </table>

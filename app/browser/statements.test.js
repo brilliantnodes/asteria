@@ -17,6 +17,8 @@ test("a visitor's statements and the auditor's file", { timeout: 5 * MINUTE }, a
     await page.getByRole("button", { name: "Monthly and annual statements" }).click();
     await paper.locator(".proof").waitFor();
     assert.match(await wordsIn(paper), /The whole fund, all investors together/);
+    // This fund ran for less than an hour, so a year's fee came to a tenth of a cent.
+    assert.match(await wordsIn(paper), /Management fee, 1% a year under 0\.01/);
     await choose(0, { index: 1 });
     await choose(1, "2026");
     assert.match(await wordsIn(paper), /Statement, year 2026.*Money put in 800\.00.*Month by month.*December.*What happened/);

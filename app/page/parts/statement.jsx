@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   FUND, movedOutside, play, readAsked, spanAsked, statementOf,
 } from "../../lib/statements.js";
-import { change, dollars, sharePrice, short, units, utcDay, utcMoment } from "../format.js";
+import { aYear, change, cost, dollars, sharePrice, short, units, utcDay, utcMoment } from "../format.js";
 import { Code, isLocal } from "./code.jsx";
 import { sliceOf } from "./dealing.jsx";
 import { Paper } from "./papers.jsx";
@@ -122,8 +122,8 @@ function Figures({ holder, span, ledger, who, deployment }) {
       <dl>
         <div><dt>Shares, start and end</dt><dd>{units(it.opening.shares)} → {units(it.closing.shares)}</dd></div>
         {it.change !== null && <div><dt>Price of a share, start and end</dt><dd>{sharePrice(it.firstPrice)} → {sharePrice(it.lastPrice)} ({change(it.change)})</dd></div>}
-        <div><dt>{whole ? "Management fee" : "Part of the management fee"}</dt><dd>{dollars(it.fees)}</dd></div>
-        <div><dt>{whole ? "Expenses" : "Part of the expenses"}</dt><dd>{dollars(it.expenses)}</dd></div>
+        <div><dt>{whole ? "Management fee" : "Part of the management fee"}, {aYear(ledger.terms.fee_bps)}</dt><dd>{cost(it.fees)}</dd></div>
+        <div><dt>{whole ? "Expenses" : "Part of the expenses"}</dt><dd>{cost(it.expenses)}</dd></div>
       </dl>
       {span.months?.length > 0 && <ByMonth holder={holder} months={span.months} until={span.to} />}
       {it.lines.length > 0 && (

@@ -8,6 +8,10 @@ const moment = new Intl.DateTimeFormat("en-GB", {
 });
 
 export const dollars = (n) => money.format(Number(n) / 1e7);
+/** A cost of less than a cent is still a cost, so it is not shown as 0.00. */
+export const cost = (n) => (n > 0n && n < 100_000n ? "under 0.01" : dollars(n));
+/** A yearly rate, from hundredths of a percent. */
+export const aYear = (bps) => `${bps / 100}% a year`;
 /** The price of one share, with enough digits to see it move. */
 export const sharePrice = (n) => price.format(Number(n) / 1e7);
 export const units = (n) => amount.format(Number(n) / 1e7);

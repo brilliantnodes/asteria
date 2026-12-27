@@ -3,7 +3,7 @@
 import { Contract, contract, nativeToScVal, Operation, xdr } from "@stellar/stellar-sdk";
 import { approvalOf, sendApproved } from "./approval.js";
 import {
-  act, Address, ask, hash, hex, isRefusal, Keypair, node, sendAsIs, tryOut, unhex,
+  act, Address, ask, hash, hex, isRefusal, newSalt, node, sendAsIs, tryOut, unhex,
 } from "./network.js";
 
 const { Spec } = contract;
@@ -45,15 +45,15 @@ export class LiveContract {
 
   static at = async (address, codeHash) => new LiveContract(address, await interfaceOf(codeHash));
 
-  /** Puts a new contract on the network, made from code that is already there. */
-  static async create(who, codeHash, args = {}) {
+  /** Puts a new contract on the network, made from code that is already there. Its address follows from the salt. */
+  static async create(who, codeHash, args = {}, salt = newSalt()) {
     const spec = await interfaceOf(codeHash);
     const hasConstructor = spec.funcs().some((f) => textOf(f.name) === "__constructor");
     const result = await act(who, Operation.createCustomContract({
       address: new Address(who.address),
       wasmHash: unhex(codeHash),
       constructorArgs: hasConstructor ? spec.funcArgsToScVals("__constructor", args) : [],
-      salt: Keypair.random().rawPublicKey(),
+      salt,
     }));
     return new LiveContract(Address.fromScVal(result.returnValue).toString(), spec);
   }

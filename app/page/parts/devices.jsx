@@ -1,6 +1,6 @@
 // The devices that open an account which signs with a fingerprint or a face.
 import { useState } from "preact/hooks";
-import { askToJoin, letIn, removeDevice } from "../../lib/passkey.js";
+import { askToJoin, deviceNames, letIn, removeDevice } from "../../lib/passkey.js";
 import { NAME } from "../brand.js";
 import { roleName } from "../format.js";
 import { Answer } from "./signature.jsx";
@@ -11,6 +11,7 @@ export function Devices({ desk, seat }) {
   const { deployment } = desk;
   const person = desk.people[seat];
   const { passkeys } = person;
+  const names = deviceNames(passkeys);
   const [guest, setGuest] = useState(null); // a device that asked to join
   const id = `devices-${seat}`;
   const act = (task) => desk.run(id, seat, task);
@@ -39,7 +40,7 @@ export function Devices({ desk, seat }) {
       <ol class="devices">
         {passkeys.map((passkey, i) => (
           <li key={passkey.id}>
-            <span>Device {i + 1}</span>
+            <span>{names[i]}</span>
             {passkeys.length > 1 && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => remove(passkey)}>Lost, remove it</button>}
           </li>
         ))}

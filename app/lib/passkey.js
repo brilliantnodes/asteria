@@ -62,7 +62,23 @@ export async function newPasskey(name, known = []) {
   return {
     id: hex(new Uint8Array(credential.rawId)),
     key: hex(plainKey(credential.response.getPublicKey())),
+    kind: kindOf(credential),
   };
+}
+
+/** What sort of thing holds a passkey, as far as the browser tells. */
+function kindOf({ authenticatorAttachment, response }) {
+  if (authenticatorAttachment === "platform") return "This device";
+  const ways = response.getTransports?.() ?? [];
+  if (ways.includes("hybrid")) return "Phone or tablet";
+  return ways.some((way) => ["usb", "nfc", "ble"].includes(way)) ? "Security key" : "Device";
+}
+
+/** A name for each passkey of an account. Two of the same kind get a number. */
+export function deviceNames(passkeys) {
+  const kinds = passkeys.map(({ kind }) => kind ?? "Device");
+  const same = (i) => kinds.slice(0, i + 1).filter((kind) => kind === kinds[i]).length;
+  return kinds.map((kind, i) => (kinds.filter((other) => other === kind).length > 1 ? `${kind} ${same(i)}` : kind));
 }
 
 const field = (key, val) => new xdr.ScMapEntry({ key: ScVal.scvSymbol(key), val });
@@ -104,9 +120,9 @@ export const passkeyPerson = (address, passkeys, payer, approve = async (payload
   ({ name: "You", address, passkeys, payer, approve });
 
 /** Opens an account for a passkey. The payer sends the transaction, but gets no say in it. */
-export async function openPasskeyAccount(deployment, passkey, payer) {
+export async function openPasskeyAccount(deployment, passkey, payer, salt) {
   const account = await LiveContract.create(payer, deployment.code.passkeyAccount,
-    { key: unhex(passkey.key) });
+    { key: unhex(passkey.key) }, salt);
   return passkeyPerson(account.address, [passkey], payer);
 }
 

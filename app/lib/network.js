@@ -34,6 +34,17 @@ export function joined(...parts) {
   }
   return all;
 }
+
+/** A contract's address follows from who puts it on the network, and from a number of their choice. */
+export const newSalt = () => Keypair.random().rawPublicKey();
+export const addressMadeBy = (maker, salt) => StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(
+  new xdr.HashIdPreimageContractId({
+    networkId: fingerprint(NETWORK),
+    contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+      new xdr.ContractIdPreimageFromAddress({ address: new Address(maker).toScAddress(), salt }),
+    ),
+  }),
+).toXDR()));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /**

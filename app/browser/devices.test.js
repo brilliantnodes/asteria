@@ -9,7 +9,6 @@ test("a lost device does not lose the account", { timeout: 6 * MINUTE }, async (
   const { press, sign } = visitor(page);
   const addDevice = await withDevices(page);
   const answer = () => wordsIn(page.locator("section:has(#devices-investor-title) :is(.done, .problem[role=alert])"));
-  const count = () => page.locator(".devices li").count();
 
   const phone = await addDevice("internal");
   await page.getByRole("button", { name: "Open a practice fund" }).click();
@@ -26,14 +25,14 @@ test("a lost device does not lose the account", { timeout: 6 * MINUTE }, async (
   await phone(true);
   await press("Let the new device in");
   assert.match(await answer(), /each of these devices can sign alone/);
-  assert.equal(await count(), 2);
+  assert.deepEqual(await page.locator(".devices li span").allInnerTexts(), ["This device", "Security key"]);
 
   // The phone is lost, so only the security key answers.
   await phone(false);
   await key(true);
   await press("Lost, remove it");
   assert.match(await answer(), /can no longer sign/);
-  assert.equal(await count(), 1);
+  assert.deepEqual(await page.locator(".devices li span").allInnerTexts(), ["Security key"]);
   await page.reload();
   await page.locator("#screening input").fill("Quillon Vantrease");
   await sign("ask", "investor");

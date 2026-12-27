@@ -15,10 +15,11 @@ import { roleName } from "./format.js";
 import { keep, keepDevices, recall } from "./session.js";
 import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
 import { NAME } from "./brand.js";
+import { keepLooking } from "./patience.js";
 import { connectWallet } from "./wallet.js";
 
-const REFRESH_EVERY = 20_000;
-const REFRESH_SHARED = 6_000; // others are signing too
+const REFRESH = { soon: 20_000, late: 20_000 };
+const REFRESH_SHARED = { soon: 6_000, late: 20_000 }; // others are signing too
 const seconds = () => Math.floor(Date.now() / 1000);
 
 export function useDesk(address) {
@@ -80,10 +81,15 @@ export function useDesk(address) {
   }, [address]);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (!busy && !document.hidden) refresh(house).then(() => setLooks((n) => n + 1), () => {});
-    }, house?.shared ? REFRESH_SHARED : REFRESH_EVERY);
-    return () => clearInterval(timer);
+    if (busy) return undefined;
+    let before;
+    return keepLooking(async () => {
+      const { book: { steps } } = await refresh(house);
+      setLooks((n) => n + 1);
+      const news = steps !== before;
+      before = steps;
+      return news;
+    }, house?.shared ? REFRESH_SHARED : REFRESH);
   }, [busy, house, people, refresh]);
 
   useEffect(() => {

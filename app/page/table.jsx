@@ -1,18 +1,19 @@
 import { useEffect, useState } from "preact/hooks";
 import deployment from "../deployment.json";
 import { joinHouse, openHouse } from "../lib/house.js";
-import { accountExists, fundWithTestXlm, personWithKey } from "../lib/network.js";
+import { accountExists, fundWithTestXlm, newSalt, personWithKey } from "../lib/network.js";
 import { newPasskey, NO_READER, openPasskeyAccount, passkeysWork } from "../lib/passkey.js";
 import { announce, readTable, TABLE_SEATS, takeSeat } from "../lib/table.js";
 import { NAME } from "./brand.js";
 import { roleName, short } from "./format.js";
 import { Code, isLocal } from "./parts/code.jsx";
+import { keepLooking } from "./patience.js";
 import { Scribble } from "./parts/signature.jsx";
 import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
 import { keep, keepPlace, ownFunds, placeAt } from "./session.js";
 import { connectWallet } from "./wallet.js";
 
-const LOOK_EVERY = 4_000;
+const LOOKS = { soon: 4_000, late: 15_000 };
 const DOES = {
   manager: "proposes investments and payments",
   administrator: "closes the period and proposes the price",
@@ -31,14 +32,20 @@ export function Table({ address }) {
 
   useEffect(() => {
     let latest = true;
-    const look = () => readTable(address).then((seen) => {
-      if (!latest) return;
+    let before;
+    const look = async () => {
+      const seen = await readTable(address).catch((error) => { if (latest) setUnread(error.message); });
+      if (!latest || !seen) return false;
       setTable(seen);
       setUnread(null);
-    }, (error) => latest && setUnread(error.message));
+      const now = JSON.stringify(seen);
+      const news = now !== before;
+      before = now;
+      return news;
+    };
     look();
-    const timer = setInterval(look, LOOK_EVERY);
-    return () => { latest = false; clearInterval(timer); };
+    const stop = keepLooking(look, LOOKS);
+    return () => { latest = false; stop(); };
   }, [address]);
 
   const attempt = async (words, task) => {
@@ -55,11 +62,12 @@ export function Table({ address }) {
     const person = how === "wallet" ? await connectWallet() : personWithKey(seat);
     const needsXlm = passkey ? [helper] : [helper, ...(await accountExists(person.address) ? [] : [person])];
     await Promise.all(needsXlm.map((one) => fundWithTestXlm(one.address)));
-    const owner = passkey ? await openPasskeyAccount(deployment, passkey, helper) : person;
+    const salt = passkey ? newSalt() : undefined;
+    const owner = passkey ? await openPasskeyAccount(deployment, passkey, helper, salt) : person;
     const mine = { seat, person: owner, helper };
     // Kept before the ledger knows, so that a reload in between does not lose the key to the seat.
     keepPlace(address, mine);
-    await takeSeat(passkey ? helper : owner, address, seat, owner.address);
+    await takeSeat(passkey ? helper : owner, address, seat, salt);
     setPlace({ ...mine, taken: true });
   });
 

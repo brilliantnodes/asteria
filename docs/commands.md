@@ -27,11 +27,11 @@ Without an address it takes the demo fund. The web page makes the same compariso
 
 `npm run check-file -- <file>` checks an auditor's file. **File for an auditor** on a fund's page saves one. From the file alone:
 
-- whether the steps give the fund's seal, so that none is missing or changed
+- whether the steps give the seal in the file
 - whether every price follows from what the fund held, less the fee it owed
-- whether the orders, prices and payments, played again from the first step, end at the fund's shares and net assets
+- whether the orders and prices, played again from the first step, end at the fund's shares and net assets
 
-Then it reads the fund again and compares. With `--offline` it stops before that. One such file is in
+Then it reads the fund again and compares. With `--offline` it stops before that, and cannot say whether the file is genuine. One such file is in
 [`app/test/files`](../app/test/files/eight-periods.json).
 
 `npm run check-lists -- <fund>` works out the fingerprint and the tree of every list again, and compares them with what the

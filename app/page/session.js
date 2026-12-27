@@ -2,8 +2,8 @@
 // page itself. They stay in this tab's storage, so that a reload does not lose the fund,
 // and are gone when the tab closes.
 //
-// A seat at a shared table is different. Its owner may come back tomorrow, so it is kept on the
-// device until the browser's data is cleared.
+// A seat at a shared table is different, and so are the seats that its host keeps. The others
+// would be stuck without them, so they stay on the device until the browser's data is cleared.
 import deployment from "../deployment.json";
 import { LiveContract } from "../lib/contract.js";
 import { House } from "../lib/house.js";
@@ -28,7 +28,7 @@ function revived(name, { wallet, passkeys, address, secret }, helper) {
 
 export function keep(house, extra) {
   const { fund, account, rule, currency, share, people, agentKey, seated } = house;
-  sessionStorage.setItem(slot(fund.address), JSON.stringify({
+  (house.shared ? localStorage : sessionStorage).setItem(slot(fund.address), JSON.stringify({
     account: account.address,
     rule,
     currency,
@@ -42,7 +42,7 @@ export function keep(house, extra) {
 
 /** Gives back a practice fund and what was kept with it, or null for anybody else's fund. */
 export async function recall(address) {
-  const kept = JSON.parse(sessionStorage.getItem(slot(address)));
+  const kept = JSON.parse(sessionStorage.getItem(slot(address)) ?? localStorage.getItem(slot(address)));
   if (!kept) return null;
   const helper = revived("company", kept.people.company);
   const people = Object.fromEntries(
@@ -57,7 +57,7 @@ export async function recall(address) {
   return { house, log, name, report };
 }
 
-export const ownFunds = () => Object.keys(sessionStorage)
+export const ownFunds = () => [...Object.keys(sessionStorage), ...Object.keys(localStorage)]
   .filter((key) => key.startsWith("practice:"))
   .map((key) => key.slice("practice:".length));
 

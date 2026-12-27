@@ -18,13 +18,14 @@ reviewers of the code found. The five that matter most are also in the [README](
 - The agent's smart account belongs to one officer. When the officer changes, the new one needs a new agent account.
 - In the demo and in a practice fund, one computer holds all the practice keys. A fund run with other people has one key on each device.
 - Whoever sees the link to a shared table can take a free seat. The link gives away no key, and everybody sees who sits where
-  before the fund opens. The person who opens it keeps the seats that nobody took, and runs the screening agent.
+  before the fund opens. The person who opens it keeps the seats that nobody took, and runs the screening agent. Their browser and
+  the others' keep these keys until its data is cleared, so do not use a shared computer.
 - A shared fund has been tested with four browsers on one computer, one of them with a stand-in for a fingerprint reader. Real phones have not been tried yet.
 - In a shared fund the investor's name and the agent's private file go from person to person as a note to copy. How they send it is up to them.
 
 ## Screening and names
 
-- The sanctions lists are copies: OFAC of 18 December 2026 and UN of 24 December 2026. `npm run lists`
+- The sanctions lists are copies: OFAC of 18 December 2026 and UN of 27 December 2026. `npm run lists`
   fetches the newest. A third, short list of made-up names lets you see a match on the web page
   without naming a real person.
 - The agent compares letters. It holds up some people with common names, and it can miss a spelling that is very
@@ -99,13 +100,25 @@ reviewers of the code found. The five that matter most are also in the [README](
 
 ## Statements and the auditor's file
 
-- A statement counts what went through the fund: orders, prices, fees and expenses. Shares that one approved wallet sends to another directly are
-  not in it. The statement says so when the wallet holds more or fewer shares than its orders explain.
-- A redemption counts from the price that paid it, not from the day the investor collects the money. Months and years are in UTC.
-- Values between two prices use the last price. An investor's part of the fee and the expenses is worked out from the shares held when they were charged.
-- Anybody who knows the fund can read any wallet's statement, because the ledger is public. It shows the wallet, never the name.
-- The seal covers the steps, not their amounts. The amounts are checked by playing the history again, and in full only by comparing the file with the
-  ledger.
+- A statement counts what went through the fund: orders, prices, fees and expenses. Shares that one approved wallet
+  sends to another directly are not in it. The statement warns when the wallet holds more or fewer shares today than
+  its orders explain, and there is none for a wallet that handed in shares it got that way. If the same number came
+  and went, nothing shows.
+- A redemption counts from the price that paid it, not from the day the investor collects the money. Months and years
+  are in UTC.
+- Values between two prices use the last price. An investor's part of the fee and the expenses is worked out from the
+  shares held when they were charged.
+- Anybody who knows the fund can read any wallet's statement, because the ledger is public. It shows the wallet, never
+  the name.
+- The seal covers the steps, not their amounts. Playing the history again checks most of them, but not every expense,
+  nor what the fund holds of each asset. Somebody could even write a whole false file that agrees with itself. So only
+  the comparison with the ledger shows that a file is genuine, and `--offline` leaves that out.
+- Once the fund has gone on, the ledger has only its newer totals. The check then compares every step, price, order
+  and finished payment of the file, and says what it could not compare.
+- Anybody may ask to be screened, and the fund's history names them only once they are answered. The page finds such a
+  wallet through the share it accepted, or for a week through the fund's announcements. An account that is a contract
+  and has waited longer than that is not found. Then the history looks incomplete and there are no statements until
+  the agent or the officer answers.
 - They are not tax documents, and no accountant has looked at their form.
 
 ## Accounts and wallets
@@ -113,8 +126,9 @@ reviewers of the code found. The five that matter most are also in the [README](
 - An account that opens with a passkey cannot send transactions itself. On the web page the practice fund's
   management company sends them and pays the fee, and can change nothing in them.
 - If every device of a passkey account is lost, the account is lost. The web page can add up to five devices and remove a lost one, with
-  the approval of one that is left. Some password managers also copy passkeys to other devices.
+  the approval of one that is left. Phones and password managers often copy a passkey to the owner's other devices.
 - The web page remembers a passkey account in the browser that opened it. The contract would accept a second device anywhere, but the page has no way yet to
   open the account in another browser.
+- On some Windows PCs the browser offers only a phone or a security key, because Windows there cannot make the kind of key that Stellar checks.
 - The wallet button is written for Varial (formerly Freighter), and has only been tested with a stand-in. A real fingerprint reader and Circle's
   test USDC have not been tried either.

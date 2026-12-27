@@ -1,8 +1,9 @@
 // Looks at a fund from outside, for what its own contract cannot say: which code it runs, whose
 // contracts are in its terms, and whether anybody made shares that are not in its books.
 import { readFileSync } from "node:fs";
+import { readEverything } from "./lib/askers.js";
 import { LiveContract } from "./lib/contract.js";
-import { isComplete, readHistory } from "./lib/history.js";
+import { isComplete } from "./lib/history.js";
 import { assetsOf, doubtsAbout, flawsOf, lookAtShare, offersLeft } from "./lib/inspect.js";
 import { codeOf, isContract } from "./lib/network.js";
 
@@ -43,4 +44,4 @@ if (look) {
 } else {
   say(false, "the share could not be checked: Horizon is behind the ledger. Please try again in a minute");
 }
-say(isComplete(await readHistory(address, Object.values(roles)), book), `${book.steps} steps of history, none missing or changed`);
+say(isComplete(await readEverything(fund, { book, terms, people: Object.values(roles) }), book), `${book.steps} steps of history, none missing or changed`);

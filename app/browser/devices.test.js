@@ -38,5 +38,9 @@ test("a lost device does not lose the account", { timeout: 6 * MINUTE }, async (
   await page.locator("#screening input").fill("Quillon Vantrease");
   await sign("ask", "investor");
   await page.locator(".record li", { hasText: "Asked to be screened" }).waitFor();
-  assert.deepEqual(errors, []);
+
+  // Nobody has answered yet, so nobody else's step names this account. A visitor finds it all the same.
+  const visitorsPage = await open(`${new URL(page.url()).hash}/statement/fund`);
+  await visitorsPage.page.locator(".paper .proof").waitFor();
+  assert.deepEqual([...errors, ...visitorsPage.errors], []);
 });

@@ -45,15 +45,18 @@ const APPROVED = 1; // the contract's number for a wallet that the officer appro
  * shares or let wallets in before that, and none of it is in the fund's books.
  */
 export async function lookAtShare(fund, share) {
-  const [code, issuer] = scValToNative(await readRaw(share, "name")).split(":");
+  const asset = await shareOf(share);
   for (let look = 1; ; look++) {
-    const found = await lookOnce(fund, new Asset(code, issuer));
+    const found = await lookOnce(fund, asset);
     // The books can change while this looks, so a flaw only counts if it stays.
     const sound = found && found.issued === found.inBooks && flawsOf(found).length === 0;
     if (sound || look === LOOKS) return found;
     await new Promise((done) => setTimeout(done, 3000));
   }
 }
+
+/** The share as Stellar names it, from the address of its contract. */
+export const shareOf = async (share) => new Asset(...scValToNative(await readRaw(share, "name")).split(":"));
 
 /** One look, or null if Stellar's other server does not know the latest ledger yet. */
 async function lookOnce(fund, asset) {
@@ -85,7 +88,7 @@ const issuedIn = (record) => [
 ].reduce((sum, part) => sum + whole(part), 0n);
 
 /** Every account that accepts the share: whether it may hold it now, and whether it has open offers. */
-async function holdersOf(asset) {
+export async function holdersOf(asset) {
   const holders = [];
   let page = await ask(() => horizon.accounts().forAsset(asset).limit(200).call());
   while (page.records.length > 0) {

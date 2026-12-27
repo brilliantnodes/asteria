@@ -79,13 +79,13 @@ export function Screening({ desk, view }) {
   );
 }
 
-/** The person whose name is under the seal in the file, if this tab knows them. */
+/** The person whose name is under the seal in the file, if this device knows them. */
 const ownerOf = (file, person) => (person && file && person.seal === hex(file.asked_name) ? person : null);
 
 /** The same request as the people in the room see it, and as everybody else does. */
 const TwoViews = ({ person, file }) => (
   <dl class="two-views">
-    <div><dt>In this tab only</dt><dd>{person.name}</dd></div>
+    <div><dt>On this device only</dt><dd>{person.name}</dd></div>
     <div><dt>On the ledger, for everybody</dt><dd><code>{short(hex(file.asked_name))}</code></dd></div>
   </dl>
 );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { contractPage } from "../lib/network.js";
 import { SEATS } from "../lib/house.js";
-import { passkeysWork } from "../lib/passkey.js";
+import { NO_READER, passkeysWork } from "../lib/passkey.js";
 import { FUND } from "../lib/statements.js";
 import { useDesk } from "./desk.js";
 import { inSentence, roleName, short, stepName } from "./format.js";
@@ -163,7 +163,7 @@ function SeatInvestor({ desk }) {
       </p>
       <p class="small">{working
         ? "Making the account ready…"
-        : <>{given && "The practice investor is quickest. With a fingerprint, a face or a screen lock your own device signs, and a contract checks it. Everybody gets 1,000 test dollars, which are worth nothing. "}
+        : <>{given && "The practice investor is quickest. With a fingerprint, a face or a screen lock your own device signs, and a contract checks it. Everybody gets 1,000 test dollars, which are worth nothing. "}{given && passkeysWork() && `${NO_READER} `}
           Your own wallet needs <a href={WALLET_PAGE} target="_blank" rel="noreferrer">Varial</a>, which
           used to be called Freighter, set to Test Net. {!given && <>This fund takes Circle's test USDC, free at <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</>}</>}</p>
       <Answer desk={desk} id="seat" />

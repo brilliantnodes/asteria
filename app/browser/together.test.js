@@ -36,8 +36,18 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
       guest(link),
     ]);
     await (await withDevices(reviewer.page))("internal");
+    // The officer's page reloads while the seat is still on its way to the ledger.
+    const isSent = (response) => (response.request().postData() ?? "").includes('"sendTransaction"');
+    const onItsWay = officer.page.waitForResponse(isSent, { timeout: 2 * MINUTE });
+    const seated = (async () => {
+      await officer.page.locator("select").selectOption("officer");
+      await officer.page.getByRole("button", { name: "A key made on this device" }).click();
+      await onItsWay;
+      await officer.page.reload();
+      await officer.page.getByRole("heading", { name: /^You are the/ }).waitFor({ timeout: MINUTE });
+    })();
     await Promise.all([
-      sit(officer, "officer", "A key made on this device"),
+      seated,
       sit(reviewer, "reviewer", "My fingerprint or face"),
       sit(investor, "investor", "A key made on this device"),
     ]);
@@ -83,6 +93,15 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
     await turnOf(reviewer);
     await reviewer.sign("pay-1", "reviewer");
     await host.page.getByText("Earlier payments").waitFor({ timeout: MINUTE });
+  });
+
+  await t.test("the host closes the page and comes back to the same seats", async () => {
+    const [address, context] = [host.page.url(), host.page.context()];
+    await host.page.close();
+    const again = await context.newPage();
+    await again.goto(address);
+    await again.locator(".fund-head", { hasText: "the manager, the administrator and the screening agent" }).waitFor({ timeout: MINUTE });
+    await again.locator(".next").waitFor();
   });
 
   await t.test("everybody sees the refusal, and no name reached the network", async () => {

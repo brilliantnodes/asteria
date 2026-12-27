@@ -1,8 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import deployment from "../deployment.json";
 import { joinHouse, openHouse } from "../lib/house.js";
-import { fundWithTestXlm, personWithKey } from "../lib/network.js";
-import { newPasskey, openPasskeyAccount, passkeysWork } from "../lib/passkey.js";
+import { accountExists, fundWithTestXlm, personWithKey } from "../lib/network.js";
+import { newPasskey, NO_READER, openPasskeyAccount, passkeysWork } from "../lib/passkey.js";
 import { announce, readTable, TABLE_SEATS, takeSeat } from "../lib/table.js";
 import { NAME } from "./brand.js";
 import { roleName, short } from "./format.js";
@@ -26,11 +26,16 @@ export function Table({ address }) {
   const [place, setPlace] = useState(() => placeAt(address));
   const [table, setTable] = useState(null);
   const [problem, setProblem] = useState(null);
+  const [unread, setUnread] = useState(null); // why the table cannot be read
   const [busy, setBusy] = useState(null); // what is going on, in words
 
   useEffect(() => {
     let latest = true;
-    const look = () => readTable(address).then((seen) => latest && setTable(seen), () => {});
+    const look = () => readTable(address).then((seen) => {
+      if (!latest) return;
+      setTable(seen);
+      setUnread(null);
+    }, (error) => latest && setUnread(error.message));
     look();
     const timer = setInterval(look, LOOK_EVERY);
     return () => { latest = false; clearInterval(timer); };
@@ -45,22 +50,27 @@ export function Table({ address }) {
 
   const sit = (seat, how) => attempt("Making your account and taking the seat…", async () => {
     const helper = personWithKey("company");
-    const [person] = await Promise.all([
-      how === "wallet" ? connectWallet() : personWithKey(seat),
-      fundWithTestXlm(helper.address),
-    ]);
-    let owner = person;
-    if (how === "passkey") owner = await openPasskeyAccount(deployment, await newPasskey(NAME), helper);
-    else await fundWithTestXlm(person.address).catch((error) => { if (how !== "wallet") throw error; });
-    await takeSeat(how === "passkey" ? helper : owner, address, seat, owner.address);
+    // The device asks first: some browsers let it do so only right after a click.
+    const passkey = how === "passkey" && await newPasskey(NAME);
+    const person = how === "wallet" ? await connectWallet() : personWithKey(seat);
+    const needsXlm = passkey ? [helper] : [helper, ...(await accountExists(person.address) ? [] : [person])];
+    await Promise.all(needsXlm.map((one) => fundWithTestXlm(one.address)));
+    const owner = passkey ? await openPasskeyAccount(deployment, passkey, helper) : person;
     const mine = { seat, person: owner, helper };
+    // Kept before the ledger knows, so that a reload in between does not lose the key to the seat.
     keepPlace(address, mine);
-    setPlace(mine);
+    await takeSeat(passkey ? helper : owner, address, seat, owner.address);
+    setPlace({ ...mine, taken: true });
   });
 
   const open = () => attempt("Opening the fund…", async () => {
-    // Somebody may have sat down since the last look.
-    const { seats } = await readTable(address);
+    // Somebody may have sat down since the last look. The host should see who, and then decide.
+    const fresh = await readTable(address);
+    const { seats } = fresh;
+    if (JSON.stringify(seats) !== JSON.stringify(table.seats)) {
+      setTable(fresh);
+      throw new Error("Somebody has just sat down. Look at the seats again, and then open the fund.");
+    }
     const house = await openHouse(deployment, {
       name: FUND_NAME,
       terms: { required_lists: PRACTICE_LISTS },
@@ -73,19 +83,20 @@ export function Table({ address }) {
   });
 
   // Somebody else may have been faster by a second. The ledger says who came first.
-  const lost = place?.seat && table?.seats[place.seat] && table.seats[place.seat] !== place.person.address;
+  const holder = place?.seat && table?.seats[place.seat];
+  const lost = holder && holder !== place.person.address;
+  const seated = place?.seat && !lost && (place.taken || holder);
   const fund = table?.fund;
+  const goToFund = () => attempt("The fund is open. Going there…", async () => {
+    const { seat, person, helper } = place;
+    if (!ownFunds().includes(fund)) keep(await joinHouse(deployment, { address: fund, seat, person, helper, agentKey: table.agent, seated: table.seats }));
+    location.hash = `#/fund/${fund}`;
+  });
   useEffect(() => {
-    if (!fund || !place?.seat || lost || busy) return;
-    attempt("The fund is open. Going there…", async () => {
-      const { seat, person, helper } = place;
-      if (!ownFunds().includes(fund)) keep(await joinHouse(deployment, { address: fund, seat, person, helper, agentKey: table.agent, seated: table.seats }));
-      location.hash = `#/fund/${fund}`;
-    });
-  }, [fund, place, lost]);
+    if (fund && seated && !busy) goToFund();
+  }, [fund, Boolean(seated)]);
 
-  if (!table) return <main class="message"><p role="status">Reading the table from the ledger…</p></main>;
-  const seated = place?.seat && !lost;
+  if (!table) return <main class="message"><p role="status">{unread ?? "Reading the table from the ledger…"}</p>{unread && <p><a href="#/">Back to the start</a></p>}</main>;
   return (
     <main class="table-page">
       <h1>{place?.host ? "Ask others to take a seat" : seated ? `You are ${inside(place.seat)}` : "Take a seat"}</h1>
@@ -97,11 +108,14 @@ export function Table({ address }) {
       {lost && !fund && <p class="problem">Somebody else took that seat a moment before you. Please choose another one.</p>}
       <Seats table={table} place={seated ? place : null} />
       {!place?.host && !seated && !fund && <Choose taken={table.seats} busy={Boolean(busy)} sit={sit} />}
-      {fund && !seated && <p><a href={`#/fund/${fund}`}>The fund is open. Look at it as a visitor.</a></p>}
+      {fund && seated && !busy && <p><button type="button" onClick={goToFund}>Go to the fund</button></p>}
+      {fund && place?.host && ownFunds().includes(fund) && <p><a href={`#/fund/${fund}`}>The fund is open. Go there.</a></p>}
+      {fund && !(place?.host && ownFunds().includes(fund)) && (!seated || problem) && <p><a href={`#/fund/${fund}`}>The fund is open. Look at it as a visitor.</a></p>}
       {place?.host && !fund && (
         <>
           <button type="button" class="big" disabled={Boolean(busy)} onClick={open}>Open the fund</button>
-          <p class="small">Seats that nobody took stay with you, on practice keys. So does the screening agent, which is a program.</p>
+          <p class="small">Seats that nobody took stay with you, on practice keys. So does the screening agent, which is a program. This
+            browser keeps them, so come back to it if you close the page.</p>
         </>
       )}
       {busy && <p role="status" class="writing">{busy}</p>}
@@ -144,7 +158,7 @@ function Invite({ address }) {
         <p><code>{link}</code></p>
         <button type="button" class="quiet" onClick={copy}>{copied ? "Copied" : "Copy the link"}</button>
         {isLocal() && <p class="small">This page runs on your own computer, so the
-          link works only here: open it in other windows. Online it works anywhere.</p>}
+          link works only here. Open it in another browser or in a private window: each of them can take one seat. Online it works anywhere.</p>}
       </div>
     </div>
   );
@@ -168,6 +182,7 @@ function Choose({ taken, busy, sit }) {
         <button type="button" class={passkeysWork() ? "quiet" : ""} disabled={busy} onClick={() => sit(seat, "key")}>A key made on this device</button>
         <button type="button" class="quiet" disabled={busy} onClick={() => sit(seat, "wallet")}>My Varial wallet</button>
       </p>
+      {passkeysWork() && <p class="small">{NO_READER}</p>}
     </div>
   );
 }

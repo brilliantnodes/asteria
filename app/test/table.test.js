@@ -25,6 +25,14 @@ test("anything else is no claim", () => {
   assert.equal(claimIn(sent(paid(table), note("seat:reviewer", "somebody")), table), null);
 });
 
+test("nobody can seat somebody else, but a helper sends for an account that is a contract", () => {
+  const account = "CDO475AQOYYV2FBZYFUCTZ6ATWSAX5PKFX6YNNWSQG4CWBAK7TKZS7L3";
+  assert.equal(claimIn(sent(paid(table), note("seat:reviewer", ben)), table), null);
+  assert.deepEqual(claimIn(sent(paid(table), note("seat:reviewer", account)), table), { seat: "reviewer", address: account });
+  const misspelt = `${ada.slice(0, -1)}${ada.endsWith("A") ? "B" : "A"}`;
+  assert.equal(claimIn(sent(paid(table), note("seat:reviewer", misspelt)), table), null);
+});
+
 test("the first one has the seat, and nobody sits on two", () => {
   assert.deepEqual(seatsIn([
     null,

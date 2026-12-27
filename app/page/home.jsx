@@ -148,8 +148,8 @@ function OpenFund() {
         </select>
         {currency === "USDC" && <small>You need the Varial wallet, and dollars from <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">faucet.circle.com</a>.</small>}
       </label>
-      <p class="small">No wallet or sign-up needed. The practice keys are made in this tab and gone when you close it.</p>
-      {mine.length > 0 && <p class="small">Opened in this tab: {mine.map((fund) => <a key={fund} href={`#/fund/${fund}`}>{short(fund)}</a>)}</p>}
+      <p class="small">No wallet or sign-up needed. The practice keys are made in this tab and gone when you close it. A fund with other people stays on this device.</p>
+      {mine.length > 0 && <p class="small">Your funds here: {mine.map((fund) => <a key={fund} href={`#/fund/${fund}`}>{short(fund)}</a>)}</p>}
       {problem && <p class="problem" role="alert">{problem}</p>}
     </form>
   );

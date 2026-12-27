@@ -4,7 +4,8 @@
 // fund's life is played again here, step by step and with the contract's own rounding, and
 // everybody's holding is written down after each step. At the end the totals must be the
 // contract's own. If they are not, there is no statement.
-import { UNIT } from "./network.js";
+import { readFund } from "./snapshot.js";
+import { isAddress, UNIT } from "./network.js";
 
 const FEED_UNIT = 10n ** 14n;
 
@@ -16,8 +17,26 @@ const part = (amount, bps) => (amount * BigInt(bps)) / 10_000n;
 const smaller = (a, b) => (a < b ? a : b);
 const larger = (a, b) => (a > b ? a : b);
 
-/** Reads what a statement needs and the page does not show anyway: every price, payment and order. */
-export async function readLedger(fund, { book, terms, steps }) {
+/**
+ * Reads all of a fund, for statements and for the auditor's file. It takes a moment, and if the
+ * fund goes on meanwhile, the pieces do not fit together. Then it reads again.
+ */
+export async function readLedger(fund, investor) {
+  for (let look = 1; look <= 4; look++) {
+    const seen = await readFund(fund, investor);
+    if (!seen.sealMatches && seen.steps.length <= seen.book.steps) {
+      throw new Error("Not every step of the fund's history was found.");
+    }
+    if (!seen.sealMatches) continue;
+    const ledger = await readRest(fund, seen);
+    const { book } = await fund.read("factsheet");
+    if (book.steps === seen.book.steps) return ledger;
+  }
+  throw new Error("The fund is busy at the moment. Please try again in a minute.");
+}
+
+/** Every price, payment and order, and what each investor's wallet holds today. */
+async function readRest(fund, { book, terms, steps }) {
   const asked = steps.filter(({ what }) => what === "subscribed" || what === "redemption_asked");
   const wallets = [...new Set(asked.map(({ wallet }) => wallet))];
   const [navs, payments, notes, balances] = await Promise.all([
@@ -35,6 +54,7 @@ export function play({ book, terms, steps, navs, payments, notes }) {
   const orders = new Map(notes.map((note) => [`${note.investor} ${note.number}`, note]));
   const accounts = new Map([[FUND, newAccount()]]);
   const periods = new Map();
+  let placed = 0;
   const fund = { shares: 0n, worth: 0n, price: terms.first_price, queueFrom: 1, takenSinceProposal: { cash: 0n, shares: 0n } };
   const account = (who) => {
     if (!accounts.has(who)) accounts.set(who, newAccount());
@@ -44,6 +64,7 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     if (!periods.has(number)) periods.set(number, { orders: [], subscribed: 0n, redeeming: 0n, redeemed: 0n, paid: 0n });
     return periods.get(number);
   };
+  const wait = (who, at, money) => [who, FUND].forEach((one) => account(one).waits.push({ at, money }));
   const investors = () => [...accounts].filter(([who]) => who !== FUND).map(([, held]) => held);
   const writeDown = (at) => {
     investors().forEach((held) => held.points.push({
@@ -56,21 +77,28 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     account(who).shares += line.shares;
   };
 
-  const ordered = ({ wallet, number }) => {
+  const ordered = ({ at, wallet, number }) => {
     const note = orders.get(`${wallet} ${number}`);
+    placed += 1;
     const its = period(note.order.period);
     its.orders.push(note);
     account(wallet);
     if (note.order.kind === REDEEM) its.redeeming += note.order.amount;
-    else its.subscribed += note.order.amount;
+    else {
+      its.subscribed += note.order.amount;
+      wait(wallet, at, note.order.amount);
+    }
   };
 
-  const takenBack = ({ wallet, number }) => {
+  const takenBack = ({ at, wallet, number }) => {
     const note = orders.get(`${wallet} ${number}`);
     const its = period(note.order.period);
     its.orders = its.orders.filter((other) => other !== note);
     if (note.order.kind === REDEEM) its.redeeming -= note.order.amount;
-    else its.subscribed -= note.order.amount;
+    else {
+      its.subscribed -= note.order.amount;
+      wait(wallet, at, -note.order.amount);
+    }
   };
 
   const leftInKind = ({ at, wallet, number }) => {
@@ -117,8 +145,12 @@ export function play({ book, terms, steps, navs, payments, notes }) {
         : (its.subscribed * UNIT) / terms.first_price;
       cash += its.subscribed;
       fund.worth += its.subscribed;
-      its.orders.filter(({ order }) => order.kind !== REDEEM).forEach(({ investor, number: order, order: { amount }, due }) =>
-        move(investor, { at, what: "bought", number: order, period: number, shares: due, money: amount, price: nav.share_price }));
+      const buyers = its.orders.filter(({ order }) => order.kind !== REDEEM);
+      if (!fairlyShared(issued, its.subscribed, buyers)) throw disagreement();
+      buyers.forEach(({ investor, number: order, order: { amount }, due }) => {
+        move(investor, { at, what: "bought", number: order, period: number, shares: due, money: amount, price: nav.share_price });
+        wait(investor, at, -amount);
+      });
       move(FUND, { at, what: "bought", number: 0, period: number, shares: issued, money: its.subscribed, price: nav.share_price });
     }
 
@@ -182,11 +214,12 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     payment_made: spent,
   };
   for (const step of steps) plays[step.what]?.({ ...step, at: Number(step.at) });
+  if (placed !== notes.length || orders.size !== notes.length) throw disagreement();
   check(book, fund, periods);
   return accounts;
 }
 
-const newAccount = () => ({ shares: 0n, points: [], lines: [], costs: [] });
+const newAccount = () => ({ shares: 0n, points: [], lines: [], costs: [], waits: [] });
 
 /** The totals must be the contract's, and each redemption must have earned what its note says. */
 function check(book, fund, periods) {
@@ -195,6 +228,14 @@ function check(book, fund, periods) {
       order.kind !== REDEEM || due === (its.paid * order.amount) / its.redeeming));
   if (!same) throw disagreement();
 }
+
+/** Each buyer's shares, by the money they put in. The last one to collect also gets what rounding left. */
+const fairlyShared = (issued, subscribed, buyers) =>
+  buyers.reduce((all, { due }) => all + due, 0n) <= issued
+  && buyers.every(({ order, due }) => {
+    const least = (issued * order.amount) / subscribed;
+    return due >= least && due <= least + BigInt(buyers.length);
+  });
 
 const disagreement = () =>
   new Error("The figures worked out here do not agree with the contract, so there is no statement.");
@@ -210,19 +251,15 @@ const addsUp = ({ cash, lines, fees_due: owed, nav, shares, share_price: price }
  * two approved wallets can send shares to each other, and the fund's history does not see it.
  */
 export function movedOutside({ book, notes, balances }, who, account) {
+  const least = 100n; // a hundred-thousandth of a share: less than that is only rounding
   const elsewhere = notes.filter(({ investor, order }) => investor === who && order.status === 0)
     .map((note) => {
       if (note.order.kind === REDEEM) return note.still_waiting; // with the fund, not yet paid
       return note.order.period <= book.priced ? note.to_collect : 0n;
     });
-  return balances[who] - account.shares + elsewhere.reduce((all, shares) => all + shares, 0n);
+  const outside = balances[who] - account.shares + elsewhere.reduce((all, shares) => all + shares, 0n);
+  return outside < least && outside > -least ? 0n : outside;
 }
-
-/** Dollars that wait for a price. They are not in the fund yet, so no statement counts them. */
-export const waitingMoney = ({ book, notes }, who) => notes
-  .filter(({ investor, order }) => (who === FUND || investor === who)
-    && order.kind !== REDEEM && order.status === 0 && order.period > book.priced)
-  .reduce((all, { order }) => all + order.amount, 0n);
 
 const sum = (lines) => lines.reduce((total, { money }) => total + money, 0n);
 const NOTHING = { shares: 0n, price: 0n, value: 0n };
@@ -240,6 +277,8 @@ export function statementOf(account, { from, to }) {
   const last = closing.shares > 0n ? closing.price : lines.at(-1)?.price;
   return {
     opening, closing, lines, paidIn, paidOut,
+    // Dollars that waited for a price at the end. They were not in the fund yet, so nothing counts them.
+    waiting: sum(account.waits.filter(({ at }) => at < to)),
     gain: closing.value - opening.value - paidIn + paidOut,
     fees: sum(costs.filter(({ what }) => what === "fee")),
     expenses: sum(costs.filter(({ what }) => what === "expense")),
@@ -278,4 +317,33 @@ export function spansOf({ steps, navs }, now) {
     i > 0 ? Number(navs[i - 1].approved_at) + 1 : Number(steps[0].at), Number(nav.approved_at) + 1,
   ));
   return { months: months.reverse(), years: years.reverse(), periods: periods.reverse() };
+}
+
+/**
+ * Reads what a link says after "/statement/": whose statement, and perhaps which one and up to when,
+ * as in "G…/2026-12@1798219999". Null if it cannot be the link of a statement.
+ */
+export function readAsked(asked) {
+  const [, who, , id, until] = /^(fund|[GC][A-Z2-7]{55})(\/(\d{4}(?:-\d{2})?|period-\d{1,6})(?:@(\d{1,11}))?)?$/.exec(asked) ?? [];
+  if (!who || (who !== FUND && !isAddress(who))) return null;
+  return { who, id, until: until ? Number(until) : undefined };
+}
+
+const CLOCKS_DIFFER = 600; // seconds by which another computer's clock may be ahead
+
+/**
+ * The span that a link asks for, among all there are. Null if the fund has no such span: a made-up
+ * time could put the end before the beginning, and a paper would show gains that nobody made.
+ */
+export function spanAsked(ledger, { id, until }, readAt) {
+  const opened = Number(ledger.steps[0].at);
+  if (until !== undefined && (until < opened || until > readAt + CLOCKS_DIFFER)) return null;
+  const end = until ?? readAt;
+  const spans = spansOf(ledger, end);
+  const all = [...spans.months, ...spans.years, ...spans.periods];
+  const chosen = id ? all.find((span) => span.id === id) : all[0];
+  // A period has a price or it has none, so its link never carries a time.
+  if (!chosen || (until !== undefined && chosen.id.startsWith("period"))) return null;
+  // The month or year that is still running goes up to that moment.
+  return { spans, end, chosen, span: { ...chosen, to: Math.min(chosen.to, end + 1) } };
 }

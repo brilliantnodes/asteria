@@ -36,6 +36,16 @@ test("a visitor's statements and the auditor's file", { timeout: 5 * MINUTE }, a
     assert.deepEqual(again.errors, []);
   });
 
+  await t.test("a changed link shows no figures", async () => {
+    const who = new URL(page.url()).hash.split("/")[2];
+    const { page: other } = await open(`#/fund/${who}/statement/fund/period-8@1798146300`);
+    const refused = other.locator(".paper", { hasText: "This link names no statement of this fund" });
+    await refused.waitFor();
+    assert.equal(await refused.locator("dl").count(), 0);
+    await refused.getByRole("button", { name: "Show the fund's newest statement" }).click();
+    await other.locator(".paper .proof").waitFor();
+  });
+
   await t.test("the auditor's file holds everything", async () => {
     await paper.getByRole("button", { name: "Close" }).click();
     const saving = page.waitForEvent("download");

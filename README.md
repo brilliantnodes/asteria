@@ -15,11 +15,14 @@ It also protects the investor from the fund:
   neither the OFAC nor the UN sanctions list. The contract checks the proof and never learns the name.
 - **No wallet needed.** The investor's phone or computer makes a secret key and keeps it. A fingerprint, a face or a
   screen lock tells the device to sign with it, and a contract checks the signature. The fingerprint itself never
-  leaves the device. A second device can be added, so that a lost phone does not lose the account.
-- **Statements that anyone can check.** Monthly and annual statements are worked out from the ledger and must agree with
+  leaves the device. A second device can be added, so that losing one does not lose the account.
+- **Statements that prove themselves.** Monthly and annual statements are worked out from the ledger and must agree with
   the contract to the last digit. A code on each one opens it again, worked out afresh.
 
 <img src="docs/refused.png" width="718" alt="A payment to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
+
+**Try it:** [brilliantnodes.github.io/asteria](https://brilliantnodes.github.io/asteria/) opens a practice fund in about half a minute.
+**Watch it:** [a three-minute film](https://youtu.be/zzZBfiTxmTs).
 
 Everything here runs on Stellar's test network with money that is worth nothing.
 
@@ -65,7 +68,7 @@ and it is refused. The investor can be a person made up by the page, your own fi
 
 **Run one with other people** does the same with real people. You get a link and a code to scan. Each person takes a seat on their own
 phone or computer, and signs there with a fingerprint, a wallet or a key made on that device. No server stands in between: the people
-find each other, and the fund, through the ledger. (While the page runs on your own computer, the link works only there, in other windows.)
+find each other, and the fund, through the ledger. (While the page runs on your own computer, the link works only there, in another browser or a private window.)
 
 ## How it works
 
@@ -130,22 +133,22 @@ minutes, so that nobody has to wait. A real fund would set months.
 
 ## Check it on the ledger
 
-A complete demo run is in [`CDO475AQOYYV2FBZYFUCTZ6ATWSAX5PKFX6YNNWSQG4CWBAK7TKZS7L3`](https://stellar.expert/explorer/testnet/contract/CDO475AQOYYV2FBZYFUCTZ6ATWSAX5PKFX6YNNWSQG4CWBAK7TKZS7L3). Its main moments:
+A complete demo run is in [`CDPYSTSYFCLPHVXLNSLFAZAAPM3YOWWVRZMC632VMNKZHJZREE7ZCTFX`](https://stellar.expert/explorer/testnet/contract/CDPYSTSYFCLPHVXLNSLFAZAAPM3YOWWVRZMC632VMNKZHJZREE7ZCTFX). Its main moments:
 
 | What happened | Transaction |
 | --- | --- |
-| The registry opens the fund | [`efb06e06…`](https://stellar.expert/explorer/testnet/tx/efb06e06c9046bbe05ee6e3c26ee0ce52730c5a944c463f15dac0af3b92b4e0b) |
-| Ada asks to be screened, and the ledger gets a seal instead of the name | [`b2c635b7…`](https://stellar.expert/explorer/testnet/tx/b2c635b7aa8b41b4ed66fdb84d0674282ef61acd692bd300d9773cecb62925f1) |
-| **Refused:** the agent's key tries to approve an investor | [`58079e0a…`](https://stellar.expert/explorer/testnet/tx/58079e0ad8a3b9b73416a43684c1b9423047534613bb4aafc164c8847300ae22) |
-| **Refused:** a made-up proof for an investor | [`49cc411f…`](https://stellar.expert/explorer/testnet/tx/49cc411f6fe0c98b70aea19536708182c410854659afb99e01b471e47cf3ac02) |
-| Ada proves that the sealed name is on neither list | [`eb4c44c7…`](https://stellar.expert/explorer/testnet/tx/eb4c44c7ccf1eab31a5edfe49f620f145e1f8203628bc01cfb15c1a7fe6af61a) |
-| **Refused by Stellar itself:** shares sent to a stranger | [`2100c981…`](https://stellar.expert/explorer/testnet/tx/2100c98147793ccb11d4be26b0ed203133188e1cdee63fc67313377abc990fc8) |
-| The manager proposes to buy gold | [`38d687ce…`](https://stellar.expert/explorer/testnet/tx/38d687ceb25bc9e650ad42ebe504ad769821e8bf9cd9832fc30c0eba14382fb0) |
-| **Refused:** the manager countersigns their own payment | [`1b656bb6…`](https://stellar.expert/explorer/testnet/tx/1b656bb6385c941fae9c30241d58abedfd7eac7512ed39e922e57eb1337eb3e4) |
-| The reviewer countersigns, and the gold arrives | [`e6d14172…`](https://stellar.expert/explorer/testnet/tx/e6d14172c2361b1f4461fa3468bc2416bdbf41532882f19c75367d95b83564c4) |
-| **Refused:** a gold price 5% away from Reflector | [`b6d64174…`](https://stellar.expert/explorer/testnet/tx/b6d64174633f6e484d9f53417a442b36b3fa5fc51fe376ace7d7d91775d32cda) |
-| The reviewer approves the price of period 2 | [`746fec6c…`](https://stellar.expert/explorer/testnet/tx/746fec6cc4939b7265e281b5b2ef195fa928221e5790b84c638390d7a44bb809) |
-| **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`7741d5d4…`](https://stellar.expert/explorer/testnet/tx/7741d5d418b3ef64974c54efd7a2c9155e274efec761955ea0d35519d495d471) |
+| The registry opens the fund | [`fda68cee…`](https://stellar.expert/explorer/testnet/tx/fda68cee0dd2bb72f459b065da9786b11057a3b493f52f66ff6e2e6bce4e0048) |
+| Ada asks to be screened, and the ledger gets a seal instead of the name | [`12e8df95…`](https://stellar.expert/explorer/testnet/tx/12e8df9587ac4b9ded8a90350d9888313995cfba152907678287613a335d131d) |
+| **Refused:** the agent's key tries to approve an investor | [`d8189422…`](https://stellar.expert/explorer/testnet/tx/d8189422e2e5b922b657969f7016ae946a27730c22327192a69b34166e14460b) |
+| **Refused:** a made-up proof for an investor | [`c986ed7a…`](https://stellar.expert/explorer/testnet/tx/c986ed7a73d271ece56806a4843fea1458a5b73205b2a87be1d0a9755843f9df) |
+| Ada proves that the sealed name is on neither list | [`f06e265a…`](https://stellar.expert/explorer/testnet/tx/f06e265a987f0b0d660d37115f568f1e7c1bdcf1def18a2855c53eb1cba289b8) |
+| **Refused by Stellar itself:** shares sent to a stranger | [`370cd74a…`](https://stellar.expert/explorer/testnet/tx/370cd74a4c083bf771c822db9b68ab864391304f2e3d9f057eab1032c8da122f) |
+| The manager proposes to buy gold | [`a228fcbf…`](https://stellar.expert/explorer/testnet/tx/a228fcbffcd49f44a3ff233b6eaf0dd443d98a7fe44baebaba9d9dcdc8ad9fad) |
+| **Refused:** the manager countersigns their own payment | [`05d0e2ee…`](https://stellar.expert/explorer/testnet/tx/05d0e2eef448aee7a0691f58d2c7018b8b5a230702a1671e0ba35c172d38dfd2) |
+| The reviewer countersigns, and the gold arrives | [`6072998c…`](https://stellar.expert/explorer/testnet/tx/6072998ca190b02e2fd00f7d8b9f99357c941475990b00b9be7b43bb705b2b7a) |
+| **Refused:** a gold price 5% away from Reflector | [`11fd8f80…`](https://stellar.expert/explorer/testnet/tx/11fd8f805140b84675b608fb66953be20377087e82f8e8f30d3b1c643f815ca8) |
+| The reviewer approves the price of period 2 | [`8e0db708…`](https://stellar.expert/explorer/testnet/tx/8e0db708410fef1985c664720c48c06c6ac186bffa1c62b968772178c96922a8) |
+| **The way out:** Ada signs alone and gets a slice of the dollars, gold and euro | [`2558031c…`](https://stellar.expert/explorer/testnet/tx/2558031caab9b2a86537ba8e61b0d1fe60864a85b5079c60e1552035d2636188) |
 
 A second fund, [`CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH`](https://stellar.expert/explorer/testnet/contract/CBNSO4SPK5NROWEO6RNTCU6SB4XW77OBYRLPQDYNUSPQT4L3Q7MXMUYH),
 has been through eight periods with three investors, and one of them left with a slice of everything:
@@ -173,7 +176,7 @@ All shared addresses and code hashes are in [`app/deployment.json`](app/deployme
 | --- | --- |
 | `npm run check-code` | your own build of all eight contracts, and the key of the proofs, against the ledger |
 | `npm run check-fund -- <fund>` | from outside: the terms, the money, the shares and who may hold them, and the history |
-| `npm run check-file -- <file>` | an auditor's file, saved from the web page: its history, its sums, and that the ledger says the same |
+| `npm run check-file -- <file>` | an auditor's file, saved from the web page: its history and its sums, and then whether the ledger says the same |
 | `npm run check-lists -- <fund>` | the sanctions lists that the agent posted, against the official copies in this repository |
 
 ## Build and test

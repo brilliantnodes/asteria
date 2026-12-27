@@ -35,7 +35,7 @@ export function Devices({ desk, seat }) {
   return (
     <section class="sheet" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Your devices</h2>
-      <p class="about">The {roleName(seat).toLowerCase()}'s account opens with a fingerprint, a face or a screen lock. The key never leaves the device.</p>
+      <p class="about">The {roleName(seat).toLowerCase()}'s account opens with a fingerprint, a face or a screen lock. This page never sees the key.</p>
       <ol class="devices">
         {passkeys.map((passkey, i) => (
           <li key={passkey.id}>

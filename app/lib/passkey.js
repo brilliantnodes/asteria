@@ -32,8 +32,12 @@ export const plainKey = (wrapped) => new Uint8Array(wrapped).slice(-65);
 
 export const passkeysWork = () => Boolean(globalThis.PublicKeyCredential && navigator.credentials);
 
+/** Windows can keep a passkey of the kind that Stellar checks on many PCs, but not on all of them. */
+export const NO_READER = "Some Windows PCs offer only a phone or a security key here. Then scan the code with your phone, or take one of the other choices.";
+
 const SAID = {
   NotAllowedError: "The device did not confirm it was you, or you closed its window. Nothing was signed.",
+  NotSupportedError: "This device cannot make the kind of key that Stellar checks. Use your phone, or take one of the other choices.",
   InvalidStateError: "This device already opens the account. Choose another phone, tablet or security key.",
 };
 const said = (error) => (SAID[error.name] ? new Error(SAID[error.name]) : error);

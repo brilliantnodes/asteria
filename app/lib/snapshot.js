@@ -1,5 +1,6 @@
 // Everything the page shows about a fund, read from the ledger in one go.
-import { isComplete, readHistory } from "./history.js";
+import { readEverything } from "./askers.js";
+import { isComplete } from "./history.js";
 
 const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 
@@ -18,7 +19,7 @@ export async function readFund(fund, investor, lastAsked = false) {
       .map((period) => fund.read("nav_record", { period }))),
     Promise.all(range(Math.max(1, book.payments - 9), book.payments)
       .map(async (number) => ({ number, ...await fund.read("payment", { number }) }))),
-    readHistory(fund.address, [...Object.values(roles), ...(investor ? [investor] : [])]),
+    readEverything(fund, { book, terms, people: [...Object.values(roles), ...(investor ? [investor] : [])] }),
   ]);
   const asked = lastAsked ? steps.findLast(({ what }) => what === "screening_asked") : undefined;
   const applicant = investor ?? asked?.wallet;

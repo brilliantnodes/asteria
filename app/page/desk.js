@@ -9,7 +9,7 @@ import {
 import { auditFile } from "../lib/audit.js";
 import { assetsOf, doubtsAbout, lookAtShare } from "../lib/inspect.js";
 import { readFund } from "../lib/snapshot.js";
-import { readLedger } from "../lib/statements.js";
+import { play, readLedger } from "../lib/statements.js";
 import { readTransactions } from "../lib/transactions.js";
 import { roleName } from "./format.js";
 import { keep, keepDevices, recall } from "./session.js";
@@ -31,7 +31,7 @@ export function useDesk(address) {
   const [answers, setAnswers] = useState({});
   const [log, setLog] = useState([]);
   const [report, setReport] = useState(null);
-  // The investor's name and secret number. Only this tab has them: the ledger has a seal.
+  // The investor's name and secret number. Only this device has them: the ledger has a seal.
   const [name, setName] = useState(null);
   const [agentOff, setAgentOff] = useState(false);
   const [counted, setCounted] = useState(null); // the share, as Stellar has it
@@ -51,7 +51,7 @@ export function useDesk(address) {
     }
     // The agent account remembers whether the officer let the agent in, or switched it off.
     const [seen, appointment] = await Promise.all([
-      readFund(contract.current, house?.people.investor?.address ?? house?.seated.investor, Boolean(house)),
+      readFund(contract.current, house?.people.investor?.address ?? house?.seated.investor, Boolean(house?.shared)),
       house?.account.read("appointment", { fund: address }),
     ]);
     if (house) setAgentOff(!appointment);
@@ -165,11 +165,14 @@ export function useDesk(address) {
     return { text: "The investor's seat is taken." };
   });
 
+  const readWhole = () => readLedger(contract.current, view.applicant);
+
   /** Everything the ledger keeps about the fund, as one file to save. */
   const saveAuditFile = () => run("audit", "visitor", async () => {
-    if (!view.sealMatches) throw new Error("Not every step of the fund's history was found, so there is no file.");
+    const ledger = await readWhole();
+    play(ledger); // a file that would fail its own check is never saved
     const about = { fund: address, name: view.sheet.name, code: deployment.code.fund };
-    const text = auditFile(about, await readLedger(contract.current, view), seconds());
+    const text = auditFile(about, ledger, seconds());
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     link.download = `${view.sheet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-audit.json`;
@@ -189,7 +192,7 @@ export function useDesk(address) {
     address, deployment, house, view, problem, people, money, busy, answers, log, report, name,
     lists: (view?.steps ?? []).filter(({ what }) => what === "list_posted").map(({ number }) => number),
     applicant: view?.applicant, agentOff, counted, sent, file: view?.file, statement: view?.statement,
-    readLedger: () => readLedger(contract.current, view),
+    readLedger: readWhole,
     run, seatInvestor, saveAuditFile, changeDevices, setReport, setName, setAgentOff,
   };
 }

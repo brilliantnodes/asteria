@@ -18,6 +18,7 @@ export const contractPage = (id) => `${EXPLORER}/contract/${id}`;
 /** One whole token, share or dollar. Every amount has seven decimals. */
 export const UNIT = 10_000_000n;
 export const isContract = (text) => StrKey.isValidContract(text);
+export const isAddress = (text) => isContract(text) || StrKey.isValidEd25519PublicKey(text);
 export const idOf = (asset) => asset.contractId(NETWORK);
 export const fingerprint = (text) => hash(new TextEncoder().encode(text));
 export const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -131,7 +132,10 @@ async function send(who, transaction, alsoSigning = []) {
     sent = await ask(() => node.sendTransaction(signed));
   }
   if (sent.status === "ERROR") {
-    throw new Error(`Stellar would not take the transaction: ${sent.errorResult?.toXDR("base64")}`);
+    const why = sent.errorResult?.result.type;
+    throw new Error(why === "txTooLate"
+      ? "The signature came too late: a transaction is good for two minutes. Please try again."
+      : `Stellar would not take the transaction: ${why ?? "it gave no reason"}.`);
   }
   // Giving up any sooner would invite a second try while the first can still go through.
   const giveUpAt = Date.now() + (VALID_FOR + 15) * 1000;

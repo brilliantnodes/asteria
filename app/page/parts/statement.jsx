@@ -1,53 +1,52 @@
 // A statement for a month, a year or a dealing period, worked out from the ledger when it is
 // opened. Its code opens the same statement again, so whoever holds the paper can check it.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import {
-  FUND, movedOutside, play, spansOf, statementOf, waitingMoney,
+  FUND, movedOutside, play, readAsked, spanAsked, statementOf,
 } from "../../lib/statements.js";
 import { change, dollars, sharePrice, short, units, utcDay, utcMoment } from "../format.js";
 import { Code, isLocal } from "./code.jsx";
 import { sliceOf } from "./dealing.jsx";
 import { Paper } from "./papers.jsx";
 
-const now = () => Math.floor(Date.now() / 1000);
-
-/** `asked` is whose statement, and perhaps which one and up to when: "G…/2026-12@1798219999". */
-function wanted(asked) {
-  const [who, rest = ""] = asked.split("/");
-  const [id, until] = rest.split("@");
-  return { who, id, until: Number(until) || now() };
-}
-
+/** `asked` is the end of a statement's link: whose statement, and perhaps which one and up to when. */
 export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
-  const [{ who, id, until }, setWanted] = useState(() => wanted(asked));
+  const [wanted, setWanted] = useState(() => readAsked(asked));
   const [books, setBooks] = useState(null);
   const [problem, setProblem] = useState(null);
 
   // A new step changes the figures, so they are read again.
   useEffect(() => {
     let latest = true;
-    (async () => {
-      if (!view.sealMatches) throw new Error("Not every step of the fund's history was found, so there is no statement.");
-      const ledger = await desk.readLedger();
-      return { ledger, accounts: play(ledger), spans: spansOf(ledger, until) };
-    })().then(
+    desk.readLedger().then((ledger) => {
+      const readAt = Math.max(Math.floor(Date.now() / 1000), Number(ledger.steps.at(-1).at));
+      return { ledger, accounts: play(ledger), readAt };
+    }).then(
       (found) => { if (latest) { setBooks(found); setProblem(null); } },
       (error) => { if (latest) setProblem(error.message); },
     );
     return () => { latest = false; };
-  }, [view.book.steps, until]);
+  }, [view.book.steps, view.sealMatches]);
+  const found = useMemo(() => wanted && books && spanAsked(books.ledger, wanted, books.readAt), [wanted, books]);
 
-  if (!books) {
-    return <Paper title="Statement" close={close}><p role="status">{problem ?? "Working it out from the ledger…"}</p></Paper>;
+  if (wanted && !books) {
+    return <Paper title="Statement" close={close}><p role="status">{problem ? `${problem} So there is no statement.` : "Working it out from the ledger…"}</p></Paper>;
   }
-  const { ledger, accounts, spans } = books;
-  const all = [...spans.months, ...spans.years, ...spans.periods];
-  const chosen = all.find((span) => span.id === id) ?? all[0];
-  // The month or year that is still running goes up to this moment.
-  const span = { ...chosen, to: Math.min(chosen.to, until + 1) };
+  if (!found) {
+    return (
+      <Paper title="No such statement" close={close}>
+        <p role="alert">This link names no statement of this fund. It may have been cut off, or somebody changed it.</p>
+        <p class="no-print"><button type="button" class="quiet" onClick={() => setWanted({ who: FUND })}>Show the fund's newest statement</button></p>
+      </Paper>
+    );
+  }
+  const { ledger, accounts } = books;
+  const { who } = wanted;
+  const { spans, end, chosen, span } = found;
   const holder = accounts.get(who);
-  const choose = (change) => setWanted((before) => ({ ...before, until: now(), ...change }));
-  const link = `${location.href.split("#")[0]}#/fund/${fund.address}/statement/${who}/${chosen.id}${chosen.unfinished ? `@${until}` : ""}`;
+  // Another choice is worked out from the same reading, up to the moment of that reading.
+  const choose = (change) => setWanted({ who, id: chosen.id, ...change });
+  const link = `${location.href.split("#")[0]}#/fund/${fund.address}/statement/${who}/${chosen.id}${chosen.unfinished ? `@${end}` : ""}`;
 
   return (
     <Paper title={`Statement, ${inTitle(chosen.name)}`} close={close}>
@@ -68,9 +67,11 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
           </select>
         </label>
       </div>
+      {problem && <p class="problem" role="alert">The fund could not be read again, so this is what it said at {utcMoment(books.readAt)}. {problem}</p>}
       <p>{fund.name}, contract {short(fund.address)}<br />
         {who === FUND ? "The whole fund, all investors together" : `Investor ${short(who)}`}<br />
-        {chosen.unfinished ? `${utcDay(span.from)} up to ${utcMoment(until)}` : dates(chosen)}</p>
+        {chosen.unfinished ? `${utcDay(span.from)} up to ${utcMoment(end)}` : dates(chosen)}</p>
+      {view.doubts.length > 0 && <p class="problem"><b>Look twice.</b> Whoever opened this fund chose other terms. {view.doubts.join(" ")}</p>}
       {holder
         ? <Figures holder={holder} span={span} ledger={ledger} who={who} deployment={desk.deployment} />
         : <p>This wallet has placed no order in this fund, so it has no statement yet.</p>}
@@ -102,15 +103,20 @@ const DID = { bought: "Shares bought", sold: "Shares paid out", in_kind: "Taken 
 function Figures({ holder, span, ledger, who, deployment }) {
   const it = statementOf(holder, span);
   const whole = who === FUND;
-  const waiting = span.unfinished ? waitingMoney(ledger, who) : 0n;
-  const outside = whole || !span.unfinished ? 0n : movedOutside(ledger, who, holder);
+  const outside = whole ? 0n : movedOutside(ledger, who, holder);
+  if (holder.points.some(({ shares }) => shares < 0n)) {
+    return <p class="problem">Another wallet sent shares straight to this one, and it handed them in. The fund does not see such
+      payments between investors, so there is no right statement for this wallet.</p>;
+  }
   return (
     <>
+      {outside !== 0n && <p class="problem">This wallet also {outside > 0n ? "received" : "sent away"} {units(outside > 0n ? outside : -outside)} shares
+        directly, without the fund. The figures below leave them out, so they do not show all that this wallet holds.</p>}
       <dl>
         <div><dt>{whole ? "Net assets at the start" : "Value at the start"}</dt><dd>{dollars(it.opening.value)}</dd></div>
         <div><dt>Money put in</dt><dd>{dollars(it.paidIn)}</dd></div>
         <div><dt>Money taken out</dt><dd>{dollars(-it.paidOut)}</dd></div>
-        <div><dt>Gain or loss, after all costs</dt><dd>{dollars(it.gain)}</dd></div>
+        <div><dt>Gain or loss after costs, up to the last price</dt><dd>{dollars(it.gain)}</dd></div>
         <div class="total"><dt>{whole ? "Net assets at the end" : "Value at the end"}</dt><dd>{dollars(it.closing.value)} dollars</dd></div>
       </dl>
       <dl>
@@ -137,9 +143,7 @@ function Figures({ holder, span, ledger, who, deployment }) {
         </table>
       )}
       {it.lines.some(({ what }) => what === "in_kind") && <p class="small">What was taken in kind is counted at the last price of a share.</p>}
-      {waiting > 0n && <p class="small">Another {dollars(waiting)} dollars wait for the next price. They are not in the fund yet.</p>}
-      {outside !== 0n && <p class="small">This wallet also {outside > 0n ? "received" : "sent away"} {units(outside > 0n ? outside : -outside)} shares
-        directly, without the fund. They are not part of this statement.</p>}
+      {it.waiting > 0n && <p class="small">Another {dollars(it.waiting)} dollars waited for the next price at the end. They were not in the fund yet.</p>}
     </>
   );
 }

@@ -52,9 +52,10 @@ const investorName = ({ wallet, passkeys }) => {
 /**
  * A line waiting for a signature. `act` gets the person who signs and makes the call.
  * The right seat is chosen at first, and the visitor can put anybody else in it. If the right
- * person signs on another device, this one can still try, and is refused.
+ * person signs on another device, this one can still try, and is refused. An `optional` line is
+ * not on the way to the next step.
  */
-export function SignLine({ desk, role, verb, act, id, disabled, children }) {
+export function SignLine({ desk, role, verb, act, id, disabled, optional, children }) {
   const { people, busy, run } = desk;
   const [chosen, setSeat] = useState(role);
   const working = busy === id;
@@ -85,7 +86,7 @@ export function SignLine({ desk, role, verb, act, id, disabled, children }) {
             ))}
           </select>
           <button type="submit" disabled={disabled || Boolean(busy)}
-            class={seat === role ? "" : "wrong-seat"}>{verb}</button>
+            class={seat === role ? (optional ? "quiet" : "") : "wrong-seat"}>{verb}</button>
         </span>
       </div>
       {seat !== role && !working

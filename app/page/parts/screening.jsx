@@ -19,6 +19,7 @@ export function Screening({ desk, view }) {
   const asked = file && file.asked_at > 0n;
   const screened = asked && file.screened_at > 0n;
   const ended = hasEnded(file);
+  const proved = screened && isProved(file, view.terms, lists);
   const decision = (signer, approve) => house.attempt(signer, "decide", {
     officer: signer.address,
     wallet: applicant,
@@ -61,10 +62,13 @@ export function Screening({ desk, view }) {
           )}
           {house.shared && people.officer && !desk.report && <ReceiveReport desk={desk} file={file} />}
           <NameProof desk={desk} view={view} file={file} person={person} />
-          <SignLine desk={desk} id="decide" role="officer" verb="Approve this wallet"
-            act={(signer) => decision(signer, true)}>
-            <p>The agent has only recommended. The officer decides, for one year at most, and signs
-              the fingerprint of the file above. Without the proofs the fund refuses to approve.</p>
+          <SignLine desk={desk} id="decide" role="officer" optional={!proved}
+            verb={proved ? "Approve this wallet" : "Try to approve without the proof"} act={(signer) => decision(signer, true)}>
+            {proved
+              ? <p>The agent has only recommended. The officer decides, for one year at most, and signs
+                the fingerprint of the file above.</p>
+              : <p><b>Optional: see the fund refuse.</b> The proof that the name is on no list is still missing.
+                Until the investor has made it, the fund does not let the officer approve.</p>}
           </SignLine>
           {people.officer && <button type="button" class="quiet" disabled={Boolean(desk.busy)}
             onClick={() => desk.run("refuse", "officer", () => decision(people.officer, false))}>
@@ -85,8 +89,8 @@ const ownerOf = (file, person) => (person && file && person.seal === hex(file.as
 /** The same request as the people in the room see it, and as everybody else does. */
 const TwoViews = ({ person, file }) => (
   <dl class="two-views">
-    <div><dt>On this device only</dt><dd>{person.name}</dd></div>
-    <div><dt>On the ledger, for everybody</dt><dd><code>{short(hex(file.asked_name))}</code></dd></div>
+    <div><dt>In private</dt><dd>Name: {person.name}</dd></div>
+    <div><dt>On the ledger, for everybody</dt><dd>Sealed name: <code>{short(hex(file.asked_name))}</code></dd></div>
   </dl>
 );
 
@@ -103,9 +107,10 @@ function AskForm({ desk }) {
   const readable = isComparable(name);
   return (
     <SignLine desk={desk} id="ask" role="investor" verb="Ask to be screened" disabled={!readable} act={ask}>
-      <label class="field">Name on the request
+      <label class="field">The investor's name
         <input value={name} maxLength={60} required onInput={(e) => setName(e.currentTarget.value)} />
-        <small>The ledger gets a seal of the name, never the name itself. Try <button type="button" class="as-link"
+        <small>The name stays on this device for now. The ledger gets only a seal, a code that nobody can turn
+          back into the name. Try <button type="button" class="as-link"
           onClick={() => setName("Orlan Vexley")}>Orlan Vexley</button>, who is on our list of made-up names.</small>
         {name.trim() && !readable && <small class="problem">Please write it in Latin letters, as in a passport.
           The sanctions lists do, and no other name could be compared with them.</small>}
@@ -132,20 +137,21 @@ function AgentCheck({ desk, file, person }) {
   const label = desk.busy === "agent" ? "The agent is checking…" : "Let the agent check";
   return (
     <div class="sign-form">
-      <p>The investor tells {person.name} and the secret number behind the seal to the agent, in
-        private. The agent compares the name and the wallet with the official OFAC and UN sanctions
-        lists. Its key opens one door: it can recommend, nothing else.</p>
+      <p>Now the investor gives the name, <b>{person.name}</b>, to the agent in private, with the secret number
+        behind the seal. {!house.shared && "Here you are both, so it stays in this browser. "}The agent compares the
+        name and the wallet with the official OFAC and UN sanctions lists. Its key opens one door: it can
+        recommend, nothing else.</p>
       <button type="button" disabled={Boolean(desk.busy) || desk.agentOff}
         onClick={() => desk.run("agent", "agent", work)}>
         {desk.agentOff ? (house.shared ? "Waiting for the officer to let the agent in" : "The agent is switched off") : label}
       </button>
       <Answer desk={desk} id="agent" />
-      <SignLine desk={desk} id="too-soon" role="officer" verb="Approve without a check"
+      <SignLine desk={desk} id="too-soon" role="officer" optional verb="Try to approve without a check"
         act={(signer) => house.attempt(signer, "decide", {
           officer: signer.address, wallet: desk.applicant, request: file.request,
           evidence: fingerprint("no file"), approve: true, valid_until: BigInt(now() + 86_400),
         })}>
-        <p>Or see what happens when the officer signs too soon.</p>
+        <p><b>Optional: see the fund refuse.</b> Here the officer signs before the agent has checked anything.</p>
       </SignLine>
     </div>
   );
@@ -222,8 +228,9 @@ function NameProof({ desk, view, file, person }) {
   };
   return (
     <div class="sign-form">
-      <p>The investor now proves to the contract that the sealed name is on none of the lists,
-        without showing it. This is a zero-knowledge proof, made here in your browser.</p>
+      <p>The investor now proves to the contract that the name behind the seal, <b>{person.name}</b>, is
+        on none of the lists. The contract never sees the name. This is a zero-knowledge proof, made
+        here in your browser.</p>
       <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.run("prove", "investor", work)}>
         {desk.busy === "prove" ? "Making the proofs, about ten seconds…" : "Prove it without the name"}
       </button>
@@ -240,12 +247,13 @@ const describe = ({ list, entry, known, score, by }) => (
 
 function PrivateFile({ desk, file }) {
   if (!desk.report) return null;
-  const { comparable, findings, lists, recommendation } = JSON.parse(desk.report);
+  const { name, comparable, findings, lists, recommendation } = JSON.parse(desk.report);
   const checked = lists.reduce((sum, { entries }) => sum + entries, 0).toLocaleString("en");
   const matches = hex(fingerprint(desk.report)) === hex(file.evidence);
   return (
     <aside class="private">
       <h4>The agent's private file</h4>
+      <p>Name: <strong>{name}</strong></p>
       <p>Recommendation: <strong>{recommendation}</strong>. {findings.length === 0
         ? comparable && `No match in ${checked} entries.`
         : `${findings.length} close ${findings.length === 1 ? "match" : "matches"} in ${checked} entries.`}</p>

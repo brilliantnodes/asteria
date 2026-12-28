@@ -12,13 +12,19 @@ import { Devices } from "./parts/devices.jsx";
 import { Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote } from "./parts/papers.jsx";
+import { NavChart } from "./parts/nav-chart.jsx";
 import { Payments, PaymentTable } from "./parts/payments.jsx";
+import { Performance } from "./parts/performance.jsx";
 import { Safety } from "./parts/safety.jsx";
 import { LetTheAgentIn, Screening } from "./parts/screening.jsx";
 import { Elsewhere, EVERYBODY, isFor, ScreenBar, useScreen } from "./parts/screens.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
+import { Account } from "./parts/account.jsx";
+import { Books } from "./parts/books.jsx";
+import { Holdings } from "./parts/holdings.jsx";
 import { Investors } from "./parts/investors.jsx";
 import { StatementPaper } from "./parts/statement.jsx";
+import { Rejected, useRejected } from "./parts/rejected.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
@@ -26,14 +32,18 @@ const SECTIONS = {
   screening: { title: "Screening", roles: ["investor", "agent", "officer"], whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
   investors: { title: "Investors", roles: ["officer"], whose: "Only the fund's own people: the compliance officer", about: "Everybody who asked to be screened, and where they stand.", Part: Investors },
   dealing: { title: "Dealing", roles: ["investor"], whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
+  account: { title: "Your account", roles: ["investor"], whose: "The investor", about: "Everything you put in and took out, and your profit or loss.", Part: Account },
   valuation: { title: "Pricing", roles: ["administrator", "reviewer"], whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
+  books: { title: "The fund's books", roles: ["administrator"], whose: "Only the fund's own people: the administrator", about: "The price of every period, and who holds what.", Part: Books },
+  performance: { title: "Performance", roles: ["manager"], whose: "Only the fund's own people: the manager", about: "The NAV over time, and the profit or loss today, this month and this year.", Part: Performance },
+  holdings: { title: "What the fund owns", roles: ["manager"], whose: "Only the fund's own people: the manager", about: "Every asset of the fund, at live prices.", Part: Holdings },
   payments: { title: "Payments", roles: ["manager", "reviewer"], whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
   safety: { title: "Try to break it", roles: ["investor", "officer"], whose: "The investor and the compliance officer", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
 export function Fund({ address, asked }) {
   const whole = useDesk(address);
-  const desk = { ...whole, ...useScreen(whole) };
+  const desk = { ...whole, ...useScreen(whole), ...useRejected(whole) };
   const { view, house, problem, people } = desk;
   const [paper, setPaper] = useState(asked ? { statement: asked } : null);
   useEffect(() => { if (asked) setPaper({ statement: asked }); }, [asked]);
@@ -79,6 +89,8 @@ export function Fund({ address, asked }) {
         </div>
       )}
 
+      {house && isFor(desk, "manager") && <Rejected desk={desk} view={view} />}
+
       <div class="work">
         {house
           ? Object.entries(SECTIONS).filter(([id, { roles }]) => isFor(desk, ...roles) || (id === "valuation" && view.waitingNav && isFor(desk, "officer"))).map(([id, { title, whose, about, Part }]) => (
@@ -89,7 +101,7 @@ export function Fund({ address, asked }) {
               {canShow(id, desk)
                 ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
                 : <NotYet id={id} desk={desk} />}
-              {id === "dealing" && people.investor && desk.statement && (
+              {id === "account" && people.investor && desk.statement && (
                 <button type="button" class="quiet" onClick={() => setPaper({ statement: people.investor.address })}>Monthly or annual statement</button>
               )}
             </section>
@@ -129,12 +141,12 @@ const mySeats = ({ people }) => {
   return mine.length > 1 ? `${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}` : mine[0];
 };
 
-const forStaff = (id) => ["investors", "valuation", "payments"].includes(id);
+const forStaff = (id) => ["investors", "valuation", "books", "performance", "holdings", "payments"].includes(id);
 
 /** Prices and payments are for the fund's own people. An investor's orders are for their own device. */
 const canShow = (id, { people, applicant, file }) => (forStaff(id)
   ? SEATS.some((seat) => people[seat])
-  : Boolean(id === "dealing" ? people.investor : applicant && (people.investor || file)));
+  : Boolean(["dealing", "account"].includes(id) ? people.investor : applicant && (people.investor || file)));
 
 function NotYet({ id, desk }) {
   const { house, applicant, people } = desk;
@@ -144,7 +156,7 @@ function NotYet({ id, desk }) {
   }
   if (id === "screening" && house.shared && desk.agentOff && people.officer && isFor(desk, "officer")) return <LetTheAgentIn desk={desk} />;
   if (house.seated.investor || (house.shared && (applicant || !people.agent))) {
-    return <p class="small">{id === "dealing"
+    return <p class="small">{["dealing", "account"].includes(id)
       ? "The investor puts money in and takes it out on their own device. What happens is in the record."
       : "Waiting for the investor to ask, on another device."}</p>;
   }
@@ -152,9 +164,14 @@ function NotYet({ id, desk }) {
   return id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>;
 }
 
-/** What a visitor without a seat can read: every payment and every price, newest first. */
+/** What a visitor without a seat can read: how the fund did, every payment and every price, newest first. */
 const Papers = ({ view }) => (
   <>
+    {view.navs.length > 1 && (
+      <section class="sheet">
+        <NavChart points={view.navs.map(({ period, approved_at: at, share_price: price }) => ({ name: `Period ${period}`, at, price }))} />
+      </section>
+    )}
     {view.payments.length > 0 && (
       <section class="sheet">
         <PaymentTable title="Payments" payments={view.payments} assets={view.assets} />

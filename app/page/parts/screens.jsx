@@ -49,6 +49,7 @@ export function ScreenBar({ desk, turn }) {
           <button key={name} type="button" aria-pressed={name === screen} onClick={() => open(name)}>
             {name === EVERYBODY ? "Everybody" : roleName(name)}
             {name === turn && <span class="turn">next</span>}
+            {name === "manager" && desk.rejected.length > 0 && <span class="turn is-bad">{desk.rejected.length} rejected</span>}
           </button>
         ))}
       </p>

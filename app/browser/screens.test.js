@@ -5,13 +5,13 @@ import { test } from "node:test";
 import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 
 const PLACES = {
-  Investor: ["screening", "dealing", "safety"],
+  Investor: ["screening", "dealing", "account", "safety"],
   "Screening agent": ["screening"],
   "Compliance officer": ["screening", "investors", "safety"],
-  Administrator: ["valuation"],
+  Administrator: ["valuation", "books"],
   Reviewer: ["valuation", "payments"],
-  Manager: ["payments"],
-  Everybody: ["screening", "investors", "dealing", "valuation", "payments", "safety"],
+  Manager: ["performance", "holdings", "payments"],
+  Everybody: ["screening", "investors", "dealing", "account", "valuation", "books", "performance", "holdings", "payments", "safety"],
 };
 
 test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t) => {
@@ -73,12 +73,34 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await act("Reviewer", "Countersign and pay");
     assert.match(await wordsIn(page.locator("#payments")), /Paid, got/);
     assert.match(await next(), /The investor hands some shares in/);
+    await bar.getByRole("button", { name: "Investor" }).click();
+    await page.locator("#account", { hasText: /Money put in ?500\.00.*Profit so far ?0\.00.*Subscription.*Settled/ }).waitFor({ timeout: MINUTE });
+    await bar.getByRole("button", { name: "Administrator" }).click();
+    await page.locator("#books .register", { hasText: /Ada Example.*500\.00.*50.*100\.0%.*Total/ }).waitFor({ timeout: MINUTE });
+    assert.match(await wordsIn(page.locator("#books .nav-history")), /10\.00 first 500\.00 0\.00 50 500\.00/);
+    await bar.getByRole("button", { name: "Manager" }).click();
+    await page.locator("#holdings", { hasText: /Gold ?0\.0\d+ oz.*Total.*All trades and payments.*Buy gold.*Payment 1: paid.*100\.00/ }).waitFor({ timeout: MINUTE });
+    await page.locator("#performance", { hasText: /NAV per share.*Now.*Today ?This month ?This year.*Gold.*Profit or loss.*Share price/ }).waitFor({ timeout: MINUTE });
+    await page.getByRole("slider", { name: "NAV per share" }).press("Home");
+    assert.match(await wordsIn(page.locator("#performance figcaption")), /10\.00 dollars Period 1,/);
+  });
+
+  await t.test("the manager is warned when the reviewer rejects a payment, and why", async () => {
+    await page.locator("#payments").getByRole("button", { name: "Propose" }).click();
+    await settled();
+    await act("Reviewer", "Reject as the reviewer");
+    assert.match(await wordsIn(bar), /Manager ?1 rejected/);
+    await bar.getByRole("button", { name: "Manager" }).click();
+    const warning = page.getByRole("alert").filter({ hasText: "rejected" });
+    assert.match(await wordsIn(warning), /Payment 2: Buy gold for 100\.00 dollars\. Reason: “Too much in one asset”/);
+    await warning.getByRole("button", { name: "I have seen it" }).click();
+    assert.equal(await warning.count(), 0);
   });
 
   await t.test("a reload stays on the same screen", async () => {
     await page.reload();
     await bar.waitFor();
-    assert.match(await wordsIn(bar.locator("[aria-pressed=true]")), /^Reviewer/);
+    assert.match(await wordsIn(bar.locator("[aria-pressed=true]")), /^Manager/);
   });
 
   assert.deepEqual(errors, []);

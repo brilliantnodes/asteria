@@ -115,6 +115,10 @@ flowchart LR
   for a month, a year or a dealing period. If the end is not exactly what the contract says, it gives no statement. The
   auditor's file is an Excel workbook with the whole history: investors, prices, orders, payments, and who signed what and when. The same
   history can be saved for a computer, and `npm run check-file` checks that copy without the network, then against the ledger.
+- **Books for each person.** An investor sees every subscription and redemption, with the profit or loss so far. The
+  administrator sees the price of every period and a register of investors, and the compliance officer where every investor stands.
+  The manager sees what the fund owns at live prices, every trade, a graph of the NAV, and the profit or loss of today, this month
+  and this year for each asset. If the reviewer rejects a payment, the manager gets a warning with the reason.
 
 These numbers are the demo fund's own terms, and each fund sets its own when it opens. The waiting times here are a few
 minutes, so that nobody has to wait. A real fund would set months.

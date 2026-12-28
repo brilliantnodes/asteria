@@ -1,4 +1,5 @@
 // Numbers, dates and addresses the way the page shows them.
+export const seconds = () => Math.floor(Date.now() / 1000);
 const number = (digits, least = 0) => new Intl.NumberFormat("en", {
   minimumFractionDigits: least, maximumFractionDigits: digits, signDisplay: "negative",
 });

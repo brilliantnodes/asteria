@@ -60,6 +60,9 @@ th, td { text-align: left; padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1p
 thead th { font-weight: 500; font-size: 0.875rem; color: var(--faded); }
 .n { text-align: right; padding-right: 0; }
 td.n + td.n, th.n + th.n { padding-left: 0.75rem; }
+.scrolls { overflow-x: auto; }
+.nav-history, .register, .trades { min-width: 27rem; }
+.nav-history td, .register td, .order-history td, .trades td { vertical-align: top; }
 .lists-used .n { padding-right: 1rem; }
 .lists-used .day { white-space: nowrap; }
 .total > * { font-weight: 680; border-bottom: 3px double var(--ink); }
@@ -276,3 +279,23 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   .paper { position: static; margin: 0; width: auto; max-width: none; max-height: none; padding: 0; border: 0; }
   .no-print { display: none; }
 }
+
+/* The NAV over time. The line behind each figure is thin, and the only strong mark is the price. */
+.nav-chart { margin: 1rem 0 1.5rem; }
+.nav-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
+.nav-chart strong { font-size: 1.5rem; font-weight: 640; }
+.plot { position: relative; height: 12rem; margin: 1.2rem 0.5rem 0.6rem 3.6rem; cursor: crosshair; touch-action: pan-y; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plot polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot .tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
+.plot .tick i { position: absolute; right: 100%; translate: -0.6rem -50%; font-style: normal; font-size: 0.8rem; color: var(--faded); font-variant-numeric: tabular-nums; }
+.plot .cross { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--faded); }
+.plot .dot { position: absolute; width: 11px; height: 11px; translate: -50% -50%; background: var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px var(--paper); }
+.nav-chart .ends { display: flex; justify-content: space-between; margin: 0 0 0 3.6rem; max-width: none; }
+
+.rejected { grid-column: 1 / -1; padding: 0.9rem 1.25rem; background: var(--refusal-wash); border: 1px solid var(--refusal); border-left-width: 6px; }
+.rejected p { margin: 0; }
+.rejected ul { margin: 0.5rem 0 0.8rem; padding-left: 1.2rem; }
+.turn.is-bad { color: var(--paper); background: var(--refusal); }
+.decline { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem; margin-top: 1.2rem; }
+.decline .field { flex: 1 1 16rem; }

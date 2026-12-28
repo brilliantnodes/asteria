@@ -11,7 +11,7 @@ import { assetsOf, currencyOf, doubtsAbout, lookAtShare } from "../lib/inspect.j
 import { readFund } from "../lib/snapshot.js";
 import { play, readLedger } from "../lib/statements.js";
 import { readTransactions } from "../lib/transactions.js";
-import { roleName } from "./format.js";
+import { roleName, seconds } from "./format.js";
 import { keep, keepDevices, recall } from "./session.js";
 import { newPasskey, openPasskeyAccount } from "../lib/passkey.js";
 import { NAME } from "./brand.js";
@@ -20,7 +20,6 @@ import { connectWallet, NEW_TO_VARIAL } from "./wallet.js";
 
 const REFRESH = { soon: 20_000, late: 20_000 };
 const REFRESH_SHARED = { soon: 6_000, late: 20_000 }; // others are signing too
-const seconds = () => Math.floor(Date.now() / 1000);
 
 export function useDesk(address) {
   const [house, setHouse] = useState();
@@ -175,6 +174,18 @@ export function useDesk(address) {
 
   const readWhole = () => readLedger(contract.current, view.applicant);
 
+  /** The same for the boxes on the page. Several want it at once, so it is read once for each new step. */
+  const history = useRef({});
+  const readHistory = () => {
+    const { steps } = view.book;
+    if (history.current.steps !== steps) {
+      const reading = readWhole();
+      history.current = { steps, reading };
+      reading.catch(() => { if (history.current.reading === reading) history.current = {}; });
+    }
+    return history.current.reading;
+  };
+
   const save = (blob, ending) => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -219,7 +230,7 @@ export function useDesk(address) {
     address, deployment, house, view, problem, people, money, busy, answers, log, report, name,
     lists: (view?.steps ?? []).filter(({ what }) => what === "list_posted").map(({ number }) => number),
     applicant: view?.applicant, agentOff, counted, sent, file: view?.file, statement: view?.statement,
-    readLedger: readWhole,
+    readLedger: readWhole, readHistory,
     run, seatInvestor, saveWorkbook, saveAuditFile, changeDevices, setReport, setName, setAgentOff,
   };
 }

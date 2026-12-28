@@ -37,9 +37,9 @@ export function Factsheet({ desk, view, showStatement }) {
         onClick={desk.saveAuditFile}>a copy for a computer</button>, to check the history against the ledger.</p>}
       <Answer desk={desk} id="audit" />
 
-      <h3>Held by the contract</h3>
+      <h3>Assets in the fund</h3>
       <table>
-        <thead><tr><th>Asset</th><th class="n">Its books</th><th class="n">The ledger</th></tr></thead>
+        <thead><tr><th>Asset</th><th class="n">In its books</th><th class="n">On the ledger</th></tr></thead>
         <tbody>
           {reserves.map((line, i) => (
             <tr key={line.token}>

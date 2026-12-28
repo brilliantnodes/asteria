@@ -53,7 +53,7 @@ export const sliceOf = ({ cash, units: got }, { assets }) => [
 
 const STATUS = ["", "Settled", "Cancelled", "Taken back", "Taken in kind"];
 
-function stateOf(note, open) {
+export function stateOf(note, open) {
   if (note.order.status !== 0) return STATUS[note.order.status];
   if (note.order.period === open) return "In the open period";
   if (!note.priced) return "Waiting for the price";

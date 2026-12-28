@@ -275,10 +275,16 @@ export const codeOf = (contract) => ask(() => node.getContractInstance(contract)
 export const balanceOf = (asset, address) =>
   readRaw(asset, "balance", new Address(address).toScVal()).then(scValToNative, () => 0n);
 
+const onFeed = (symbol) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Other"), xdr.ScVal.scvSymbol(symbol)]);
+
 /** The latest price from a SEP-40 feed such as Reflector, or null if it has none. */
 export async function feedPrice(feed, symbol) {
-  const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Other"), xdr.ScVal.scvSymbol(symbol)]);
-  return scValToNative(await readRaw(feed, "lastprice", asset)) ?? null;
+  return scValToNative(await readRaw(feed, "lastprice", onFeed(symbol))) ?? null;
+}
+
+/** The price a feed had at one moment, or null. Reflector keeps the last day. */
+export async function feedPriceAt(feed, symbol, seconds) {
+  return scValToNative(await readRaw(feed, "price", onFeed(symbol), xdr.ScVal.scvU64(BigInt(seconds)))) ?? null;
 }
 
 /** Whether a feed's answer counts at this moment, by the same rule as in the fund. */

@@ -7,7 +7,7 @@ import { statusOf } from "./next.js";
 const APPROVED = 1;
 
 /** The name behind a seal, if this device was told it in private. The ledger does not know it. */
-function nameFor(file, { name: person, report }) {
+export function nameFor(file, { name: person, report }) {
   const seals = [file.asked_name, file.name].filter(Boolean).map(hex);
   if (person?.seal && seals.includes(person.seal)) return person.name;
   return report && file.evidence && hex(fingerprint(report)) === hex(file.evidence) ? JSON.parse(report).name : null;

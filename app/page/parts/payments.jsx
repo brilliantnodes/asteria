@@ -5,9 +5,9 @@ import { Elsewhere, EVERYBODY, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
 const PROPOSED = 0;
-const STATUS = ["Waiting for the reviewer", "Paid", "Declined", "Withdrawn"];
+export const STATUS = ["Waiting for the reviewer", "Paid", "Declined", "Withdrawn"];
 
-function describe(payment, assets) {
+export function describe(payment, assets) {
   const { tag, values } = payment.purpose;
   if (tag === "Buy") return `Buy ${assets[values[0]].inText} for ${dollars(payment.amount)} dollars`;
   if (tag === "Sell") return `Sell ${units(payment.amount)} ${assets[values[0]].unit} of ${assets[values[0]].inText}`;
@@ -15,11 +15,12 @@ function describe(payment, assets) {
   return `Pay ${dollars(payment.amount)} dollars to ${short(values[0])}`;
 }
 
+const LONGEST_REASON = 60; // letters of any alphabet still fit in what the fund allows
 const LOOK_AGAIN = 60_000; // Reflector has a new price every five minutes
-const FEED_UNIT = 10n ** 14n;
+export const FEED_UNIT = 10n ** 14n;
 
 /** The live price of each of the fund's assets, or null while they are not known. */
-function useLivePrices(terms, book) {
+export function useLivePrices(terms, book) {
   const [prices, setPrices] = useState(null);
   useEffect(() => {
     let latest = true;
@@ -101,6 +102,23 @@ function DealFirst({ desk, view }) {
   );
 }
 
+/** The reviewer says no, and why. The manager gets the reason as a warning. */
+function Decline({ desk, number }) {
+  const { house, people: { reviewer } } = desk;
+  const [reason, setReason] = useState("Too much in one asset");
+  return (
+    <div class="decline">
+      <label class="field">Or reject it, and tell the manager why
+        <input maxLength={LONGEST_REASON} value={reason} onInput={(e) => setReason(e.currentTarget.value)} />
+      </label>
+      <button type="button" class="quiet" disabled={Boolean(desk.busy) || !reason.trim()} onClick={() =>
+        desk.run("decline", "reviewer", () => house.attempt(reviewer, "decline_payment", { reviewer: reviewer.address, payment: number, reason: reason.trim() }))}>
+        Reject as the reviewer
+      </button>
+    </div>
+  );
+}
+
 /** What came back for a payment, with the price that this makes. */
 function received({ purpose: { tag, values }, amount, received }, assets) {
   if (!received) return "";
@@ -127,11 +145,7 @@ export function Payments({ desk, view }) {
           <SignLine desk={desk} id={`pay-${payment.number}`} role="reviewer" verb="Countersign and pay"
             act={(person) => house.attempt(person, "approve_payment",
               { reviewer: person.address, payment: payment.number })} />
-          {people.reviewer && isFor(desk, "reviewer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
-            desk.run("decline", "reviewer", () => house.attempt(people.reviewer, "decline_payment",
-              { reviewer: people.reviewer.address, payment: payment.number, reason: "Not now" }))}>
-            Decline as the reviewer
-          </button>}
+          {people.reviewer && isFor(desk, "reviewer") && <Decline desk={desk} number={payment.number} />}
         </div>
       ))}
       <Answer desk={desk} id="decline" />

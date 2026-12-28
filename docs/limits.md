@@ -130,5 +130,5 @@ reviewers of the code found. The five that matter most are also in the [README](
 - The web page remembers a passkey account in the browser that opened it. The contract would accept a second device anywhere, but the page has no way yet to
   open the account in another browser.
 - On some Windows PCs the browser offers only a phone or a security key, because Windows there cannot make the kind of key that Stellar checks.
-- The wallet button is written for Varial (formerly Freighter), and has only been tested with a stand-in. A real fingerprint reader and Circle's
+- The wallet button is written for Varial (formerly Freighter), and a real one has connected, asked to be screened and invested. The rest has only been tested with a stand-in. A real fingerprint reader and Circle's
   test USDC have not been tried either.

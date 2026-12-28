@@ -220,8 +220,9 @@ The five that matter most. [All the limits we know of are here](docs/limits.md).
   up an honest person. The proof covers exact names only.
 - **The keys of the proof system came from one run on one computer.** A real fund would make them with many people.
 
-Not yet tried with the real thing: the Varial wallet extension (formerly Freighter), a fingerprint reader, and Circle's test USDC. All three have only
-been tested with stand-ins.
+Not yet tried with the real thing: a fingerprint reader and Circle's test USDC, both tested with stand-ins only. A real Varial wallet
+extension (formerly Freighter) has connected, asked to be screened and invested. Collecting shares and leaving with it have only been
+tested with a stand-in.
 
 Asteria is a software project. It has no link to Asteria Investment Managers, Asteria Vision Fund or
 any other firm with that name, and nothing here is an offer to invest.

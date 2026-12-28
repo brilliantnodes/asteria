@@ -9,8 +9,12 @@ export function Valuation({ desk, view }) {
   const { sheet, book, waitingNav, assets } = view;
   const ask = async () => {
     const answer = await house.attempt(desk.people.company, "listen", {});
-    const said = ({ price }, i) => `${assets[i].name} ${price > 0n ? feedDollars(price) : "silent"}`;
-    return answer.refusal ? answer : { ...answer, text: `The fund heard: ${answer.value.map(said).join(", ")}.` };
+    const said = ({ price }, i) => {
+      const { inText, unit, symbol } = assets[i];
+      if (price <= 0n) return `${inText} no price`;
+      return `${inText} ${feedDollars(price)} dollars${unit === symbol ? "" : ` for 1 ${unit}`}`;
+    };
+    return answer.refusal ? answer : { ...answer, text: `The fund read these live prices: ${answer.value.map(said).join(", ")}.` };
   };
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
@@ -28,10 +32,10 @@ export function Valuation({ desk, view }) {
       </SignLine>
       <Answer desk={desk} id="approve-nav" />
       {isFor(desk, "administrator") && <div class="sign-form">
-        <p>A price feed can stop and go on repeating its last number. The fund notices only while it
-          listens, so between two prices anybody may make it ask.</p>
+        <p>A price feed can stop and go on repeating its last number. The fund notices only when it
+          reads the feed, so between two prices anybody may make it look.</p>
         <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.run("listen", "company", ask)}>
-          Ask the price feeds now
+          Read the live prices now
         </button>
         <Answer desk={desk} id="listen" />
       </div>}

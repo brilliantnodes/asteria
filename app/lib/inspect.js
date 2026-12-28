@@ -18,6 +18,10 @@ export const assetsOf = (terms, deployment) => terms.assets.map((asset) => {
     : { ...asset, name: asset.symbol, unit: asset.symbol, inText: asset.symbol };
 });
 
+/** The short name of the money a fund takes. */
+export const currencyOf = ({ currency }, deployment) =>
+  Object.entries(deployment.dollars).find(([, { token }]) => token === currency)?.[0] ?? "dollars";
+
 /** What in a fund's terms is not one of this project's own contracts, in words. */
 export function doubtsAbout(terms, deployment) {
   const dollars = Object.values(deployment.dollars).map(({ token }) => token);

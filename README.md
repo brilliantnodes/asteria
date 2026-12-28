@@ -113,7 +113,8 @@ flowchart LR
 - **A history that shows gaps.** Every step is chained to the one before, so a missing or changed step shows.
 - **Statements and an auditor's file.** The web page plays the fund's life again, step by step with the contract's own rounding,
   for a month, a year or a dealing period. If the end is not exactly what the contract says, it gives no statement. The
-  auditor's file holds the whole history, and `npm run check-file` checks it without the network, then against the ledger.
+  auditor's file is an Excel workbook with the whole history: investors, prices, orders, payments, and who signed what and when. The same
+  history can be saved for a computer, and `npm run check-file` checks that copy without the network, then against the ledger.
 
 These numbers are the demo fund's own terms, and each fund sets its own when it opens. The waiting times here are a few
 minutes, so that nobody has to wait. A real fund would set months.
@@ -177,7 +178,7 @@ All shared addresses and code hashes are in [`app/deployment.json`](app/deployme
 | --- | --- |
 | `npm run check-code` | your own build of all eight contracts, and the key of the proofs, against the ledger |
 | `npm run check-fund -- <fund>` | from outside: the terms, the money, the shares and who may hold them, and the history |
-| `npm run check-file -- <file>` | an auditor's file, saved from the web page: its history and its sums, and then whether the ledger says the same |
+| `npm run check-file -- <file>` | the computer's copy of an auditor's file, saved from the web page: its history and its sums, and then whether the ledger says the same |
 | `npm run check-lists -- <fund>` | the sanctions lists that the agent posted, against the official copies in this repository |
 
 ## Build and test
@@ -221,8 +222,8 @@ The five that matter most. [All the limits we know of are here](docs/limits.md).
 - **The keys of the proof system came from one run on one computer.** A real fund would make them with many people.
 
 Not yet tried with the real thing: a fingerprint reader and Circle's test USDC, both tested with stand-ins only. A real Varial wallet
-extension (formerly Freighter) has connected, asked to be screened and invested. Collecting shares and leaving with it have only been
-tested with a stand-in.
+extension (formerly Freighter) has connected, asked to be screened, invested and collected its shares. Leaving with it has only been tested
+with a stand-in.
 
 Asteria is a software project. It has no link to Asteria Investment Managers, Asteria Vision Fund or
 any other firm with that name, and nothing here is an offer to invest.

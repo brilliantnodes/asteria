@@ -30,11 +30,11 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
   const found = useMemo(() => wanted && books && spanAsked(books.ledger, wanted, books.readAt), [wanted, books]);
 
   if (wanted && !books) {
-    return <Paper title="Statement" close={close}><p role="status">{problem ? `${problem} So there is no statement.` : "Working it out from the ledger…"}</p></Paper>;
+    return <Paper title="Statement" blank close={close}><p role="status">{problem ? `${problem} So there is no statement.` : "Working it out from the ledger. This takes a few seconds…"}</p></Paper>;
   }
   if (!found) {
     return (
-      <Paper title="No such statement" close={close}>
+      <Paper title="No such statement" blank close={close}>
         <p role="alert">This link names no statement of this fund. It may have been cut off, or somebody changed it.</p>
         <p class="no-print"><button type="button" class="quiet" onClick={() => setWanted({ who: FUND })}>Show the fund's newest statement</button></p>
       </Paper>
@@ -49,7 +49,7 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
   const link = `${location.href.split("#")[0]}#/fund/${fund.address}/statement/${who}/${chosen.id}${chosen.unfinished ? `@${end}` : ""}`;
 
   return (
-    <Paper title={`Statement, ${inTitle(chosen.name)}`} close={close}>
+    <Paper title={`Statement, ${inTitle(chosen.name)}`} fund={fund} close={close}>
       <div class="statement-choice no-print">
         <label class="field">Whose
           <select value={who} onChange={(e) => choose({ who: e.currentTarget.value })}>
@@ -68,8 +68,7 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
         </label>
       </div>
       {problem && <p class="problem" role="alert">The fund could not be read again, so this is what it said at {utcMoment(books.readAt)}. {problem}</p>}
-      <p>{fund.name}, contract {short(fund.address)}<br />
-        {who === FUND ? "The whole fund, all investors together" : `Investor ${short(who)}`}<br />
+      <p>{who === FUND ? "The whole fund, all investors together" : `Investor ${short(who)}`}<br />
         {chosen.unfinished ? `${utcDay(span.from)} up to ${utcMoment(end)}` : dates(chosen)}</p>
       {view.doubts.length > 0 && <p class="problem"><b>Look twice.</b> Whoever opened this fund chose other terms. {view.doubts.join(" ")}</p>}
       {holder

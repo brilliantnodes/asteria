@@ -7,7 +7,7 @@ import {
   accountExists, act, balanceOf, codeOf, fundWithTestXlm, idOf, isContract, Operation, personWithKey,
 } from "../lib/network.js";
 import { auditFile } from "../lib/audit.js";
-import { assetsOf, doubtsAbout, lookAtShare } from "../lib/inspect.js";
+import { assetsOf, currencyOf, doubtsAbout, lookAtShare } from "../lib/inspect.js";
 import { readFund } from "../lib/snapshot.js";
 import { play, readLedger } from "../lib/statements.js";
 import { readTransactions } from "../lib/transactions.js";
@@ -102,7 +102,7 @@ export function useDesk(address) {
   useEffect(() => {
     if (!share) return undefined;
     let latest = true;
-    lookAtShare(contract.current, share).then((found) => latest && setCounted(found), () => {});
+    lookAtShare(contract.current, share).then((found) => latest && setCounted(found), () => latest && setCounted({ silent: true }));
     return () => { latest = false; };
   }, [share, shares]);
 
@@ -175,18 +175,37 @@ export function useDesk(address) {
 
   const readWhole = () => readLedger(contract.current, view.applicant);
 
-  /** Everything the ledger keeps about the fund, as one file to save. */
+  const save = (blob, ending) => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${view.sheet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-audit.${ending}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    return link.download;
+  };
+
+  /** Everything the ledger keeps about the fund, as a workbook that a person can read. */
+  const saveWorkbook = () => run("audit", "visitor", async () => {
+    const ledger = await readWhole();
+    // The server that lists transactions can be down. The history is whole without it, and the file says what it lacks.
+    const found = await readTransactions(contract.current, { ...ledger, roles: view.roles }).catch(() => null);
+    const own = log.filter(({ refusal, place }) => !refusal && place).map(({ place, hash }) => [place, hash]);
+    const { workbookOf } = await import("./workbook.js");
+    const name = save(await workbookOf({
+      ledger, roles: view.roles, assets: view.assets, currency: currencyOf(ledger.terms, deployment), readAt: seconds(),
+      fund: { address, name: view.sheet.name, code: deployment.code.fund },
+      transactions: { links: new Map([...own, ...(found?.links ?? [])]), refusals: found?.refusals ?? null },
+    }), "xlsx");
+    return { text: `Saved as ${name}. It opens in Excel.${found ? "" : " Stellar's list of transactions does not answer now, so links to transactions and the refused calls are missing. Save it again later to have them."}` };
+  });
+
+  /** The same history for a computer, which can check it against the ledger. */
   const saveAuditFile = () => run("audit", "visitor", async () => {
     const ledger = await readWhole();
     play(ledger); // a file that would fail its own check is never saved
     const about = { fund: address, name: view.sheet.name, code: deployment.code.fund };
-    const text = auditFile(about, ledger, seconds());
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    link.download = `${view.sheet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-audit.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    return { text: `Saved as ${link.download}. To check it: npm run check-file -- <file>` };
+    const name = save(new Blob([auditFile(about, ledger, seconds())], { type: "application/json" }), "json");
+    return { text: `Saved as ${name}. To check it: npm run check-file -- <file>` };
   });
 
   /** One of the people here now signs with other devices than before. */
@@ -201,6 +220,6 @@ export function useDesk(address) {
     lists: (view?.steps ?? []).filter(({ what }) => what === "list_posted").map(({ number }) => number),
     applicant: view?.applicant, agentOff, counted, sent, file: view?.file, statement: view?.statement,
     readLedger: readWhole,
-    run, seatInvestor, saveAuditFile, changeDevices, setReport, setName, setAgentOff,
+    run, seatInvestor, saveWorkbook, saveAuditFile, changeDevices, setReport, setName, setAgentOff,
   };
 }

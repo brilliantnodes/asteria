@@ -50,9 +50,17 @@ test("a visitor's statements and the auditor's file", { timeout: 5 * MINUTE }, a
 
   await t.test("the auditor's file holds everything", async () => {
     await paper.getByRole("button", { name: "Close" }).click();
-    const saving = page.waitForEvent("download");
-    await page.getByRole("button", { name: "File for an auditor" }).click();
-    const file = readAuditFile(readFileSync(await (await saving).path(), "utf8"));
+    const saved = async (button) => {
+      const saving = page.waitForEvent("download");
+      await page.getByRole("button", { name: button }).click();
+      const download = await saving;
+      return [download.suggestedFilename(), readFileSync(await download.path())];
+    };
+    const [name, workbook] = await saved("File for an auditor");
+    assert.equal(name, "lantern-eight-period-fund-audit.xlsx");
+    assert.equal(workbook.subarray(0, 2).toString(), "PK"); // an Excel file is a zip of its sheets
+
+    const file = readAuditFile((await saved("a copy for a computer"))[1].toString("utf8"));
     assert.equal(file.fund, history);
     assert.ok(checksOf(file).every(([good]) => good));
   });

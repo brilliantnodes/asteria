@@ -101,7 +101,7 @@ export function Fund({ address, asked }) {
         <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
       </div>
 
-      {paper?.note && <ContractNote note={paper.note} fund={fund} currency={house.currency} deployment={desk.deployment} close={() => setPaper(null)} />}
+      {paper?.note && <ContractNote note={paper.note} desk={desk} view={view} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
       {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
     </main>
   );

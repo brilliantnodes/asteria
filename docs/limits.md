@@ -113,6 +113,8 @@ reviewers of the code found. The five that matter most are also in the [README](
 - The seal covers the steps, not their amounts. Playing the history again checks most of them, but not every expense,
   nor what the fund holds of each asset. Somebody could even write a whole false file that agrees with itself. So only
   the comparison with the ledger shows that a file is genuine, and `--offline` leaves that out.
+- The auditor's workbook is for reading, and anybody can edit a workbook. The check works on the computer's copy. Links to
+  transactions are only in it as far as Stellar's nodes still know them, about seven days. The steps themselves stay.
 - Once the fund has gone on, the ledger has only its newer totals. The check then compares every step, price, order
   and finished payment of the file, and says what it could not compare.
 - Anybody may ask to be screened, and the fund's history names them only once they are answered. The page finds such a
@@ -130,5 +132,5 @@ reviewers of the code found. The five that matter most are also in the [README](
 - The web page remembers a passkey account in the browser that opened it. The contract would accept a second device anywhere, but the page has no way yet to
   open the account in another browser.
 - On some Windows PCs the browser offers only a phone or a security key, because Windows there cannot make the kind of key that Stellar checks.
-- The wallet button is written for Varial (formerly Freighter), and a real one has connected, asked to be screened and invested. The rest has only been tested with a stand-in. A real fingerprint reader and Circle's
+- The wallet button is written for Varial (formerly Freighter), and a real one has connected, asked to be screened, invested and collected its shares. Leaving has only been tested with a stand-in. A real fingerprint reader and Circle's
   test USDC have not been tried either.

@@ -30,8 +30,10 @@ export function Factsheet({ desk, view, showStatement }) {
       {navs.length > 2 && <PriceLine navs={navs} />}
       <p class="choices">
         <button type="button" class="quiet" onClick={showStatement}>Monthly and annual statements</button>
-        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={desk.saveAuditFile}>File for an auditor</button>
+        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={desk.saveWorkbook}>{desk.busy === "audit" ? "Reading the whole history…" : "File for an auditor"}</button>
       </p>
+      <p class="small">The auditor's file is an Excel workbook. There is also <button type="button" class="as-link" disabled={Boolean(desk.busy)}
+        onClick={desk.saveAuditFile}>a copy for a computer</button>, to check the history against the ledger.</p>
       <Answer desk={desk} id="audit" />
 
       <h3>Held by the contract</h3>
@@ -73,6 +75,10 @@ export function Factsheet({ desk, view, showStatement }) {
 
 /** What Stellar knows about the share and the fund's books do not. */
 function CountedShares({ counted, inBooks }) {
+  if (counted.silent) {
+    return <p class="small">Stellar's public list of accounts does not answer now, so this page cannot count the shares there a second time.
+      The fund does not need that list to work.</p>;
+  }
   // Shares made or handed in since then are being counted again.
   if (counted.inBooks !== inBooks) return null;
   const flaws = flawsOf(counted);

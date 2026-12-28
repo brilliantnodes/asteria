@@ -52,6 +52,17 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await press(/^Collect/);
   });
 
+  await t.test("the contract note carries both signatures and leads to the ledger", async () => {
+    await page.getByRole("button", { name: "Contract note" }).first().click();
+    const paper = page.locator(".paper");
+    assert.match(await wordsIn(paper), /Lantern Practice Fund.*Contract note 1.*Paid in 500\.00 TUSD.*Shares bought 50.*Administrator.*proposed the price.*Reviewer.*approved it/);
+    assert.equal(await paper.getByRole("link", { name: /^Transaction/ }).count(), 2);
+    assert.match(await paper.getByRole("link", { name: "the transaction that dealt this order" }).getAttribute("href"), /\/tx\/[0-9a-f]{64}$/);
+    const pages = (await page.pdf({ format: "A4" })).toString("latin1").match(/\/Type\s*\/Page\b/g);
+    assert.equal(pages.length, 1);
+    await paper.getByRole("button", { name: "Close" }).click();
+  });
+
   await t.test("a payment needs two people and a payee in the terms", async () => {
     await sign("propose-payment", "manager");
     await refused("pay-1", "manager", /Only the reviewer/);

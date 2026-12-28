@@ -218,6 +218,24 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 .note-out, .note-in { margin: 1rem 0; }
 
 .paper { width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
+.letterhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 1rem; align-items: center; margin-bottom: 1.5rem; padding-bottom: 0.9rem; border-bottom: 4px double var(--signature); }
+.letterhead p { margin: 0; max-width: none; }
+.emblem { grid-row: span 2; width: 3.6rem; fill: none; stroke: var(--signature); stroke-width: 2; }
+.emblem .lines { stroke: var(--ink); stroke-width: 1.5; }
+.emblem .signed { stroke-width: 2.4; stroke-linecap: round; }
+.letterhead-name { font-size: 1.45rem; font-weight: 680; font-stretch: 110%; line-height: 1.15; }
+.letterhead-about { font-size: 0.8rem; color: var(--faded); }
+.address { font-size: 0.72rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.signed-off { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: 1rem; align-items: center; margin-top: 1.5rem; break-inside: avoid; }
+.signatories { display: grid; gap: 1rem; }
+.signatories .scribble { width: 9rem; height: 2.2rem; }
+.signatories p { margin: 0; padding-top: 0.3rem; border-top: 1px solid var(--ink); font-size: 0.8rem; line-height: 1.4; }
+.ledger-stamp { width: 100%; rotate: -9deg; fill: none; stroke: var(--signature); stroke-width: 3; }
+.ledger-stamp .thin { stroke-width: 1; }
+.ledger-stamp text { fill: var(--signature); stroke: none; text-anchor: middle; font-weight: 680; }
+.ledger-stamp .round { font-size: 11.5px; text-anchor: start; }
+.ledger-stamp .date { font-size: 15px; }
+.ledger-stamp .small { font-size: 11px; letter-spacing: 0.08em; }
 .paper::backdrop { background: rgb(19 33 43 / 0.55); }
 .statement-choice { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; margin: 1rem 0; }
 .proof { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1.2rem; align-items: center; margin-top: 1.5rem; break-inside: avoid; }
@@ -235,6 +253,7 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 @media (max-width: 34rem) {
   .proof { grid-template-columns: minmax(0, 1fr); }
   .paper { width: calc(100% - 1rem); padding: 1.2rem 1rem; }
+  .signed-off { grid-template-columns: minmax(0, 1fr) 7.5rem; }
   .paper table { font-size: 0.78rem; }
   .proof .code { max-width: 9rem; }
   .sign-as { width: 100%; }
@@ -248,9 +267,10 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   .home .seats td:last-child::before { content: "Can never "; font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@page { margin: 16mm; }
 @media print {
   /* Only the paper is printed. What is hidden takes no room, or empty pages would follow. */
   body :not(:has(.paper), .paper, .paper *) { display: none; }
-  .paper { position: static; width: auto; max-width: none; max-height: none; padding: 0; border: 0; }
+  .paper { position: static; margin: 0; width: auto; max-width: none; max-height: none; padding: 0; border: 0; }
   .no-print { display: none; }
 }

@@ -8,7 +8,7 @@ import { Scribble } from "./signature.jsx";
 
 export const Letterhead = ({ fund }) => (
   <header class="letterhead">
-    <Emblem />
+    <p class="logo"><Emblem />{NAME}</p>
     <p class="letterhead-name">{fund.name}</p>
     <p class="letterhead-about">An investment fund whose rules are a contract on Stellar<br />
       <span class="address">{fund.address}</span></p>

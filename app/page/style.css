@@ -292,8 +292,9 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 .emblem path { fill: none; stroke-linecap: round; }
 .emblem .lines { stroke: var(--ink); stroke-width: 16; }
 .emblem .signed { stroke: var(--signature); stroke-width: 24; }
-.letterhead-name { font-size: 1.45rem; font-weight: 680; font-stretch: 110%; line-height: 1.15; }
-.letterhead-about { font-size: 0.8rem; color: var(--faded); }
+.logo { grid-row: span 2; display: grid; justify-items: center; font-size: 1.05rem; font-weight: 720; font-stretch: 118%; line-height: 1.3; color: var(--night); }
+.letterhead-name { align-self: end; font-size: 1.45rem; font-weight: 680; font-stretch: 110%; line-height: 1.15; }
+.letterhead-about { align-self: start; font-size: 0.8rem; color: var(--faded); }
 .address { font-size: 0.72rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .signed-off { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: 1rem; align-items: center; margin-top: 1.5rem; break-inside: avoid; }
 .signatories { display: grid; gap: 1rem; }

@@ -5,7 +5,7 @@
 // the fund is open, the table's own account says where it is. Everybody just reads the ledger.
 import { TransactionBuilder } from "@stellar/stellar-sdk";
 import {
-  act, addressMadeBy, Asset, ask, horizon, isAddress, isContract, NETWORK, Operation, personWithKey, fundWithTestXlm, unbase64,
+  act, addressMadeBy, Asset, ask, horizon, isAddress, isContract, NETWORK, notesOf, Operation, personWithKey, fundWithTestXlm,
 } from "./network.js";
 
 /** The seats that a person can take. The agent is a program, and stays with whoever set the table. */
@@ -40,21 +40,9 @@ export const announce = (table, { fund, agent }) => act(table, [
 /** Who sits where, and the fund once it is open. */
 export async function readTable(table) {
   if (!isAddress(table) || isContract(table)) throw new Error("This link names no table. It may have been cut off, so please copy all of it.");
-  const [claims, account] = await Promise.all([
-    claimsAt(table),
-    ask(() => horizon.loadAccount(table)),
-  ]).catch((error) => {
-    throw error.response?.status === 404 ? new Error("There is no such table on the test network.") : error;
-  });
-  const said = (name) => {
-    const value = account.data_attr[name];
-    return value && new TextDecoder().decode(unbase64(value));
-  };
-  return {
-    seats: seatsIn(claims),
-    fund: said(FUND),
-    agent: said(AGENT),
-  };
+  const said = await notesOf(table, [FUND, AGENT]);
+  if (!said) throw new Error("There is no such table on the test network.");
+  return { seats: seatsIn(await claimsAt(table)), fund: said[FUND], agent: said[AGENT] };
 }
 
 const known = new Map(); // by table: the claims read so far, and where to read on

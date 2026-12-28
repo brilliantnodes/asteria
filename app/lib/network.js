@@ -106,6 +106,17 @@ export async function accountExists(address) {
   return (await ask(() => node.getLedgerEntries(key))).entries.length > 0;
 }
 
+/** The notes that an account keeps on the ledger under these names, or null if there is no such account. */
+export async function notesOf(address, names) {
+  const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+  const keys = names.map((dataName) => xdr.LedgerKey.data(new xdr.LedgerKeyData({ accountId, dataName })));
+  const account = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId }));
+  const { entries } = await ask(() => node.getLedgerEntries(account, ...keys));
+  if (entries.length === 0) return null;
+  const notes = entries.filter(({ val }) => val.type === "data").map(({ val }) => val.data);
+  return Object.fromEntries(notes.map(({ dataName, dataValue }) => [String(dataName), new TextDecoder().decode(dataValue.value)]));
+}
+
 // ---- Transactions ----
 
 // Each account numbers its transactions, so one person's go one after the other.

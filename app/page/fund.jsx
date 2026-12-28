@@ -9,6 +9,7 @@ import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
 import { Dealing } from "./parts/dealing.jsx";
 import { Devices } from "./parts/devices.jsx";
+import { Documents } from "./parts/documents.jsx";
 import { concerns, Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote } from "./parts/papers.jsx";
@@ -97,6 +98,8 @@ export function Fund({ address, asked }) {
 
         {house && isFor(desk, "manager") && <Rejected desk={desk} view={view} />}
 
+        <Documents desk={desk} investor={people.investor?.address} whole={FUND} show={(statement) => setPaper({ statement })} />
+
         <div class="work">
           {house
             ? Object.entries(SECTIONS).filter(([id, { roles }]) => isFor(desk, ...roles) || (id === "valuation" && view.waitingNav && isFor(desk, "officer"))).map(([id, { title, roles, whose, about, Part }]) => (
@@ -107,9 +110,6 @@ export function Fund({ address, asked }) {
                 {canShow(id, desk)
                   ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
                   : <NotYet id={id} desk={desk} />}
-                {id === "account" && people.investor && desk.statement && (
-                  <button type="button" class="quiet" onClick={() => setPaper({ statement: people.investor.address })}>Monthly or annual statement</button>
-                )}
               </section>
             ))
             : <Papers view={view} />}
@@ -117,7 +117,7 @@ export function Fund({ address, asked }) {
         </div>
 
         <div class="side">
-          <Factsheet desk={desk} view={view} showStatement={() => setPaper({ statement: FUND })} />
+          <Factsheet desk={desk} view={view} />
           <Record desk={desk} view={view} seats={seats} nameOf={nameOf} stepName={stepName} />
         </div>
 

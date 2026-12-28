@@ -2,11 +2,10 @@ import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, roleName, sharePrice, short, units, when } from "../format.js";
 import { Engraving } from "./masthead.jsx";
-import { Answer, OnLedger } from "./signature.jsx";
+import { OnLedger } from "./signature.jsx";
 
-export function Factsheet({ desk, view, showStatement }) {
+export function Factsheet({ desk, view }) {
   const { counted } = desk;
-  const forStaff = desk.screen !== "investor"; // an investor has a statement of their own, under Dealing
   const { sheet, book, reserves, navs, terms } = view;
   const latest = navs.at(-1);
   const names = ["Dollars", ...view.assets.map(({ name }) => name)];
@@ -33,13 +32,6 @@ export function Factsheet({ desk, view, showStatement }) {
       {counted && <CountedShares counted={counted} inBooks={book.shares} />}
 
       {navs.length > 2 && <PriceLine navs={navs} />}
-      {forStaff && <p class="choices">
-        <button type="button" class="quiet" onClick={showStatement}>Monthly and annual statements</button>
-        <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={desk.saveWorkbook}>{desk.busy === "audit" ? "Reading the whole history…" : "File for an auditor"}</button>
-      </p>}
-      {forStaff && <p class="small">The auditor's file is an Excel workbook. There is also <button type="button" class="as-link" disabled={Boolean(desk.busy)}
-        onClick={desk.saveAuditFile}>a copy for a computer</button>, to check the history against the ledger.</p>}
-      <Answer desk={desk} id="audit" />
 
       <h3>Assets in the fund</h3>
       <table>

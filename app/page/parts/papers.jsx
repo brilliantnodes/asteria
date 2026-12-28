@@ -16,7 +16,7 @@ export function Paper({ title, fund, blank, close, children }) {
       <h2>{title}</h2>
       {children}
       <p class="no-print paper-actions">
-        {!blank && <button type="button" onClick={() => window.print()}>Print</button>}
+        {!blank && <button type="button" onClick={() => window.print()}>Print or save as PDF</button>}
         <button type="button" class="quiet" onClick={() => dialog.current.close()}>Close</button>
       </p>
     </dialog>

@@ -32,20 +32,18 @@ export const Engraving = () => (
 
 /** `title` stands below the project's name, and `children` go on under both. */
 export const Masthead = ({ title, children }) => (
-  <>
-    <div class="network">
-      <p><a href="https://stellar.org/" target="_blank" rel="noreferrer">Runs on the Stellar blockchain <StellarLogo /></a></p>
-      <p class="testnet">Test network, test money</p>
-    </div>
-    <header class="band">
-      <Engraving />
-      <div class="masthead">
-        <a href="#/" class="brand"><Emblem /><span class="name">{NAME}</span></a>
-        {title}
+  <header class="band">
+    <Engraving />
+    <div class="masthead">
+      <a href="#/" class="brand"><Emblem /><span class="name">{NAME}</span></a>
+      {title}
+      <div class="network">
+        <a href="https://stellar.org/" target="_blank" rel="noreferrer">Runs on the Stellar blockchain <StellarLogo /></a>
+        <span>Test network, test money</span>
       </div>
-      {children}
-    </header>
-  </>
+    </div>
+    {children}
+  </header>
 );
 
 export const Foot = () => (

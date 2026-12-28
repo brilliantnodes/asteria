@@ -42,7 +42,7 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
       const wrong = await page.getByRole("button", { name: "Try as somebody else" }).count();
       assert.equal(wrong > 0, who === "Everybody", who);
       // The whole fund's statements and the auditor's file are not on the investor's screen.
-      const whole = await page.getByRole("button", { name: /^(Monthly and annual statements|File for an auditor)$/ }).count();
+      const whole = await page.getByRole("button", { name: /^(Monthly and annual statements|File for an auditor)/ }).count();
       assert.equal(whole, who === "Investor" ? 0 : 2, who);
     }
     await bar.getByRole("button", { name: "Investor" }).click();

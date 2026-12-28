@@ -87,7 +87,7 @@ dl { margin: 0.75rem 0; }
 dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
 dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-.masthead, .opening, .fund-head, .network, main { width: min(100% - 2rem, 78rem); margin-inline: auto; }
+.masthead, .opening, .fund-head, main { width: min(100% - 2rem, 78rem); margin-inline: auto; }
 
 /* The head of every page. What stands on the band is light, and a paper on it keeps its own ink. */
 .band { position: relative; overflow: hidden; padding: 1.6rem 0; color: var(--paper); background: linear-gradient(100deg, var(--night), var(--signature)); border-bottom: 4px solid var(--gold); }
@@ -99,21 +99,22 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .rosette { position: absolute; left: 82%; top: 50%; width: 30rem; translate: -50% -50%; stroke: rgb(230 198 103 / 0.55); }
 .band:has(.opening) .rosette { left: 80%; top: 54%; width: 46rem; }
 .certificate .rosette { left: 84%; width: 19rem; }
-.masthead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1.2rem; align-items: center; }
+.masthead { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.1rem 1.2rem; align-items: center; }
 .brand { display: contents; color: inherit; text-decoration: none; }
 .band .emblem { width: 5.4rem; fill: #fff; stroke: var(--gold); stroke-width: 20; }
 .name { align-self: end; font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 720; font-stretch: 118%; letter-spacing: -0.01em; line-height: 1; }
-.masthead > .brand:only-child .name { grid-row: span 2; align-self: center; }
+.brand:has(+ .network) .name { grid-row: span 2; align-self: center; }
 .fund-name { align-self: start; margin: 0; max-width: none; font-size: clamp(1.15rem, 2.6vw, 1.5rem); font-weight: 600; font-stretch: 108%; letter-spacing: 0; line-height: 1.25; color: #f0d68a; }
 .fund-head { margin-top: 0.9rem; font-size: 0.95rem; color: var(--pale); }
 .fund-head p { margin: 0.2rem 0; }
-.band :not(.slip *) > a:not(.brand) { color: #fff; }
+.band :not(.slip *) > a:not(.brand, .network a) { color: #fff; }
 .band .slip { color: var(--ink); }
-.network { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.2rem 2rem; padding: 0.55rem 0; }
-.network p { margin: 0; }
-.network a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; font-weight: 600; color: var(--ink); text-decoration: none; }
+/* Stellar's logo keeps its own colour and its own white ground. */
+.network { grid-column: 3; grid-row: 1 / span 2; justify-self: start; display: grid; gap: 0.35rem; margin-left: 1.6rem; }
+.network a { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; padding: 0.55rem 1rem; font-weight: 640; color: var(--ink); background: #fff; border-radius: 4px; text-decoration: none; }
+.network a:hover { box-shadow: 0 0 0 3px var(--gold); }
+.network span { font-size: 0.875rem; color: var(--pale); }
 .stellar-logo { height: 1.5rem; width: auto; }
-.testnet { font-size: 0.875rem; color: var(--faded); }
 .seat-dot { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.6rem; background: var(--seat); border-radius: 50%; }
 
 footer .trademark { width: min(100% - 2rem, 78rem); max-width: none; margin: 0 auto 1.2rem; font-size: 0.8rem; color: var(--faded); }
@@ -224,6 +225,9 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
   background: #fdf8e8; border: 1px solid var(--gold); border-left-width: 6px; box-shadow: 0 0.6rem 1.2rem -1rem rgb(20 36 107 / 0.5);
 }
 .next > span + span { font-size: 0.95rem; }
+.documents { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.5rem; padding: 0.7rem 1.25rem; background: var(--paper); border: 1px solid var(--rule); }
+.documents h2 { font-size: 1.05rem; }
+.documents p { margin: 0; max-width: none; }
 .doubts { grid-column: 1 / -1; padding: 0.75rem 1.25rem; background: var(--refusal-wash); }
 .doubts p, .doubts ul { margin: 0.25rem 0; }
 .sheet, .factsheet, .record { background: var(--paper); border: 1px solid var(--rule); padding: clamp(1rem, 3vw, 1.75rem); }
@@ -312,7 +316,8 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 .paper td:first-child { white-space: nowrap; }
 .devices { margin: 1rem 0; padding: 0; list-style: none; }
 .devices li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
-.paper-actions { display: flex; gap: 0.6rem; margin-top: 1.5rem; }
+/* In sight however long the paper is. */
+.paper-actions { position: sticky; bottom: -2rem; display: flex; gap: 0.6rem; margin: 1.5rem -2rem -2rem; padding: 0.9rem 2rem; background: #fff; border-top: 1px solid var(--rule); }
 
 @media (max-width: 60rem) {
   .opening, .fund { grid-template-columns: minmax(0, 1fr); }
@@ -321,15 +326,20 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   /* A visitor came to read: the factsheet goes before the long run of prices. */
   .is-visited .work { order: 1; }
 }
+@media (max-width: 46rem) {
+  .masthead { grid-template-columns: auto minmax(0, 1fr); }
+  .network { grid-column: 1 / -1; grid-row: 3; margin: 0.8rem 0 0; }
+}
 @media (max-width: 34rem) {
   .band { padding: 1.1rem 0; }
   .band .emblem { width: 3.9rem; }
   .masthead { column-gap: 0.8rem; }
   .band .rosette { left: 92%; opacity: 0.4; }
-  .stellar-logo { height: 1.4rem; }
-  .testnet { font-size: 0.8rem; }
+  .network a { column-gap: 0.6rem; padding: 0.45rem 0.8rem; font-size: 0.9rem; }
+  .stellar-logo { height: 1.3rem; }
   .proof { grid-template-columns: minmax(0, 1fr); }
   .paper { width: calc(100% - 1rem); padding: 1.2rem 1rem; }
+  .paper-actions { bottom: -1.2rem; margin-inline: -1rem; margin-bottom: -1.2rem; padding-inline: 1rem; }
   .signed-off { grid-template-columns: minmax(0, 1fr) 7.5rem; }
   .paper table { font-size: 0.78rem; }
   .proof .code { max-width: 9rem; }
@@ -348,7 +358,7 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 @media print {
   /* Only the paper is printed. What is hidden takes no room, or empty pages would follow. */
   body :not(:has(.paper), .paper, .paper *) { display: none; }
-  .paper { position: static; margin: 0; width: auto; max-width: none; max-height: none; padding: 0; border: 0; }
+  .paper { position: static; margin: 0; width: auto; max-width: none; max-height: none; padding: 0; border: 0; zoom: 0.88; }
   .no-print { display: none; }
 }
 

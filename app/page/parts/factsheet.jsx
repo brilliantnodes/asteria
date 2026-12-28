@@ -1,6 +1,6 @@
 import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
-import { dollars, sharePrice, short, units, when } from "../format.js";
+import { dollars, roleName, sharePrice, short, units, when } from "../format.js";
 import { Answer, OnLedger } from "./signature.jsx";
 
 export function Factsheet({ desk, view, showStatement }) {
@@ -120,27 +120,35 @@ function PriceLine({ navs }) {
   );
 }
 
-/** Every step from the contract, with the refused calls in between. */
+/** Whether a step is an investor's own business: what they did, what was done for them, and every approved price. */
+export const concerns = (investor, { who, wallet, what }) => who === investor || wallet === investor || what === "nav_approved";
+
+/** Every step from the contract, with the refused calls in between. An investor sees only what concerns them. */
 export function Record({ desk, view, nameOf, stepName }) {
   const { steps, sealMatches, book } = view;
-  const { links = new Map(), refusals = [] } = desk.sent ?? {};
+  const own = desk.screen === "investor";
+  const { links = new Map(), refusals: all = [] } = desk.sent ?? {};
+  const refusals = own ? all.filter(({ who }) => who === desk.applicant) : all;
+  const shown = own ? steps.filter((step) => concerns(desk.applicant, step)) : steps;
   const hashes = new Map([...links, ...desk.log.filter((entry) => !entry.refusal).map((entry) => [entry.place, entry.hash])]);
   const lines = [
-    ...steps.map((step) => ({
+    ...shown.map((step) => ({
       at: Number(step.at), key: `s${step.place}`, place: step.place,
       who: nameOf(step.who), text: stepName(step.what), note: step.note, hash: hashes.get(step.place),
     })),
-    ...desk.log.filter((entry) => entry.refusal).map((entry, i) => ({
+    ...desk.log.filter((entry) => entry.refusal && (!own || entry.who === roleName("investor"))).map((entry, i) => ({
       at: entry.at, key: `r${i}`, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
     })),
     ...refusals.map(({ at, who, why, hash }) => ({ at, key: hash, who: nameOf(who), text: why, hash, refused: true })),
   ].sort((a, b) => b.at - a.at || (b.place ?? 0) - (a.place ?? 0));
   return (
     <section class="record" aria-labelledby="record-title">
-      <h2 id="record-title">The record</h2>
+      <h2 id="record-title">{own ? "Your record" : "The record"}</h2>
+      {own && <p>What you did, what was decided about you, and every approved price.</p>}
       <p class={sealMatches ? "seal" : "seal broken"}>
         {sealMatches
-          ? `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
+          ? own ? "Read back from the contract. This page checked the seal of the fund's whole record, and it matches: none of your steps is missing or changed."
+            : `${steps.length} ${steps.length === 1 ? "step" : "steps"} read back from the contract. This page worked out their seal again, and it matches: none is missing or changed.`
           : `${steps.length} of ${book.steps} steps found. The seal cannot be checked without all of them. An investor who has just asked is found once somebody has answered.`}
       </p>
       {refusals.length > 0 && <p class="small">Stellar also kept {refusals.length === 1 ? "one call" : `${refusals.length} calls`} of

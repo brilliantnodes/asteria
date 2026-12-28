@@ -61,6 +61,11 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await act("Administrator", /^Close period/);
     await page.locator("#propose-nav-seat").waitFor();
     await act("Administrator", "Propose this NAV");
+    await act("Reviewer", "Reject as the reviewer");
+    await bar.getByRole("button", { name: "Administrator" }).click();
+    assert.match(await wordsIn(page.locator("#valuation .rejected")), /rejected your price\. Reason: “Please check the prices again”/);
+    await page.locator("#propose-nav-seat").waitFor();
+    await act("Administrator", "Propose this NAV");
     await act("Reviewer", "Approve and deal");
     await act("Investor", /^Collect/);
     await page.getByRole("button", { name: "Monthly or annual statement" }).click();
@@ -75,7 +80,11 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     assert.match(await next(), /The investor hands some shares in/);
     await bar.getByRole("button", { name: "Investor" }).click();
     await page.locator("#account", { hasText: /Money put in ?500\.00.*Profit so far ?0\.00.*Subscription.*Settled/ }).waitFor({ timeout: MINUTE });
+    const record = page.locator(".record");
+    assert.match(await wordsIn(record), /Your record.*Reviewer Approved the NAV/);
+    assert.equal(await record.locator("li", { hasText: /payment|Closed|Proposed|Rejected/ }).count(), 0);
     await bar.getByRole("button", { name: "Administrator" }).click();
+    assert.match(await wordsIn(record), /The record.*Reviewer Countersigned a payment/);
     await page.locator("#books .register", { hasText: /Ada Example.*500\.00.*50.*100\.0%.*Total/ }).waitFor({ timeout: MINUTE });
     assert.match(await wordsIn(page.locator("#books .nav-history")), /10\.00 first 500\.00 0\.00 50 500\.00/);
     await bar.getByRole("button", { name: "Manager" }).click();

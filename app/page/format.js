@@ -76,7 +76,7 @@ const STEPS = {
   period_closed: "Closed the period",
   nav_proposed: "Proposed the NAV",
   nav_confirmed: "Confirmed the NAV without the feed",
-  nav_rejected: "Sent the NAV back",
+  nav_rejected: "Rejected the NAV",
   nav_approved: "Approved the NAV",
   payment_proposed: "Proposed a payment",
   payment_made: "Countersigned a payment",

@@ -9,10 +9,10 @@ export const EVERYBODY = "everybody";
 const ORDER = ["investor", "agent", "officer", "administrator", "reviewer", "manager"];
 const ABOUT = {
   investor: "Asks to be screened, puts money in and takes it out. Has no say in prices or payments.",
-  agent: "Compares a name with the sanctions lists and recommends. Cannot approve anybody.",
+  agent: "A program, not a person. Compares a name with the sanctions lists and recommends. Cannot approve anybody.",
   officer: "Decides who may hold shares, and can freeze a wallet. Never handles the money.",
   administrator: "Closes each period and proposes its price. Cannot approve that price.",
-  reviewer: "Holds the second key: approves every price and countersigns every payment. Cannot propose either.",
+  reviewer: "A person with the second key, who approves or rejects every price and every payment. Cannot propose either.",
   manager: "Proposes what the fund buys, sells and pays. Cannot move any money alone.",
   [EVERYBODY]: "The whole fund on one page. On most lines you can also let the wrong person sign, and see the fund refuse.",
 };

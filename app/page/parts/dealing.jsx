@@ -31,12 +31,15 @@ export function Dealing({ desk, view, showNote }) {
         <AmountForm desk={desk} id="subscribe" label="Put money in" verb="Subscribe" start="500"
           unit={house.currency} act={(person, amount) =>
             house.attempt(person, "subscribe", { investor: person.address, amount })}>
-          <small>You have {dollars(desk.money)}. It waits, outside the fund, until period {open} has its price.</small>
+          <small>Your wallet has {dollars(desk.money)} {house.currency === "TUSD" ? "test dollars" : house.currency}.</small>
+          <small>What you put in is kept apart from the fund's money until period {open} has its price. Then it buys your shares at
+            that price.</small>
         </AmountForm>
         <AmountForm desk={desk} id="redeem" label="Take money out" verb="Hand in shares" start="10"
           unit="shares" act={(person, shares) =>
             house.attempt(person, "redeem", { investor: person.address, shares })}>
-          <small>You hold {units(statement?.shares ?? 0n)} shares.</small>
+          <small>Your wallet has {units(statement?.shares ?? 0n)} shares.</small>
+          <small>Shares you hand in are paid at the price of period {open}, or at a later one if many leave at the same time.</small>
         </AmountForm>
       </div>
       <Orders desk={desk} terms={view.terms} open={open} notes={statement?.notes ?? []} showNote={showNote} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount, toPropose } from "../../lib/feeds.js";
 import { AMOUNT_HINT, dollars, feedDollars, short, toUnits, units } from "../format.js";
+import { Reject } from "./reject.jsx";
 import { Elsewhere, EVERYBODY, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -15,7 +16,6 @@ export function describe(payment, assets) {
   return `Pay ${dollars(payment.amount)} dollars to ${short(values[0])}`;
 }
 
-const LONGEST_REASON = 60; // letters of any alphabet still fit in what the fund allows
 const LOOK_AGAIN = 60_000; // Reflector has a new price every five minutes
 export const FEED_UNIT = 10n ** 14n;
 
@@ -102,23 +102,6 @@ function DealFirst({ desk, view }) {
   );
 }
 
-/** The reviewer says no, and why. The manager gets the reason as a warning. */
-function Decline({ desk, number }) {
-  const { house, people: { reviewer } } = desk;
-  const [reason, setReason] = useState("Too much in one asset");
-  return (
-    <div class="decline">
-      <label class="field">Or reject it, and tell the manager why
-        <input maxLength={LONGEST_REASON} value={reason} onInput={(e) => setReason(e.currentTarget.value)} />
-      </label>
-      <button type="button" class="quiet" disabled={Boolean(desk.busy) || !reason.trim()} onClick={() =>
-        desk.run("decline", "reviewer", () => house.attempt(reviewer, "decline_payment", { reviewer: reviewer.address, payment: number, reason: reason.trim() }))}>
-        Reject as the reviewer
-      </button>
-    </div>
-  );
-}
-
 /** What came back for a payment, with the price that this makes. */
 function received({ purpose: { tag, values }, amount, received }, assets) {
   if (!received) return "";
@@ -145,7 +128,10 @@ export function Payments({ desk, view }) {
           <SignLine desk={desk} id={`pay-${payment.number}`} role="reviewer" verb="Countersign and pay"
             act={(person) => house.attempt(person, "approve_payment",
               { reviewer: person.address, payment: payment.number })} />
-          {people.reviewer && isFor(desk, "reviewer") && <Decline desk={desk} number={payment.number} />}
+          {people.reviewer && isFor(desk, "reviewer") && (
+            <Reject desk={desk} id="decline" whom="manager" start="Too much in one asset" act={(reviewer, reason) =>
+              house.attempt(reviewer, "decline_payment", { reviewer: reviewer.address, payment: payment.number, reason })} />
+          )}
         </div>
       ))}
       <Answer desk={desk} id="decline" />

@@ -9,7 +9,7 @@ import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
 import { Dealing } from "./parts/dealing.jsx";
 import { Devices } from "./parts/devices.jsx";
-import { Factsheet, Record } from "./parts/factsheet.jsx";
+import { concerns, Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote } from "./parts/papers.jsx";
 import { NavChart } from "./parts/nav-chart.jsx";
@@ -187,6 +187,8 @@ function Latest({ desk, steps }) {
   const last = desk.log.at(-1);
   if (!last) return null;
   const step = steps.find(({ place }) => place === last.place);
+  // An investor does not follow what the fund's own people do among themselves.
+  if (desk.screen === "investor" && !(last.refusal || !step ? last.who === roleName("investor") : concerns(desk.applicant, step))) return null;
   return (
     <span class={last.refusal ? "was-refused" : ""}>
       {last.who}: {last.refusal ? "refused" : inSentence(last.did ?? stepName(step?.what))} <OnLedger hash={last.hash}>ledger</OnLedger>

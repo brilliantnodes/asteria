@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount, toPropose } from "../../lib/feeds.js";
 import { UNIT } from "../../lib/network.js";
 import { cost, dollars, feedDollars, sharePrice, units, when } from "../format.js";
+import { Reject } from "./reject.jsx";
 import { Elsewhere, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -20,7 +21,7 @@ export function Valuation({ desk, view }) {
   if (waitingNav) return <WaitingNav desk={desk} view={view} />;
   if (sheet.to_price > 0) {
     return isFor(desk, "administrator")
-      ? <Proposal desk={desk} view={view} period={sheet.to_price} />
+      ? <><SentBack steps={view.steps} /><Proposal desk={desk} view={view} period={sheet.to_price} /></>
       : <Elsewhere desk={desk} role="administrator" what={`propose the price of period ${sheet.to_price}`} />;
   }
   return (
@@ -42,6 +43,13 @@ export function Valuation({ desk, view }) {
       </div>}
     </>
   );
+}
+
+/** Tells the administrator that the reviewer rejected the last price, until there is a new one. */
+function SentBack({ steps }) {
+  const last = steps.findLast(({ what }) => what.startsWith("nav_"));
+  if (last?.what !== "nav_rejected") return null;
+  return <div class="rejected" role="alert"><p><b>The reviewer rejected your price.</b> Reason: “{last.note}” Propose it again below.</p></div>;
 }
 
 function Proposal({ desk, view: { terms, book, assets, orders }, period }) {
@@ -142,11 +150,10 @@ function WaitingNav({ desk, view }) {
         <p>The second key. The reviewer signs net assets of exactly {dollars(nav.nav)} dollars, and every order of
           period {nav.period} is dealt in the same transaction.</p>
       </SignLine>
-      {people.reviewer && isFor(desk, "reviewer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
-        desk.run("reject", "reviewer", () => house.attempt(people.reviewer, "reject_nav",
-          { reviewer: people.reviewer.address, reason: "Please check the prices again" }))}>
-        Send it back as the reviewer
-      </button>}
+      {people.reviewer && isFor(desk, "reviewer") && (
+        <Reject desk={desk} id="reject" whom="administrator" start="Please check the prices again" act={(reviewer, reason) =>
+          house.attempt(reviewer, "reject_nav", { reviewer: reviewer.address, reason })} />
+      )}
       <Answer desk={desk} id="reject" />
     </>
   );

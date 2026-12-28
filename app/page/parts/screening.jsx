@@ -1,9 +1,9 @@
-import { useState } from "preact/hooks";
-import { loadLists } from "../../lib/lists.js";
+import { useEffect, useState } from "preact/hooks";
+import { loadLists, textOf } from "../../lib/lists.js";
 import { newSecret } from "../../lib/name-proof.js";
 import { isComparable, screen } from "../../lib/screening.js";
 import { fingerprint, hex } from "../../lib/network.js";
-import { day, short, when } from "../format.js";
+import { day, short, utcDay, when } from "../format.js";
 import { proveName, sealName } from "../prover.js";
 import { hasEnded, isProved } from "./next.js";
 import { ReceiveNote, SendNote } from "./private-note.jsx";
@@ -78,8 +78,10 @@ export function Screening({ desk, view }) {
           <Answer desk={desk} id="refuse" />
         </>
       )}
-      {lists.length > 0 && <p class="small">Lists posted by the agent: {lists.length}. Their
-        fingerprints are on the ledger, so anyone can check later which copy was used.</p>}
+      {isFor(desk, "agent", "officer")
+        ? <ListsUsed desk={desk} />
+        : lists.length > 0 && <p class="small">The agent used {lists.length} sanctions lists. Their fingerprints are on the
+          ledger, so an auditor can check later which copy was used.</p>}
     </>
   );
 }
@@ -117,6 +119,48 @@ function AskForm({ desk }) {
           The sanctions lists do, and no other name could be compared with them.</small>}
       </label>
     </SignLine>
+  );
+}
+
+const OFFICIAL = {
+  OFAC: "https://sanctionslist.ofac.treas.gov/Home/SdnList",
+  UN: "https://scsanctions.un.org/search",
+};
+
+/** The lists behind a check: whose they are, how fresh, and whether the ledger knows the same copy. */
+function ListsUsed({ desk: { lists: posted, house } }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    let latest = true;
+    Promise.all([loadLists(), Promise.all(posted.map((number) => house.fund.read("list", { number })))]).then(([known, records]) => {
+      if (!latest) return;
+      setRows(known.map((list) => {
+        const record = records.findLast(({ name }) => name === list.name);
+        return { ...list, record, same: record && hex(record.fingerprint) === hex(fingerprint(textOf(list))) };
+      }));
+    }, () => {});
+    return () => { latest = false; };
+  }, [posted.length]);
+  if (!rows) return null;
+  return (
+    <div class="lists-used">
+      <table>
+        <caption>The lists that the agent checks</caption>
+        <thead><tr><th>List</th><th class="n">Entries</th><th>Published</th><th>On the ledger</th></tr></thead>
+        <tbody>
+          {rows.map(({ name, title, entries, published, record, same }) => (
+            <tr key={name}>
+              <td>{OFFICIAL[name] ? <a href={OFFICIAL[name]} target="_blank" rel="noreferrer">{title}</a> : title}</td>
+              <td class="n">{entries.length.toLocaleString("en-GB")}</td>
+              <td class="day">{published ? `${utcDay(Date.parse(published) / 1000, true)} ${published.slice(0, 4)}` : "by us"}</td>
+              <td>{!record ? "at the first check" : same ? "same copy" : "another copy"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="small">The agent compares the investor's name with every name and alias on them, and the wallet with the wallets
+        that the US Treasury names. The fingerprint of each copy is on the ledger, so an auditor can check later which one was used.</p>
+    </div>
   );
 }
 
@@ -236,11 +280,12 @@ function NameProof({ desk, view, file, person }) {
   };
   return (
     <div class="sign-form">
-      <p>The investor now proves to the contract that the name behind the seal, <b>{person.name}</b>, is
-        on none of the lists. The contract never sees the name. This is a zero-knowledge proof, made
-        here in your browser.</p>
+      <p>The fund lives on a public ledger, so it must not know the name <b>{person.name}</b>. It still has to
+        know that this name is on no sanctions list. So the investor's browser compares the name with the lists
+        and makes a proof. <b>The fund gets the proof, never the name.</b></p>
+      <p class="small">Like a card that says “over 18” and shows no birthday. The technique is called a zero-knowledge proof.</p>
       <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.run("prove", "investor", work)}>
-        {desk.busy === "prove" ? "Making the proofs, about ten seconds…" : "Prove it without the name"}
+        {desk.busy === "prove" ? "Making the proofs, about ten seconds…" : "Prove the name is on no sanctions list"}
       </button>
       <Answer desk={desk} id="prove" />
     </div>

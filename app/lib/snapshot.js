@@ -14,12 +14,14 @@ export async function readFund(fund, investor, lastAsked = false) {
     ["factsheet", "terms", "reserves", "nav_waiting"].map((name) => fund.read(name)),
   );
   const { book, roles } = sheet;
-  const [navs, payments, steps] = await Promise.all([
+  const closed = waitingNav?.period ?? sheet.to_price; // zero if every closed period has its price
+  const [navs, payments, steps, orders] = await Promise.all([
     Promise.all(range(Math.max(1, book.priced - 11), book.priced)
       .map((period) => fund.read("nav_record", { period }))),
     Promise.all(range(Math.max(1, book.payments - 9), book.payments)
       .map(async (number) => ({ number, ...await fund.read("payment", { number }) }))),
     readEverything(fund, { book, terms, people: [...Object.values(roles), ...(investor ? [investor] : [])] }),
+    closed > 0 ? fund.read("period", { number: closed }) : null,
   ]);
   const asked = lastAsked ? steps.findLast(({ what }) => what === "screening_asked") : undefined;
   const applicant = investor ?? asked?.wallet;
@@ -27,7 +29,7 @@ export async function readFund(fund, investor, lastAsked = false) {
     ["wallet", "statement"].map((name) => applicant && fund.read(name, { wallet: applicant })),
   );
   return {
-    sheet, terms, reserves, waitingNav, navs, payments, steps, applicant, file, statement,
+    sheet, terms, reserves, waitingNav, orders, navs, payments, steps, applicant, file, statement,
     book, roles, sealMatches: isComplete(steps, book),
   };
 }

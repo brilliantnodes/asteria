@@ -73,7 +73,7 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
     await officer.page.locator(".note-in textarea").fill(report);
     await officer.page.getByText("Recommendation: approve").waitFor();
     await turnOf(investor);
-    await investor.press("Prove it without the name");
+    await investor.press("Prove the name is on no sanctions list");
     await officer.page.locator(".next", { hasText: "decides on the wallet" }).waitFor({ timeout: MINUTE });
     await officer.sign("decide", "officer");
     await turnOf(investor);

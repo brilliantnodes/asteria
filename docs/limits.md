@@ -108,8 +108,9 @@ reviewers of the code found. The five that matter most are also in the [README](
   are in UTC.
 - Values between two prices use the last price. An investor's part of the fee and the expenses is worked out from the
   shares held when they were charged.
-- Anybody who knows the fund can read any wallet's statement, because the ledger is public. It shows the wallet, never
-  the name.
+- On the page an investor finds only their own statement, and the fund's people can choose whose. That is tidiness, not
+  secrecy: the ledger is public, so anybody who knows the fund can work out any wallet's statement. It shows the wallet,
+  never the name.
 - The seal covers the steps, not their amounts. Playing the history again checks most of them, but not every expense,
   nor what the fund holds of each asset. Somebody could even write a whole false file that agrees with itself. So only
   the comparison with the ledger shows that a file is genuine, and `--offline` leaves that out.

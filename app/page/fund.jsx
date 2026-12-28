@@ -17,12 +17,14 @@ import { Safety } from "./parts/safety.jsx";
 import { LetTheAgentIn, Screening } from "./parts/screening.jsx";
 import { Elsewhere, EVERYBODY, isFor, ScreenBar, useScreen } from "./parts/screens.jsx";
 import { Answer, OnLedger } from "./parts/signature.jsx";
+import { Investors } from "./parts/investors.jsx";
 import { StatementPaper } from "./parts/statement.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
 const SECTIONS = {
   screening: { title: "Screening", roles: ["investor", "agent", "officer"], whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
+  investors: { title: "Investors", roles: ["officer"], whose: "Only the fund's own people: the compliance officer", about: "Everybody who asked to be screened, and where they stand.", Part: Investors },
   dealing: { title: "Dealing", roles: ["investor"], whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
   valuation: { title: "Pricing", roles: ["administrator", "reviewer"], whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
   payments: { title: "Payments", roles: ["manager", "reviewer"], whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
@@ -127,7 +129,7 @@ const mySeats = ({ people }) => {
   return mine.length > 1 ? `${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}` : mine[0];
 };
 
-const forStaff = (id) => id === "valuation" || id === "payments";
+const forStaff = (id) => ["investors", "valuation", "payments"].includes(id);
 
 /** Prices and payments are for the fund's own people. An investor's orders are for their own device. */
 const canShow = (id, { people, applicant, file }) => (forStaff(id)

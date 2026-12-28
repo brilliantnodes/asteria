@@ -7,11 +7,11 @@ import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 const PLACES = {
   Investor: ["screening", "dealing", "safety"],
   "Screening agent": ["screening"],
-  "Compliance officer": ["screening", "safety"],
+  "Compliance officer": ["screening", "investors", "safety"],
   Administrator: ["valuation"],
   Reviewer: ["valuation", "payments"],
   Manager: ["payments"],
-  Everybody: ["screening", "dealing", "valuation", "payments", "safety"],
+  Everybody: ["screening", "investors", "dealing", "valuation", "payments", "safety"],
 };
 
 test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t) => {
@@ -41,6 +41,9 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
       assert.deepEqual(await shown(), places, who);
       const wrong = await page.getByRole("button", { name: "Try as somebody else" }).count();
       assert.equal(wrong > 0, who === "Everybody", who);
+      // The whole fund's statements and the auditor's file are not on the investor's screen.
+      const whole = await page.getByRole("button", { name: /^(Monthly and annual statements|File for an auditor)$/ }).count();
+      assert.equal(whole, who === "Investor" ? 0 : 2, who);
     }
     await bar.getByRole("button", { name: "Investor" }).click();
   });
@@ -48,15 +51,24 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
   await t.test("the page leads from person to person, up to the first payment", async () => {
     await act("Investor", "Ask to be screened");
     await act("Screening agent", "Let the agent check");
-    await act("Investor", "Prove it without the name");
+    await page.locator(".lists-used", { hasText: "same copy" }).waitFor({ timeout: MINUTE });
+    assert.match(await wordsIn(page.locator(".lists-used")), /US Treasury.*UN Security Council/);
+    await act("Investor", "Prove the name is on no sanctions list");
     assert.equal(await page.locator(".private").count(), 0); // the agent's file is for the officer
     await act("Compliance officer", "Approve this wallet");
+    await page.locator("#investors", { hasText: /Ada Example.*Approved.*2027/ }).waitFor({ timeout: MINUTE });
     await act("Investor", "Subscribe");
     await act("Administrator", /^Close period/);
     await page.locator("#propose-nav-seat").waitFor();
     await act("Administrator", "Propose this NAV");
     await act("Reviewer", "Approve and deal");
     await act("Investor", /^Collect/);
+    await page.getByRole("button", { name: "Monthly or annual statement" }).click();
+    const paper = page.locator(".paper");
+    await paper.locator(".proof").waitFor();
+    assert.match(await wordsIn(paper), /Money put in 500\.00/);
+    assert.equal(await paper.getByLabel("Whose").count(), 0); // an investor sees no other statement than their own
+    await paper.getByRole("button", { name: "Close" }).click();
     await act("Manager", "Propose");
     await act("Reviewer", "Countersign and pay");
     assert.match(await wordsIn(page.locator("#payments")), /Paid, got/);

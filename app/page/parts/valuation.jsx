@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { pricesThatCount, toPropose } from "../../lib/feeds.js";
-import { cost, dollars, feedDollars, units, when } from "../format.js";
+import { UNIT } from "../../lib/network.js";
+import { cost, dollars, feedDollars, sharePrice, units, when } from "../format.js";
 import { Elsewhere, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
@@ -43,7 +44,7 @@ export function Valuation({ desk, view }) {
   );
 }
 
-function Proposal({ desk, view: { terms, book, assets }, period }) {
+function Proposal({ desk, view: { terms, book, assets, orders }, period }) {
   const { house } = desk;
   const [feed, setFeed] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -64,7 +65,8 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
     <SignLine desk={desk} id="propose-nav" role="administrator" verb="Propose this NAV"
       act={(person) => house.attempt(person, "propose_nav", { administrator: person.address, prices })}>
       <p>Period {period} is closed and needs its price. The administrator says what the assets are
-        worth, and the fund compares that with Reflector's live prices.</p>
+        worth, and the fund compares that with Reflector's live prices.
+        {orders?.subscribed > 0n && ` The ${dollars(orders.subscribed)} dollars of new orders are not in this price. They come in once the reviewer has signed it.`}</p>
       <table>
         <thead><tr><th>Asset</th><th>Held</th><th class="n">Reflector says</th><th class="n">Administrator says</th></tr></thead>
         <tbody>
@@ -77,6 +79,8 @@ function Proposal({ desk, view: { terms, book, assets }, period }) {
           ))}
         </tbody>
       </table>
+      <p class="small"><a href="https://reflector.network" target="_blank" rel="noreferrer">Reflector</a> is an independent service that
+        publishes live market prices on Stellar. It is not one of the fund's people, so it keeps the administrator honest.</p>
       <label class="field">Bend the prices by {off > 0 ? "+" : ""}{off}%
         <input type="range" min="-5" max="5" step="1" value={off}
           onInput={(e) => setOff(Number(e.currentTarget.value))} />
@@ -111,7 +115,7 @@ function FeedSays({ heard: { price, answers: [first, second], frozen, agreed, to
 
 function WaitingNav({ desk, view }) {
   const { house, people } = desk;
-  const { waitingNav: nav, roles, terms, book } = view;
+  const { waitingNav: nav, orders, roles, terms, book } = view;
   // The fund asks the feed again at every signature, so the page keeps asking too: the feed can
   // fall silent, or come back, while a NAV waits.
   const [silent, setSilent] = useState(nav.feed_silent);
@@ -124,6 +128,7 @@ function WaitingNav({ desk, view }) {
   return (
     <>
       <NavTable nav={nav} />
+      {orders?.subscribed > 0n && <ComingIn nav={nav} subscribed={orders.subscribed} firstPrice={terms.first_price} />}
       <Signed role="administrator" address={roles.administrator} note={`proposed ${when(nav.proposed_at)}`} />
       {silent && !nav.officer_confirmed && (
         <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
@@ -134,7 +139,7 @@ function WaitingNav({ desk, view }) {
       )}
       <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"
         act={(person) => house.attempt(person, "approve_nav", { reviewer: person.address, nav: nav.nav })}>
-        <p>The second key. The reviewer signs exactly {dollars(nav.nav)} dollars, and every order of
+        <p>The second key. The reviewer signs net assets of exactly {dollars(nav.nav)} dollars, and every order of
           period {nav.period} is dealt in the same transaction.</p>
       </SignLine>
       {people.reviewer && isFor(desk, "reviewer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() =>
@@ -147,9 +152,29 @@ function WaitingNav({ desk, view }) {
   );
 }
 
+/** What the reviewer's signature brings into the fund. The contract rounds shares down, and so does this. */
+function ComingIn({ nav, subscribed, firstPrice }) {
+  const first = nav.shares === 0n;
+  const shares = first ? (subscribed * UNIT) / firstPrice : (subscribed * nav.shares) / nav.nav;
+  return (
+    <>
+      <p><b>{first && nav.nav === 0n ? "Why is everything zero?" : "Where is the new money?"}</b> The price is worked out before the
+        new money comes in, so that nobody's order can change it. {first && "This is the fund's first price, so it owns nothing yet."}</p>
+      <table class="coming-in">
+        <caption>When the reviewer signs</caption>
+        <tbody>
+          <tr><td>New money comes in</td><td /><td class="n">{dollars(subscribed)}</td></tr>
+          <tr><td>New shares for it</td><td class="n small">at {sharePrice(first ? firstPrice : nav.share_price)} each</td><td class="n">{units(shares)}</td></tr>
+          <tr class="total"><td>Net assets with the new money</td><td class="n small">{units(nav.shares + shares)} shares</td><td class="n">{dollars(nav.nav + subscribed)}</td></tr>
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 export const NavTable = ({ nav }) => (
   <table>
-    <caption>Net asset value, period {nav.period}</caption>
+    <caption>Net asset value, period {nav.period}, before its orders</caption>
     <tbody>
       <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>
       {nav.lines.filter((line) => line.units > 0n).map((line) => (

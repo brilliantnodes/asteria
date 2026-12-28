@@ -64,7 +64,7 @@ test("a new wallet takes the investor's seat without paying a fee, and then sign
   await page.locator("#screening input").fill("Ada Example");
   await sign("ask", "investor");
   await press("Let the agent check");
-  await press("Prove it without the name");
+  await press("Prove the name is on no sanctions list");
   await sign("decide", "officer");
   await sign("subscribe", "investor");
   const alone = signed.slice(1);

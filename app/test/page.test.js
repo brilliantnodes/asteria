@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { build, preview } from "vite";
+import { statusOf } from "../page/parts/next.js";
 
 test("the page builds, and serves the lists, the proof program and its key", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "asteria-page-"));
@@ -32,4 +33,17 @@ test("the page builds, and serves the lists, the proof program and its key", asy
     await server.close();
     rmSync(outDir, { recursive: true });
   }
+});
+
+test("the officer reads each investor's status in words", () => {
+  const LATER = BigInt(Math.floor(Date.now() / 1000) + 1000);
+  const file = (more) => ({ standing: 0, asked_at: 0n, screened_at: 0n, valid_until: 0n, ...more });
+  const says = (more) => statusOf(file(more));
+  assert.equal(says({ asked_at: 5n }), "Asked, waits for the agent");
+  assert.equal(says({ asked_at: 5n, screened_at: 6n }), "Asked, waits for the officer");
+  assert.equal(says({ standing: 1, valid_until: LATER }), "Approved");
+  assert.equal(says({ standing: 1, valid_until: 9n }), "Approval ended");
+  assert.equal(says({ standing: 1, valid_until: LATER, asked_at: 5n }), "Approved, and asked again: waits for the agent");
+  assert.equal(says({ standing: 2 }), "Refused");
+  assert.equal(says({ standing: 3, asked_at: 5n }), "Frozen");
 });

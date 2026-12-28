@@ -22,6 +22,19 @@ const SEAT_OF = {
 /** Whether an approval has run out, or the officer ended it. */
 export const hasEnded = (file) => file?.standing === 1 && Number(file.valid_until) * 1000 <= Date.now();
 
+const [APPROVED, REFUSED, FROZEN] = [1, 2, 3];
+
+/** A wallet's status in words, from its file on the ledger. */
+export function statusOf(file) {
+  if (file.standing === FROZEN) return "Frozen";
+  if (file.asked_at > 0n) {
+    const waits = file.screened_at > 0n ? "waits for the officer" : "waits for the agent";
+    return file.standing === APPROVED && !hasEnded(file) ? `Approved, and asked again: ${waits}` : `Asked, ${waits}`;
+  }
+  if (file.standing === APPROVED) return hasEnded(file) ? "Approval ended" : "Approved";
+  return file.standing === REFUSED ? "Refused" : "Never decided";
+}
+
 /** Whether the ledger has a proof for the newest copy of every list. `lists` are their numbers. */
 export const isProved = (file, terms, lists) =>
   lists.length >= terms.required_lists.length && lists.every((number) => file.cleared.includes(number));

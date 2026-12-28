@@ -7,6 +7,19 @@ import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 
 const NAME = "Quillon Vantrease"; // must never leave the browser
 
+/**
+ * The page counts the shares a second time in Stellar's public list of accounts. That list can be
+ * down while the network runs. Then the page has to say so, and this asks the list itself first.
+ */
+async function sharesCounted(page) {
+  const counted = page.getByText("Stellar counts the same number of shares");
+  const silent = page.getByText("Stellar's public list of accounts does not answer now");
+  await counted.or(silent).waitFor({ timeout: 2 * MINUTE });
+  if (await counted.count() > 0) return;
+  const { status } = await fetch("https://horizon-testnet.stellar.org/assets?limit=1");
+  assert.ok(status >= 500, `the list answers (${status}), but the page says that it does not`);
+}
+
 test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE }, async (t) => {
   const { page, errors, requests } = await open();
   const { press, sign, next } = visitor(page);
@@ -35,7 +48,7 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await refused("too-soon", "officer", /has not screened/);
     await press("Let the agent check");
     await refused("decide", "officer", /has not been proved/);
-    await press("Prove it without the name");
+    await press("Prove the name is on no sanctions list");
     await refused("decide", "agent", /Only the compliance officer/);
     await sign("decide", "officer");
     assert.match(await wordsIn(page.locator("#screening")), /is approved until/);
@@ -47,6 +60,8 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await page.locator("#propose-nav-seat").waitFor();
     await refused("propose-nav", "manager", /administrator/);
     await sign("propose-nav", "administrator");
+    // The first price is of an empty fund. The page has to say where the investor's money is.
+    assert.match(await wordsIn(page.locator(".coming-in")), /New money comes in 500\.00 New shares for it at 10\.00 each 50 .*50 shares 500\.00/);
     await refused("approve-nav", "administrator", /Only the reviewer/);
     await sign("approve-nav", "reviewer");
     await press(/^Collect/);
@@ -72,7 +87,7 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
   });
 
   await t.test("the books and Stellar agree all along", async () => {
-    await page.getByText("Stellar counts the same number of shares").waitFor({ timeout: 2 * MINUTE });
+    await sharesCounted(page);
   });
 
   await t.test("the investor leaves with a slice of everything, alone", async () => {
@@ -84,7 +99,7 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await page.locator("button:enabled", { hasText: "Take it in kind" }).click({ timeout: 4 * MINUTE });
     await page.getByText(/You left with/).waitFor({ timeout: 2 * MINUTE });
     // Fewer shares are left now. That must not look like shares made by hand.
-    await page.getByText("Stellar counts the same number of shares").waitFor({ timeout: 2 * MINUTE });
+    await sharesCounted(page);
     assert.equal(await page.locator(".factsheet .problem").count(), 0);
   });
 

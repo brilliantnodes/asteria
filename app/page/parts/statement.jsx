@@ -11,7 +11,12 @@ import { Paper } from "./papers.jsx";
 
 /** `asked` is the end of a statement's link: whose statement, and perhaps which one and up to when. */
 export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
-  const [wanted, setWanted] = useState(() => readAsked(asked));
+  // An investor's own screen shows that investor's statements. The fund's own people can choose whose.
+  const own = desk.screen === "investor" ? desk.people.investor?.address : undefined;
+  const [wanted, setWanted] = useState(() => {
+    const named = readAsked(asked);
+    return own && named?.who !== own ? { who: own } : named;
+  });
   const [books, setBooks] = useState(null);
   const [problem, setProblem] = useState(null);
 
@@ -36,7 +41,7 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
     return (
       <Paper title="No such statement" blank close={close}>
         <p role="alert">This link names no statement of this fund. It may have been cut off, or somebody changed it.</p>
-        <p class="no-print"><button type="button" class="quiet" onClick={() => setWanted({ who: FUND })}>Show the fund's newest statement</button></p>
+        <p class="no-print"><button type="button" class="quiet" onClick={() => setWanted({ who: own ?? FUND })}>Show {own ? "your" : "the fund's"} newest statement</button></p>
       </Paper>
     );
   }
@@ -51,14 +56,14 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
   return (
     <Paper title={`Statement, ${inTitle(chosen.name)}`} fund={fund} close={close}>
       <div class="statement-choice no-print">
-        <label class="field">Whose
+        {!own && <label class="field">Whose
           <select value={who} onChange={(e) => choose({ who: e.currentTarget.value })}>
             <option value={FUND}>The whole fund</option>
             {[...accounts.keys()].filter((key) => key !== FUND).map((key) => (
               <option key={key} value={key}>{nameOf(key) === short(key) ? `Investor ${short(key)}` : `${nameOf(key)} ${short(key)}`}</option>
             ))}
           </select>
-        </label>
+        </label>}
         <label class="field">For
           <select value={chosen.id} onChange={(e) => choose({ id: e.currentTarget.value })}>
             <Choices label="Months" spans={spans.months} />

@@ -3,16 +3,8 @@
 import { transactionPage } from "../../lib/network.js";
 import { NAME } from "../brand.js";
 import { roleName, short, utcDay, utcMoment } from "../format.js";
+import { Emblem } from "./masthead.jsx";
 import { Scribble } from "./signature.jsx";
-
-/** Two lines, one of them signed: nothing leaves this fund on a single signature. */
-const Emblem = () => (
-  <svg class="emblem" viewBox="0 0 40 40" aria-hidden="true">
-    <circle cx="20" cy="20" r="18.5" />
-    <path class="lines" d="M10 17h20M10 28h20" />
-    <path class="signed" d="M11 16c4-8 6 5 9 0s4 2 8-2" />
-  </svg>
-);
 
 export const Letterhead = ({ fund }) => (
   <header class="letterhead">

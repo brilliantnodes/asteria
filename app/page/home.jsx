@@ -4,7 +4,8 @@ import { openHouse } from "../lib/house.js";
 import { contractPage } from "../lib/network.js";
 import { NAME } from "./brand.js";
 import example from "./example.json";
-import { short } from "./format.js";
+import { roleName, short } from "./format.js";
+import { Masthead } from "./parts/masthead.jsx";
 import { Opening } from "./parts/opening.jsx";
 import { OnLedger, Scribble } from "./parts/signature.jsx";
 import { setTable } from "../lib/table.js";
@@ -12,64 +13,67 @@ import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
 import { keep, keepPlace, ownFunds } from "./session.js";
 
 const SEATS = [
-  ["Manager", "proposes investments and payments", "pay anyone alone"],
-  ["Administrator", "closes the period and proposes the price", "approve that price"],
-  ["Reviewer", "signs every price and every payment as the second person", "start one"],
-  ["Compliance officer", "decides which wallets may hold shares", "touch money"],
-  ["Screening agent", "checks each request against sanctions lists", "approve anybody"],
+  ["manager", "proposes investments and payments", "pay anyone alone"],
+  ["administrator", "closes the period and proposes the price", "approve that price"],
+  ["reviewer", "signs every price and every payment as the second person", "start one"],
+  ["officer", "decides which wallets may hold shares", "touch money"],
+  ["agent", "checks each request against sanctions lists", "approve anybody"],
 ];
 
 export function Home() {
   return (
-    <main class="home">
-      <div class="opening">
-        <div>
-          <h1>No one moves the money alone.</h1>
-          <p class="lead">In a small fund, the same person can often set the price, approve it and send the
-            money. Investors find out later. {NAME} is a fund whose rules are a Stellar contract: every
-            price and every payment needs two people, and the ledger refuses anything less.</p>
-          <OpenFund />
+    <>
+      <Masthead title={<p class="fund-name">An investment fund whose rules are code</p>}>
+        <div class="opening">
+          <div>
+            <h1>No one moves the money alone.</h1>
+            <p class="lead">In a small fund, the same person can often set the price, approve it and send the
+              money. Investors find out later. {NAME} is a fund whose rules are a Stellar contract: every
+              price and every payment needs two people, and the ledger refuses anything less.</p>
+            <OpenFund />
+          </div>
+          <Example />
         </div>
-        <Example />
-      </div>
+      </Masthead>
+      <main class="home">
+        <section aria-labelledby="seats-title">
+          <h2 id="seats-title">Take every seat</h2>
+          <p>Your practice fund comes with the keys of all five people. Each signature belongs to one
+            of them. Choose "Everybody" at the top and press "Try as somebody else" to sign from the wrong seat: the fund refuses. This page sends the call anyway, so that the
+            ledger keeps the failed attempt.</p>
+          <table class="seats">
+            <thead><tr><th>Seat</th><th>Does</th><th>Can never</th></tr></thead>
+            <tbody>{SEATS.map(([seat, does, never]) => <tr key={seat}><th scope="row"><i class="seat-dot" data-seat={seat} />{roleName(seat)}</th><td>{does}</td><td>{never}</td></tr>)}</tbody>
+          </table>
+        </section>
 
-      <section aria-labelledby="seats-title">
-        <h2 id="seats-title">Take every seat</h2>
-        <p>Your practice fund comes with the keys of all five people. Each signature belongs to one
-          of them. Choose "Everybody" at the top and press "Try as somebody else" to sign from the wrong seat: the fund refuses. This page sends the call anyway, so that the
-          ledger keeps the failed attempt.</p>
-        <table class="seats">
-          <thead><tr><th>Seat</th><th>Does</th><th>Can never</th></tr></thead>
-          <tbody>{SEATS.map(([seat, does, never]) => <tr key={seat}><th scope="row">{seat}</th><td>{does}</td><td>{never}</td></tr>)}</tbody>
-        </table>
-      </section>
+        <section aria-labelledby="new-title">
+          <h2 id="new-title">Better for the investor than paper rules</h2>
+          <dl class="promises">
+            <div><dt>A way out that needs nobody</dt><dd>If the people vanish or the price feed dies, you hand your shares in,
+              wait out the time in the terms, sign alone, and take your exact slice of the cash, gold and euro.</dd></div>
+            <div><dt>Your name stays yours</dt><dd>The ledger gets a sealed name, and a proof made in your browser that it is on
+              neither the OFAC nor the UN list. Nobody can read the name from it.</dd></div>
+            <div><dt>No wallet needed</dt><dd>Your fingerprint, face or screen lock can open an account and sign for it.</dd></div>
+            <div><dt>Prices are checked twice</dt><dd>The euro has two Reflector feeds with different sources, and they
+              must agree. A price that stands still for a day no longer counts.</dd></div>
+          </dl>
+        </section>
 
-      <section aria-labelledby="new-title">
-        <h2 id="new-title">Better for the investor than paper rules</h2>
-        <dl class="promises">
-          <div><dt>A way out that needs nobody</dt><dd>If the people vanish or the price feed dies, you hand your shares in,
-            wait out the time in the terms, sign alone, and take your exact slice of the cash, gold and euro.</dd></div>
-          <div><dt>Your name stays yours</dt><dd>The ledger gets a sealed name, and a proof made in your browser that it is on
-            neither the OFAC nor the UN list. Nobody can read the name from it.</dd></div>
-          <div><dt>No wallet needed</dt><dd>Your fingerprint, face or screen lock can open an account and sign for it.</dd></div>
-          <div><dt>Prices are checked twice</dt><dd>The euro has two Reflector feeds with different sources, and they
-            must agree. A price that stands still for a day no longer counts.</dd></div>
-        </dl>
-      </section>
-
-      <section aria-labelledby="check-title">
-        <h2 id="check-title">Check it yourself</h2>
-        <dl class="checks">
-          <div><dt>Registry that opens the funds</dt><dd><a href={contractPage(deployment.registry)} target="_blank" rel="noreferrer">{short(deployment.registry)}</a>, with no owner</dd></div>
-          <div><dt>Code every fund runs</dt><dd><code>{deployment.code.fund}</code></dd></div>
-          <div><dt>A fund with eight periods behind it</dt><dd><a href={`#/fund/${example.history}`}>{short(example.history)}</a>, open to read</dd></div>
-          <div><dt>Live prices</dt><dd><a href={contractPage(deployment.feed)} target="_blank" rel="noreferrer">Reflector</a>, gold and euro</dd></div>
-        </dl>
-        <p class="small">Everything here runs on a test network with money that is worth nothing. It is not an
-          offer to invest. {NAME} has no link to Asteria
-          Investment Managers, Asteria Vision Fund or any other firm with that name.</p>
-      </section>
-    </main>
+        <section aria-labelledby="check-title">
+          <h2 id="check-title">Check it yourself</h2>
+          <dl class="checks">
+            <div><dt>Registry that opens the funds</dt><dd><a href={contractPage(deployment.registry)} target="_blank" rel="noreferrer">{short(deployment.registry)}</a>, with no owner</dd></div>
+            <div><dt>Code every fund runs</dt><dd><code>{deployment.code.fund}</code></dd></div>
+            <div><dt>A fund with eight periods behind it</dt><dd><a href={`#/fund/${example.history}`}>{short(example.history)}</a>, open to read</dd></div>
+            <div><dt>Live prices</dt><dd><a href={contractPage(deployment.feed)} target="_blank" rel="noreferrer">Reflector</a>, gold and euro</dd></div>
+          </dl>
+          <p class="small">Everything here runs on a test network with money that is worth nothing. It is not an
+            offer to invest. {NAME} has no link to Asteria
+            Investment Managers, Asteria Vision Fund or any other firm with that name.</p>
+        </section>
+      </main>
+    </>
   );
 }
 

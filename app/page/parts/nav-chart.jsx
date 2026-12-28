@@ -23,6 +23,7 @@ export function NavChart({ points }) {
   const [low, high] = [ticks[0], ticks.at(-1)];
   const x = (i) => (last === 0 ? 50 : (i / last) * 100);
   const y = (price) => 100 - ((price - low) / (high - low)) * 100;
+  const line = prices.map((price, i) => `${x(i)},${y(price)}`).join(" ");
   const point = points[at];
   const worth = point.value === undefined ? "" : `, net assets ${dollars(point.value)}`;
   const words = `${point.name}, ${utcDay(point.at)}: ${sharePrice(point.price)} dollars a share${worth}`;
@@ -50,7 +51,8 @@ export function NavChart({ points }) {
         {ticks.map((tick) => <span key={tick} class="tick" style={{ top: `${y(tick)}%` }}><i>{tick.toFixed(digits)}</i></span>)}
         <span class="cross" style={{ left: `${x(at)}%` }} />
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polyline points={prices.map((price, i) => `${x(i)},${y(price)}`).join(" ")} vector-effect="non-scaling-stroke" />
+          <polygon points={`${x(0)},100 ${line} ${x(last)},100`} />
+          <polyline points={line} vector-effect="non-scaling-stroke" />
         </svg>
         <span class="dot" style={{ left: `${x(at)}%`, top: `${y(prices[at])}%` }} />
       </div>

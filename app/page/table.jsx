@@ -8,6 +8,7 @@ import { NAME } from "./brand.js";
 import { roleName, short } from "./format.js";
 import { Code, isLocal } from "./parts/code.jsx";
 import { Opening } from "./parts/opening.jsx";
+import { Masthead } from "./parts/masthead.jsx";
 import { keepLooking } from "./patience.js";
 import { Scribble } from "./parts/signature.jsx";
 import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
@@ -111,32 +112,35 @@ export function Table({ address }) {
     if (fund && seated && !busy) goToFund();
   }, [fund, Boolean(seated)]);
 
-  if (!table) return <main class="message"><p role="status">{unread ?? "Reading the table from the ledger…"}</p>{unread && <p><a href="#/">Back to the start</a></p>}</main>;
+  if (!table) return <><Masthead /><main class="message"><p role="status">{unread ?? "Reading the table from the ledger…"}</p>{unread && <p><a href="#/">Back to the start</a></p>}</main></>;
   return (
-    <main class="table-page">
-      <h1>{place?.host ? "Ask others to take a seat" : seated ? `You are ${inside(place.seat)}` : "Take a seat"}</h1>
-      {place?.host && <Invite address={address} />}
-      {!place?.host && !seated && <p class="lead">This fund is run by people who each sign on their own device. Nobody can sign
-        for you, and you cannot sign for anybody else. Everything is on a test network, with money that is worth nothing.</p>}
-      {seated && <p class="lead">You sign on this device, and nobody else can. {fund
-        ? "" : "Wait for the person who sent you the link to open the fund. This page goes there by itself."}</p>}
-      {lost && !fund && <p class="problem">Somebody else took that seat a moment before you. Please choose another one.</p>}
-      <Seats table={table} place={seated ? place : null} />
-      {!place?.host && !seated && !fund && <Choose taken={table.seats} busy={Boolean(busy)} sit={sit} />}
-      {fund && seated && !busy && <p><button type="button" onClick={goToFund}>Go to the fund</button></p>}
-      {fund && place?.host && ownFunds().includes(fund) && <p><a href={`#/fund/${fund}`}>The fund is open. Go there.</a></p>}
-      {fund && !(place?.host && ownFunds().includes(fund)) && (!seated || problem) && <p><a href={`#/fund/${fund}`}>The fund is open. Look at it as a visitor.</a></p>}
-      {place?.host && !fund && !opening && (
-        <>
-          <button type="button" class="big" disabled={Boolean(busy)} onClick={open}>Open the fund</button>
-          <p class="small">Seats that nobody took stay with you, on practice keys. So does the screening agent, which is a program. This
-            browser keeps them, so come back to it if you close the page.</p>
-        </>
-      )}
-      {opening && !fund && <Opening hashes={opening} seated={table.seats} />}
-      {busy && !opening && <p role="status" class="writing">{busy}</p>}
-      {problem && <p class="problem" role="alert">{problem}</p>}
-    </main>
+    <>
+      <Masthead title={<p class="fund-name">A fund that people run together</p>} />
+      <main class="table-page">
+        <h1>{place?.host ? "Ask others to take a seat" : seated ? `You are ${inside(place.seat)}` : "Take a seat"}</h1>
+        {place?.host && <Invite address={address} />}
+        {!place?.host && !seated && <p class="lead">This fund is run by people who each sign on their own device. Nobody can sign
+          for you, and you cannot sign for anybody else. Everything is on a test network, with money that is worth nothing.</p>}
+        {seated && <p class="lead">You sign on this device, and nobody else can. {fund
+          ? "" : "Wait for the person who sent you the link to open the fund. This page goes there by itself."}</p>}
+        {lost && !fund && <p class="problem">Somebody else took that seat a moment before you. Please choose another one.</p>}
+        <Seats table={table} place={seated ? place : null} />
+        {!place?.host && !seated && !fund && <Choose taken={table.seats} busy={Boolean(busy)} sit={sit} />}
+        {fund && seated && !busy && <p><button type="button" onClick={goToFund}>Go to the fund</button></p>}
+        {fund && place?.host && ownFunds().includes(fund) && <p><a href={`#/fund/${fund}`}>The fund is open. Go there.</a></p>}
+        {fund && !(place?.host && ownFunds().includes(fund)) && (!seated || problem) && <p><a href={`#/fund/${fund}`}>The fund is open. Look at it as a visitor.</a></p>}
+        {place?.host && !fund && !opening && (
+          <>
+            <button type="button" class="big" disabled={Boolean(busy)} onClick={open}>Open the fund</button>
+            <p class="small">Seats that nobody took stay with you, on practice keys. So does the screening agent, which is a program. This
+              browser keeps them, so come back to it if you close the page.</p>
+          </>
+        )}
+        {opening && !fund && <Opening hashes={opening} seated={table.seats} />}
+        {busy && !opening && <p role="status" class="writing">{busy}</p>}
+        {problem && <p class="problem" role="alert">{problem}</p>}
+      </main>
+    </>
   );
 }
 
@@ -148,7 +152,7 @@ const Seats = ({ table, place }) => (
         const address = table.seats[seat];
         return (
           <tr key={seat}>
-            <th scope="row">{roleName(seat)}</th>
+            <th scope="row"><i class="seat-dot" data-seat={seat} />{roleName(seat)}</th>
             <td>{DOES[seat]}</td>
             <td>{address
               ? <span class="ink-small"><Scribble address={address} /> {place?.person.address === address ? "you" : short(address)}</span>

@@ -2,9 +2,9 @@ import "@fontsource-variable/archivo/wdth.css";
 import "./style.css";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { NAME } from "./brand.js";
 import { Fund } from "./fund.jsx";
 import { Home } from "./home.jsx";
+import { Foot } from "./parts/masthead.jsx";
 import { Table } from "./table.jsx";
 import { whenWaiting } from "./wallet.js";
 
@@ -39,15 +39,11 @@ function App() {
   }, []);
   return (
     <>
-      <header class="masthead">
-        <a href="#/" class="name">{NAME}</a>
-        <span class="testnet">Test network, test money</span>
-      </header>
       {kind === "fund" && <Fund key={address} address={address} asked={statement} />}
       {kind === "table" && <Table key={address} address={address} />}
       {!kind && <Home />}
       <WalletWaits />
-      <footer><a href="https://www.brilliantnodes.com/" target="_blank" rel="noreferrer">Built by <b>Brilliant Nodes</b>, on Stellar</a></footer>
+      <Foot />
     </>
   );
 }

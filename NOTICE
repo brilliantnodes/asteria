@@ -5,3 +5,7 @@ The code in this repository is licensed under the Apache License, Version 2.0 (s
 
 The licence does not cover the name Asteria, the logo, the pictures, the video, or the texts that
 describe the project (README.md and the docs folder). All rights in those are reserved.
+
+The Stellar logo in app/page/parts/stellar-logo.jsx is a trademark of the Stellar Development
+Foundation, shown under its brand policy (https://stellar.org/brand-policy). This is independent
+software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.

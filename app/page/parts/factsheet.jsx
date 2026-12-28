@@ -1,6 +1,7 @@
 import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, roleName, sharePrice, short, units, when } from "../format.js";
+import { Engraving } from "./masthead.jsx";
 import { Answer, OnLedger } from "./signature.jsx";
 
 export function Factsheet({ desk, view, showStatement }) {
@@ -18,9 +19,12 @@ export function Factsheet({ desk, view, showStatement }) {
   const all = parts.reduce((sum, part) => sum + part, 0n);
   return (
     <section class="factsheet" aria-labelledby="factsheet-title">
-      <h2 id="factsheet-title">Factsheet</h2>
-      <p class="price"><span>{sharePrice(sheet.share_price)}</span> dollars a share</p>
-      <p class="small">{latest?.approved_at ? `Period ${latest.period}, approved ${when(latest.approved_at)}` : "The first price, set in the terms"}</p>
+      <div class="certificate">
+        <Engraving />
+        <h2 id="factsheet-title">Factsheet</h2>
+        <p class="price"><span>{sharePrice(sheet.share_price)}</span> dollars a share</p>
+        <p class="small">{latest?.approved_at ? `Period ${latest.period}, approved ${when(latest.approved_at)}` : "The first price, set in the terms"}</p>
+      </div>
       <dl>
         <div><dt>Net assets</dt><dd>{dollars(book.net_assets)}</dd></div>
         <div><dt>Shares in issue</dt><dd>{units(book.shares)}</dd></div>
@@ -124,7 +128,7 @@ function PriceLine({ navs }) {
 export const concerns = (investor, { who, wallet, what }) => who === investor || wallet === investor || what === "nav_approved";
 
 /** Every step from the contract, with the refused calls in between. An investor sees only what concerns them. */
-export function Record({ desk, view, nameOf, stepName }) {
+export function Record({ desk, view, seats, nameOf, stepName }) {
   const { steps, sealMatches, book } = view;
   const own = desk.screen === "investor";
   const { links = new Map(), refusals: all = [] } = desk.sent ?? {};
@@ -134,12 +138,12 @@ export function Record({ desk, view, nameOf, stepName }) {
   const lines = [
     ...shown.map((step) => ({
       at: Number(step.at), key: `s${step.place}`, place: step.place,
-      who: nameOf(step.who), text: stepName(step.what), note: step.note, hash: hashes.get(step.place),
+      by: step.who, who: nameOf(step.who), text: stepName(step.what), note: step.note, hash: hashes.get(step.place),
     })),
     ...desk.log.filter((entry) => entry.refusal && (!own || entry.who === roleName("investor"))).map((entry, i) => ({
-      at: entry.at, key: `r${i}`, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
+      at: entry.at, key: `r${i}`, by: entry.who, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
     })),
-    ...refusals.map(({ at, who, why, hash }) => ({ at, key: hash, who: nameOf(who), text: why, hash, refused: true })),
+    ...refusals.map(({ at, who, why, hash }) => ({ at, key: hash, by: who, who: nameOf(who), text: why, hash, refused: true })),
   ].sort((a, b) => b.at - a.at || (b.place ?? 0) - (a.place ?? 0));
   return (
     <section class="record" aria-labelledby="record-title">
@@ -156,7 +160,7 @@ export function Record({ desk, view, nameOf, stepName }) {
       {/* The list scrolls, so the keyboard must be able to reach it. */}
       <ol tabIndex={0} aria-labelledby="record-title">
         {lines.map((line) => (
-          <li key={line.key} class={line.refused ? "was-refused" : ""}>
+          <li key={line.key} class={line.refused ? "was-refused" : ""} data-seat={seats.find(([seat, holder]) => [holder, roleName(seat)].includes(line.by))?.[0]}>
             <time>{when(line.at)}</time>
             <span><b>{line.who}</b> {line.refused ? "was refused. " : ""}{line.text}{line.note ? `: ${line.note}` : ""}</span>
             <OnLedger hash={line.hash}>ledger</OnLedger>

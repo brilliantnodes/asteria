@@ -46,7 +46,7 @@ export function ScreenBar({ desk, turn }) {
       <p class="screens-title">{desk.house.shared ? "Your screens" : "You play every person here. Whose screen do you want to see?"}</p>
       <p class="screens-choice">
         {screens.map((name) => (
-          <button key={name} type="button" aria-pressed={name === screen} onClick={() => open(name)}>
+          <button key={name} type="button" data-seat={name} aria-pressed={name === screen} onClick={() => open(name)}>
             {name === EVERYBODY ? "Everybody" : roleName(name)}
             {name === turn && <span class="turn">next</span>}
             {name === "manager" && desk.rejected.length > 0 && <span class="turn is-bad">{desk.rejected.length} rejected</span>}
@@ -61,6 +61,7 @@ export function ScreenBar({ desk, turn }) {
 /** Stands where somebody else has to act, with the way to their screen if this device has it. */
 export function Elsewhere({ desk, role, what }) {
   const title = roleName(role).toLowerCase();
+  if (desk.screen === role) return <p class="elsewhere">First it is your turn above: {what}.</p>;
   return (
     <p class="elsewhere">Waiting for the {title}: {what}.{" "}
       {desk.screens.includes(role)

@@ -12,6 +12,7 @@ import { Devices } from "./parts/devices.jsx";
 import { concerns, Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote } from "./parts/papers.jsx";
+import { Masthead } from "./parts/masthead.jsx";
 import { NavChart } from "./parts/nav-chart.jsx";
 import { Payments, PaymentTable } from "./parts/payments.jsx";
 import { Performance } from "./parts/performance.jsx";
@@ -49,14 +50,17 @@ export function Fund({ address, asked }) {
   useEffect(() => { if (asked) setPaper({ statement: asked }); }, [asked]);
   if (problem) {
     return (
-      <main class="message">
-        <h1>This fund cannot be read</h1>
-        <p>{problem}</p>
-        <p><button type="button" onClick={() => location.reload()}>Try again</button> <a href="#/">Back to the start</a></p>
-      </main>
+      <>
+        <Masthead />
+        <main class="message">
+          <h1>This fund cannot be read</h1>
+          <p>{problem}</p>
+          <p><button type="button" onClick={() => location.reload()}>Try again</button> <a href="#/">Back to the start</a></p>
+        </main>
+      </>
     );
   }
-  if (!view) return <main class="message"><p role="status">Reading the fund from the ledger…</p></main>;
+  if (!view) return <><Masthead /><main class="message"><p role="status">Reading the fund from the ledger…</p></main></>;
 
   const fund = { name: view.sheet.name, address };
   const next = house && nextStep(desk, view);
@@ -68,56 +72,59 @@ export function Fund({ address, asked }) {
   };
 
   return (
-    <main class={house ? "fund" : "fund is-visited"}>
-      <header class="fund-head">
-        <p class="small"><a href={contractPage(address)} target="_blank" rel="noreferrer">{short(address)}</a> on Stellar's test network</p>
-        <h1>{fund.name}</h1>
-        {house?.shared && <p>You are {mySeats(house)}. The others sign on their own devices, and this page follows them.</p>}
-        {!next && <p>You are reading this fund. To sign in it, <a href="#/">open one of your own</a>.</p>}
-      </header>
-      {view.doubts.length > 0 && (
-        <div class="doubts" role="note">
-          <p><b>Look twice.</b> This fund runs the same code, but whoever opened it chose other terms:</p>
-          <ul>{view.doubts.map((doubt) => <li key={doubt}>{doubt}</li>)}</ul>
+    <>
+      <Masthead title={<h1 class="fund-name">{fund.name}</h1>}>
+        <div class="fund-head">
+          <p>An investment fund whose rules are the contract <a href={contractPage(address)} target="_blank" rel="noreferrer">{short(address)}</a></p>
+          {house?.shared && <p>You are {mySeats(house)}. The others sign on their own devices, and this page follows them.</p>}
+          {!next && <p>You are reading this fund. To sign in it, <a href="#/">open one of your own</a>.</p>}
         </div>
-      )}
-      {next && <ScreenBar desk={desk} turn={next.seat} />}
-      {next && (
-        <div class="next" role="status">
-          <span><NextLine desk={desk} next={next} /></span>
-          <Latest desk={desk} steps={view.steps} />
+      </Masthead>
+      <main class={house ? "fund" : "fund is-visited"} data-seat={next && desk.screen}>
+        {view.doubts.length > 0 && (
+          <div class="doubts" role="note">
+            <p><b>Look twice.</b> This fund runs the same code, but whoever opened it chose other terms:</p>
+            <ul>{view.doubts.map((doubt) => <li key={doubt}>{doubt}</li>)}</ul>
+          </div>
+        )}
+        {next && <ScreenBar desk={desk} turn={next.seat} />}
+        {next && (
+          <div class="next" role="status">
+            <span><NextLine desk={desk} next={next} /></span>
+            <Latest desk={desk} steps={view.steps} />
+          </div>
+        )}
+
+        {house && isFor(desk, "manager") && <Rejected desk={desk} view={view} />}
+
+        <div class="work">
+          {house
+            ? Object.entries(SECTIONS).filter(([id, { roles }]) => isFor(desk, ...roles) || (id === "valuation" && view.waitingNav && isFor(desk, "officer"))).map(([id, { title, roles, whose, about, Part }]) => (
+              <section key={id} id={id} data-seat={roles.includes(desk.screen) ? desk.screen : roles[0]} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
+                {desk.screen === EVERYBODY && <p class="whose">{whose}</p>}
+                <h2 id={`${id}-title`}>{title}</h2>
+                <p class="about">{about}</p>
+                {canShow(id, desk)
+                  ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
+                  : <NotYet id={id} desk={desk} />}
+                {id === "account" && people.investor && desk.statement && (
+                  <button type="button" class="quiet" onClick={() => setPaper({ statement: people.investor.address })}>Monthly or annual statement</button>
+                )}
+              </section>
+            ))
+            : <Papers view={view} />}
+          {Object.keys(people).filter((seat) => people[seat].passkeys && isFor(desk, seat)).map((seat) => <Devices key={seat} desk={desk} seat={seat} />)}
         </div>
-      )}
 
-      {house && isFor(desk, "manager") && <Rejected desk={desk} view={view} />}
+        <div class="side">
+          <Factsheet desk={desk} view={view} showStatement={() => setPaper({ statement: FUND })} />
+          <Record desk={desk} view={view} seats={seats} nameOf={nameOf} stepName={stepName} />
+        </div>
 
-      <div class="work">
-        {house
-          ? Object.entries(SECTIONS).filter(([id, { roles }]) => isFor(desk, ...roles) || (id === "valuation" && view.waitingNav && isFor(desk, "officer"))).map(([id, { title, whose, about, Part }]) => (
-            <section key={id} id={id} class={next.section === id ? "sheet is-next" : "sheet"} aria-labelledby={`${id}-title`}>
-              {desk.screen === EVERYBODY && <p class="whose">{whose}</p>}
-              <h2 id={`${id}-title`}>{title}</h2>
-              <p class="about">{about}</p>
-              {canShow(id, desk)
-                ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
-                : <NotYet id={id} desk={desk} />}
-              {id === "account" && people.investor && desk.statement && (
-                <button type="button" class="quiet" onClick={() => setPaper({ statement: people.investor.address })}>Monthly or annual statement</button>
-              )}
-            </section>
-          ))
-          : <Papers view={view} />}
-        {Object.keys(people).filter((seat) => people[seat].passkeys && isFor(desk, seat)).map((seat) => <Devices key={seat} desk={desk} seat={seat} />)}
-      </div>
-
-      <div class="side">
-        <Factsheet desk={desk} view={view} showStatement={() => setPaper({ statement: FUND })} />
-        <Record desk={desk} view={view} nameOf={nameOf} stepName={stepName} />
-      </div>
-
-      {paper?.note && <ContractNote note={paper.note} desk={desk} view={view} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
-      {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
-    </main>
+        {paper?.note && <ContractNote note={paper.note} desk={desk} view={view} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
+        {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
+      </main>
+    </>
   );
 }
 

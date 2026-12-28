@@ -1,15 +1,19 @@
-/* Paper forms, ink signatures, red stamps. Blue is only ever a signature or a link to one,
-   and red only ever a refusal. */
+/* A share certificate: deep blue with an engraved pattern, a gold line, and white paper to sign on.
+   Signature blue is for what is signed, pressed or followed, gold for what comes next, red only for
+   a refusal. Each person of a fund has a colour, always next to their name. */
 :root {
-  --desk: #e4eaec;
-  --paper: #fbfcfc;
+  --desk: #e6ebf6;
+  --paper: #ffffff;
   --ink: #13212b;
   --faded: #4c5f6b;
-  --rule: #bccad0;
+  --rule: #c3cde2;
   --signature: #1d3fbb;
+  --night: #14246b;
+  --pale: #cdd8f7;
   --refusal: #b3261e;
   --refusal-wash: #fbeceb;
-  --gold: #d9bd6a;
+  --gold: #e6c667;
+  --seat: var(--signature);
   --cash: #c9d8d2;
   --euro: #a9bfdc;
   font: 400 1rem/1.5 "Archivo Variable", system-ui, sans-serif;
@@ -18,8 +22,18 @@
   color-scheme: light;
   font-variant-numeric: lining-nums;
 }
+[data-seat="investor"] { --seat: #1d3fbb; }
+[data-seat="agent"] { --seat: #56636e; } /* a program, so it has the colour of a machine */
+[data-seat="officer"] { --seat: #007f8c; }
+[data-seat="administrator"] { --seat: #a65a00; }
+[data-seat="reviewer"] { --seat: #a3246b; }
+[data-seat="manager"] { --seat: #3f7d1c; }
+[data-seat="everybody"] { --seat: #13212b; }
 * { box-sizing: border-box; }
 body { margin: 0; }
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+#app > * { flex: none; }
+#app > footer { margin-top: auto; padding-top: 3rem; }
 h1, h2, h3, h4 { line-height: 1.12; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(2.2rem, 5.2vw, 4rem); font-weight: 640; font-stretch: 112%; letter-spacing: -0.022em; }
 h2 { font-size: 1.5rem; font-weight: 640; font-stretch: 108%; letter-spacing: -0.01em; }
@@ -35,12 +49,12 @@ code { font: 0.85em ui-monospace, "Cascadia Mono", Menlo, monospace; overflow-wr
 button, input, select { font: inherit; color: inherit; }
 button {
   min-height: 2.75rem; padding: 0.4rem 1.1rem; font-weight: 600; cursor: pointer;
-  color: var(--paper); background: var(--ink); border: 1px solid var(--ink); border-radius: 4px;
+  color: var(--paper); background: var(--signature); border: 1px solid var(--signature); border-radius: 4px;
 }
-button:hover:enabled { background: #2a3f4d; }
+button:hover:enabled { background: var(--night); }
 /* Filled buttons belong to the next step. Everywhere else they are outlines. */
-button.quiet, .sheet:not(.is-next) button:not(.as-link) { color: var(--ink); background: transparent; border-color: #7f929d; }
-button.quiet:hover:enabled, .sheet:not(.is-next) button:not(.as-link):hover:enabled { background: transparent; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+button.quiet, .sheet:not(.is-next) button:not(.as-link) { color: var(--signature); background: transparent; border-color: #8a9fdc; }
+button.quiet:hover:enabled, .sheet:not(.is-next) button:not(.as-link):hover:enabled { background: #f1f4fd; border-color: var(--signature); box-shadow: inset 0 0 0 1px var(--signature); }
 button.wrong-seat, button.wrong-seat:hover:enabled { background: var(--refusal); border-color: var(--refusal); }
 .sheet:not(.is-next) button.wrong-seat:not(.as-link) { color: var(--refusal); border-color: var(--refusal); }
 button.big { font-size: 1.2rem; padding: 0.8rem 1.6rem; }
@@ -48,7 +62,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 button.as-link { all: unset; color: var(--signature); text-decoration: underline; cursor: pointer; }
 button.as-link:focus-visible { outline: 3px solid var(--signature); }
 input, select { min-height: 2.75rem; padding: 0.35rem 0.6rem; background: #fff; border: 1px solid #7f929d; border-radius: 4px; max-width: 100%; }
-input[type="range"] { width: 100%; padding: 0; accent-color: var(--ink); }
+input[type="range"] { width: 100%; padding: 0; accent-color: var(--signature); }
 .field { display: grid; gap: 0.3rem; font-weight: 600; align-content: start; }
 .field small { font-weight: 400; }
 .with-unit { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; }
@@ -57,7 +71,7 @@ input[type="range"] { width: 100%; padding: 0; accent-color: var(--ink); }
 table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-variant-numeric: tabular-nums; }
 caption { text-align: left; font-weight: 640; padding-bottom: 0.3rem; }
 th, td { text-align: left; padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
-thead th { font-weight: 500; font-size: 0.875rem; color: var(--faded); }
+thead th { font-weight: 550; font-size: 0.875rem; color: var(--faded); border-bottom: 2px solid color-mix(in srgb, var(--seat) 45%, white); }
 .n { text-align: right; padding-right: 0; }
 td.n + td.n, th.n + th.n { padding-left: 0.75rem; }
 .scrolls { overflow-x: auto; }
@@ -73,12 +87,37 @@ dl { margin: 0.75rem 0; }
 dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); }
 dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-.masthead, footer, main { width: min(100% - 2rem, 78rem); margin-inline: auto; }
-.masthead { display: flex; justify-content: space-between; align-items: baseline; padding: 1.1rem 0; }
-.name { font-size: 1.35rem; font-weight: 720; font-stretch: 118%; color: var(--ink); text-decoration: none; }
+.masthead, .opening, .fund-head, .network, main { width: min(100% - 2rem, 78rem); margin-inline: auto; }
+
+/* The head of every page. What stands on the band is light, and a paper on it keeps its own ink. */
+.band { position: relative; overflow: hidden; padding: 1.6rem 0; color: var(--paper); background: linear-gradient(100deg, var(--night), var(--signature)); border-bottom: 4px solid var(--gold); }
+.band > :not(.engraving) { position: relative; }
+.engraving, .ribbon { position: absolute; inset: 0; width: 100%; height: 100%; }
+.engraving svg { fill: none; stroke-width: 0.8; }
+.engraving svg * { vector-effect: non-scaling-stroke; }
+.ribbon { stroke: rgb(205 216 247 / 0.24); mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.35) 35%, #000 70%); }
+.rosette { position: absolute; left: 82%; top: 50%; width: 30rem; translate: -50% -50%; stroke: rgb(230 198 103 / 0.55); }
+.band:has(.opening) .rosette { left: 80%; top: 54%; width: 46rem; }
+.certificate .rosette { left: 84%; width: 19rem; }
+.masthead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 1.2rem; align-items: center; }
+.brand { display: contents; color: inherit; text-decoration: none; }
+.band .emblem { width: 5.4rem; fill: #fff; stroke: var(--gold); stroke-width: 20; }
+.name { align-self: end; font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 720; font-stretch: 118%; letter-spacing: -0.01em; line-height: 1; }
+.masthead > .brand:only-child .name { grid-row: span 2; align-self: center; }
+.fund-name { align-self: start; margin: 0; max-width: none; font-size: clamp(1.15rem, 2.6vw, 1.5rem); font-weight: 600; font-stretch: 108%; letter-spacing: 0; line-height: 1.25; color: #f0d68a; }
+.fund-head { margin-top: 0.9rem; font-size: 0.95rem; color: var(--pale); }
+.fund-head p { margin: 0.2rem 0; }
+.band :not(.slip *) > a:not(.brand) { color: #fff; }
+.band .slip { color: var(--ink); }
+.network { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.2rem 2rem; padding: 0.55rem 0; }
+.network p { margin: 0; }
+.network a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; font-weight: 600; color: var(--ink); text-decoration: none; }
+.stellar-logo { height: 1.5rem; width: auto; }
 .testnet { font-size: 0.875rem; color: var(--faded); }
-footer { padding: 3rem 0 2rem; }
-footer a { display: block; padding: 1rem 1.5rem; font-size: 1.15rem; text-align: center; text-decoration: none; color: var(--paper); background: var(--signature); border-radius: 4px; }
+.seat-dot { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.6rem; background: var(--seat); border-radius: 50%; }
+
+footer .trademark { width: min(100% - 2rem, 78rem); max-width: none; margin: 0 auto 1.2rem; font-size: 0.8rem; color: var(--faded); }
+footer a { display: block; padding: 1.3rem 1.5rem; font-size: 1.15rem; text-align: center; text-decoration: none; color: var(--paper); background: linear-gradient(100deg, var(--night), var(--signature)); border-top: 4px solid var(--gold); }
 footer a:hover { text-decoration: underline; }
 .message { padding: 4rem 0; }
 
@@ -105,19 +144,21 @@ footer a:hover { text-decoration: underline; }
 }
 @keyframes stamp { from { scale: 1.5; opacity: 0; } }
 .stamp p { margin: 0; }
-.stamp .code { color: var(--faded); font-size: 0.875rem; }
+.stamp .code { color: var(--faded); font-size: 0.875rem; background: none; }
 .slip { background: var(--paper); border: 1px solid var(--rule); padding: 1.1rem 1.25rem; margin: 1rem 0; }
 
-.screens { grid-column: 1 / -1; padding: 0.9rem 1.25rem; background: var(--paper); border: 1px solid var(--rule); border-top: 4px solid var(--signature); }
+.screens { grid-column: 1 / -1; padding: 0.9rem 1.25rem; background: var(--paper); border: 1px solid var(--rule); border-top: 5px solid var(--seat); }
 .screens p { margin: 0; max-width: none; }
 .screens-title { font-weight: 640; }
 .screens .screens-choice { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; }
-.screens button { padding: 0.4rem 0.9rem; color: var(--ink); background: transparent; border-color: #7f929d; }
-.screens button:hover:enabled { background: var(--desk); }
-.screens button[aria-pressed="true"], .screens button[aria-pressed="true"]:hover { color: var(--paper); background: var(--signature); border-color: var(--signature); }
+.screens button { padding: 0.4rem 0.9rem; color: var(--ink); background: transparent; border-color: color-mix(in srgb, var(--seat) 55%, white); }
+.screens button::before { content: ""; display: inline-block; width: 0.65rem; height: 0.65rem; margin-right: 0.5rem; background: var(--seat); border-radius: 50%; }
+.screens button[aria-pressed="true"]::before { background: var(--paper); }
+.screens button:hover:enabled { background: color-mix(in srgb, var(--seat) 10%, white); }
+.screens button[aria-pressed="true"], .screens button[aria-pressed="true"]:hover { color: var(--paper); background: var(--seat); border-color: var(--seat); }
 .turn { margin-left: 0.5rem; padding: 0.1rem 0.45rem; font-size: 0.75rem; color: var(--ink); background: var(--gold); border-radius: 3px; }
 button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; font-size: 1rem; }
-.whose { margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 640; color: var(--signature); }
+.whose { margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 640; color: var(--seat); }
 .seat-now { align-self: center; font-size: 0.95rem; }
 .try-other { margin: 0.35rem 0 0; }
 .forecast { margin: 0.8rem 0; padding: 0.1rem 0 0.1rem 1rem; border-left: 6px solid var(--gold); }
@@ -131,10 +172,18 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 .wallet-waits p { margin: 0; }
 
 /* Start page */
-.opening { display: grid; gap: 3rem; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; padding: 2.5rem 0 4.5rem; }
+.opening { display: grid; gap: 3rem; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; padding: 2.8rem 0 2.2rem; }
 .lead { font-size: 1.2rem; margin: 1.4rem 0 1.8rem; max-width: 52ch; }
+.opening > div > :is(.lead, .open-fund .small), .open-fund small { color: var(--pale); }
+.open-fund .small, .open-fund small { color: var(--pale); }
+.open-fund select { color: var(--ink); }
+.open-fund button.big { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+.open-fund button.big:hover:enabled { background: #f3dc97; }
+.open-fund button.quiet { color: var(--paper); border-color: var(--pale); }
+.open-fund button.quiet:hover:enabled { background: rgb(255 255 255 / 0.12); border-color: var(--paper); box-shadow: none; }
+.open-fund .problem { padding: 0.6rem 0.9rem; background: var(--refusal-wash); }
 .open-fund { display: grid; gap: 0.9rem; justify-items: start; }
-.opening-steps { max-width: 38rem; padding: 1.25rem 1.5rem; background: var(--paper); border: 1px solid var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.opening-steps { color: var(--ink); max-width: 38rem; padding: 1.25rem 1.5rem; background: var(--paper); border: 1px solid var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .opening-steps h2 { margin: 0; }
 .opening-steps .bar { height: 0.75rem; overflow: hidden; background: var(--desk); border: 1px solid var(--ink); border-radius: 4px; }
 .opening-steps .bar span {
@@ -153,24 +202,26 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 .example { margin: 0; padding: 1.75rem; box-shadow: 0 1.2rem 2.5rem -1.6rem rgb(19 33 43 / 0.45); }
 .example figcaption { font-size: 1.35rem; font-weight: 640; line-height: 1.2; }
 .example .sign-role { flex-basis: 6rem; }
-.home > section { padding: 2.5rem 0; border-top: 1px solid var(--rule); }
+.home > section { padding: 2.2rem 0; }
+.home > section + section { border-top: 4px double var(--signature); }
+.home h2 { color: var(--signature); }
 .seats th[scope="row"] { font-weight: 640; }
 .checks { max-width: 56rem; }
 .checks > div { flex-wrap: wrap; }
 
+.home .seats { background: var(--paper); }
+.home .seats :is(th, td) { padding-left: 1rem; }
 .promises { display: grid; gap: 1.5rem 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); margin-top: 1.5rem; }
-.promises > div { display: block; border: 0; border-top: 2px solid var(--ink); padding: 0.7rem 0 0; }
-.promises dt { font-size: 1.1rem; font-weight: 640; }
+.promises > div { display: block; border: 0; border-top: 4px solid var(--gold); padding: 1rem 1.25rem 1.1rem; background: var(--paper); }
+.promises dt { font-size: 1.1rem; font-weight: 640; color: var(--signature); }
 .promises dd { text-align: left; margin-top: 0.3rem; max-width: 52ch; }
 
 /* A fund */
-.fund { display: grid; gap: 1.5rem 2rem; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); align-items: start; }
-.fund-head { grid-column: 1 / -1; padding-top: 0.75rem; }
-.fund-head h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+.fund { display: grid; margin-top: 1.5rem; gap: 1.5rem 2rem; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); align-items: start; }
 .next {
   position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.2rem 2rem;
-  justify-content: space-between; align-items: baseline; padding: 0.8rem 0; font-size: 1.15rem;
-  background: var(--desk); border-bottom: 1px solid var(--rule);
+  justify-content: space-between; align-items: baseline; padding: 0.7rem 1.25rem; font-size: 1.15rem;
+  background: #fdf8e8; border: 1px solid var(--gold); border-left-width: 6px; box-shadow: 0 0.6rem 1.2rem -1rem rgb(20 36 107 / 0.5);
 }
 .next > span + span { font-size: 0.95rem; }
 .doubts { grid-column: 1 / -1; padding: 0.75rem 1.25rem; background: var(--refusal-wash); }
@@ -178,8 +229,18 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 .sheet, .factsheet, .record { background: var(--paper); border: 1px solid var(--rule); padding: clamp(1rem, 3vw, 1.75rem); }
 .work, .side { display: grid; gap: 1.25rem; min-width: 0; }
 .work > *, .side > * { min-width: 0; }
-.sheet.is-next { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.about { color: var(--faded); margin-top: 0.3rem; }
+.sheet { border-top: 5px solid var(--seat); }
+.sheet > :first-child, .sheet > :first-child > :first-child { margin-top: 0; }
+.sheet > h2, .record > h2 { color: var(--seat); }
+.sheet.is-next { border-color: var(--gold); border-top-color: var(--seat); box-shadow: 0 0 0 2px var(--gold); }
+.about { color: var(--faded); margin: 0.3rem 0 1rem; padding-bottom: 0.7rem; max-width: none; border-bottom: 4px double color-mix(in srgb, var(--seat) 55%, white); }
+.record, .factsheet { --seat: var(--signature); }
+.record { border-top: 5px solid var(--seat); }
+.record li:not([data-seat]) { --seat: var(--ink); }
+.certificate { position: relative; overflow: hidden; margin: calc(-1 * clamp(1rem, 3vw, 1.75rem)) calc(-1 * clamp(1rem, 3vw, 1.75rem)) 1rem; padding: clamp(1rem, 3vw, 1.75rem); color: var(--paper); background: linear-gradient(100deg, var(--night), var(--signature)); border-bottom: 4px solid var(--gold); }
+.certificate > :not(.engraving) { position: relative; }
+.certificate h2 { color: #f0d68a; }
+.certificate .small { margin-bottom: 0; color: var(--pale); }
 .two { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .two > .sign-form { margin: 0; }
 .two .sign-line { align-items: flex-start; }
@@ -195,8 +256,8 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 .price { margin: 0.5rem 0 0; }
 .price span { font-size: 3rem; font-weight: 660; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .price-line { margin: 1rem 0 0; }
-.price-line polyline { fill: none; stroke: var(--ink); stroke-width: 2; }
-.price-line circle { fill: var(--ink); }
+.price-line polyline { fill: none; stroke: var(--signature); stroke-width: 2; }
+.price-line circle { fill: var(--signature); }
 .price-line figcaption { font-size: 0.875rem; color: var(--faded); }
 .mix { display: flex; gap: 2px; font-size: 0.875rem; }
 .mix span { flex-basis: 0; min-width: 3.4rem; padding: 0.3rem 0.5rem; }
@@ -205,6 +266,7 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 .rules li { margin: 0.25rem 0; }
 .record ol { list-style: none; padding: 0; margin: 1rem 0; max-height: 34rem; overflow-y: auto; }
 .record li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); font-size: 0.95rem; }
+.record li b { color: var(--seat); }
 .record time { grid-column: 1 / -1; font-size: 0.8rem; color: var(--faded); }
 .was-refused { color: var(--refusal); }
 .seal { font-weight: 550; }
@@ -212,6 +274,7 @@ button.go { min-height: 2.2rem; margin-left: 0.5rem; padding: 0.2rem 0.9rem; fon
 
 /* A table where people take their seats, and notes between them */
 .table-page { max-width: 60rem; padding: 1.5rem 0 3rem; }
+.table-page h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); color: var(--signature); }
 .invite { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem; align-items: center; margin: 1.5rem 0; }
 .code { width: 100%; background: #fff; }
 .code path { fill: var(--ink); }
@@ -225,9 +288,10 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 .paper { width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
 .letterhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 1rem; align-items: center; margin-bottom: 1.5rem; padding-bottom: 0.9rem; border-bottom: 4px double var(--signature); }
 .letterhead p { margin: 0; max-width: none; }
-.emblem { grid-row: span 2; width: 3.6rem; fill: none; stroke: var(--signature); stroke-width: 2; }
-.emblem .lines { stroke: var(--ink); stroke-width: 1.5; }
-.emblem .signed { stroke-width: 2.4; stroke-linecap: round; }
+.emblem { grid-row: span 2; width: 3.8rem; fill: none; stroke: var(--signature); stroke-width: 14; }
+.emblem path { fill: none; stroke-linecap: round; }
+.emblem .lines { stroke: var(--ink); stroke-width: 16; }
+.emblem .signed { stroke: var(--signature); stroke-width: 24; }
 .letterhead-name { font-size: 1.45rem; font-weight: 680; font-stretch: 110%; line-height: 1.15; }
 .letterhead-about { font-size: 0.8rem; color: var(--faded); }
 .address { font-size: 0.72rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -251,11 +315,18 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 
 @media (max-width: 60rem) {
   .opening, .fund { grid-template-columns: minmax(0, 1fr); }
-  .opening { padding-top: 1rem; gap: 2rem; }
+  .opening { padding: 1.6rem 0 1rem; gap: 2rem; }
+  .band:has(.opening) .rosette { left: 60%; top: 82%; }
   /* A visitor came to read: the factsheet goes before the long run of prices. */
   .is-visited .work { order: 1; }
 }
 @media (max-width: 34rem) {
+  .band { padding: 1.1rem 0; }
+  .band .emblem { width: 3.9rem; }
+  .masthead { column-gap: 0.8rem; }
+  .band .rosette { left: 92%; opacity: 0.4; }
+  .stellar-logo { height: 1.4rem; }
+  .testnet { font-size: 0.8rem; }
   .proof { grid-template-columns: minmax(0, 1fr); }
   .paper { width: calc(100% - 1rem); padding: 1.2rem 1rem; }
   .signed-off { grid-template-columns: minmax(0, 1fr) 7.5rem; }
@@ -286,11 +357,12 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
 .nav-chart strong { font-size: 1.5rem; font-weight: 640; }
 .plot { position: relative; height: 12rem; margin: 1.2rem 0.5rem 0.6rem 3.6rem; cursor: crosshair; touch-action: pan-y; }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.plot polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot polygon { fill: var(--signature); opacity: 0.1; }
+.plot polyline { fill: none; stroke: var(--signature); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .plot .tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
 .plot .tick i { position: absolute; right: 100%; translate: -0.6rem -50%; font-style: normal; font-size: 0.8rem; color: var(--faded); font-variant-numeric: tabular-nums; }
 .plot .cross { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--faded); }
-.plot .dot { position: absolute; width: 11px; height: 11px; translate: -50% -50%; background: var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px var(--paper); }
+.plot .dot { position: absolute; width: 11px; height: 11px; translate: -50% -50%; background: var(--signature); border-radius: 50%; box-shadow: 0 0 0 2px var(--paper); }
 .nav-chart .ends { display: flex; justify-content: space-between; margin: 0 0 0 3.6rem; max-width: none; }
 
 .rejected { grid-column: 1 / -1; padding: 0.9rem 1.25rem; background: var(--refusal-wash); border: 1px solid var(--refusal); border-left-width: 6px; }

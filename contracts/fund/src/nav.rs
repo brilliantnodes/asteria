@@ -30,6 +30,7 @@ pub fn strike(e: &Env, terms: &Terms, book: &mut Book, period: u32) -> Result<()
         fees_due: book.fees_due,
         spent: book.spent,
         prices: feed::closing_prices(e, terms, book),
+        rejected: false,
     };
     let prices = Vec::from_iter(e, closing.prices.iter().map(|found| found.price));
     let known = |(units, price)| units == 0 || price > 0;
@@ -37,6 +38,32 @@ pub fn strike(e: &Env, terms: &Terms, book: &mut Book, period: u32) -> Result<()
         value(e, terms, book, &closing, &prices)?;
     }
     store::save(e, &Key::Closing, &closing);
+    Ok(())
+}
+
+/// Closes the same period again, at this moment, when its NAV cannot come from the last one: a
+/// feed gave no price for something the fund held, or one that jumped, or the reviewer has
+/// rejected the NAV. The history shows it. The orders stay locked in, so none can gain from it.
+pub fn strike_again(e: &Env, caller: &Address) -> Result<(), Error> {
+    people::only(e, caller, Role::Administrator)?;
+    let terms = store::terms(e);
+    let mut book = store::book(e);
+    if book.open_period != book.priced + 2 {
+        return Err(Error::NothingToPrice);
+    }
+    if store::proposal(e).is_some() {
+        return Err(Error::NavAlreadyWaiting);
+    }
+    let closing = store::closing(e).ok_or(Error::NothingToPrice)?;
+    let mut held = closing.units.iter().zip(closing.prices.iter());
+    let sound = held
+        .all(|(units, found)| units == 0 || feed::is_usual(e, &terms, found.price, found.trusted));
+    if sound && !closing.rejected {
+        return Err(Error::ClosingStands);
+    }
+    let number = closing.period;
+    strike(e, &terms, &mut book, number)?;
+    store::record(e, &mut book, caller, "closed_again", number, None, None);
     Ok(())
 }
 
@@ -167,11 +194,16 @@ pub fn confirm_without_feed(e: &Env, caller: &Address, amount: i128) -> Result<(
     Ok(())
 }
 
+/// The reviewer sends a NAV back. There is only one NAV for a closing, so this says that the
+/// closing itself is wrong, and lets the administrator close the period again.
 pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
     people::only(e, caller, Role::Reviewer)?;
     let proposal = store::proposal(e).ok_or(Error::NoNavWaiting)?;
     people::check_reason(&reason)?;
     store::remove(e, &Key::Proposal);
+    let mut closing = store::closing(e).ok_or(Error::NoNavWaiting)?;
+    closing.rejected = true;
+    store::save(e, &Key::Closing, &closing);
     let mut book = store::book(e);
     let number = proposal.period;
     store::record(
@@ -197,14 +229,11 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     let mut book = store::book(e);
     let closing = store::closing(e).ok_or(Error::NoNavWaiting)?;
     for (i, line) in nav.lines.iter().enumerate() {
-        let i = i as u32;
         // Two people have now signed for the closing price, so the fund remembers it, unless it
-        // has heard a newer one since. A price that no feed gave is not remembered, or three
-        // people could walk it anywhere.
-        let remembered = book.seen.get_unchecked(i).trusted;
-        let is_newest = remembered == closing.prices.get_unchecked(i).trusted;
-        if line.units > 0 && line.feed_price > 0 && is_newest {
-            feed::trust(&mut book, i, line.feed_price);
+        // has a newer one. A price that no feed gave is not remembered, or three people could
+        // walk it anywhere.
+        if line.units > 0 && line.feed_price > 0 {
+            feed::trust(&mut book, i as u32, line.feed_price, closing.at);
         }
     }
 
@@ -225,6 +254,12 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     book.spent = (book.spent - spent).max(0);
     book.priced = nav.period;
     deal(e, &terms, &mut book, &nav);
+    // The next period could not end before this NAV.
+    let mut open = store::period(e, book.open_period);
+    if open.ends_at < nav.approved_at {
+        open.ends_at = nav.approved_at;
+        store::save(e, &Key::Period(open.number), &open);
+    }
     store::record(e, &mut book, caller, "nav_approved", nav.period, None, None);
     Ok(nav)
 }

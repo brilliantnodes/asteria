@@ -1,6 +1,6 @@
 //! Leaving with a slice of everything, when nobody else is there to help.
 use super::*;
-use crate::{refused, OrderStatus, Purpose};
+use crate::{refused, OrderStatus};
 
 /// A fund that is almost fully invested, one investor who wants out, and one who stays.
 fn invested() -> (World, Address, Address, u32) {
@@ -14,8 +14,8 @@ fn invested() -> (World, Address, Address, u32) {
     w.price_period();
     w.fund.collect(&leaver, &orders[0]);
     w.fund.collect(&stayer, &orders[1]);
-    w.pay(Purpose::Buy(0), 1_900 * UNIT);
-    w.pay(Purpose::Buy(1), 1_900 * UNIT);
+    w.pay(w.buying(0), 1_900 * UNIT);
+    w.pay(w.buying(1), 1_900 * UNIT);
     let order = w.fund.redeem(&leaver, &w.share.balance(&leaver));
     (w, leaver, stayer, order)
 }
@@ -117,7 +117,7 @@ fn a_frozen_wallet_stays_and_an_expired_one_may_go() {
 fn those_who_stay_keep_what_they_had() {
     let (w, leaver, _, order) = invested();
     // A fee has built up, and it is part of the sum.
-    w.pass(PERIOD);
+    w.pass(MONTH);
     w.price_period();
     w.pass(60 * DAY);
     assert!(w.book().fees_due > 0);
@@ -131,7 +131,7 @@ fn those_who_stay_keep_what_they_had() {
 #[test]
 fn money_already_earned_comes_along() {
     let (w, leaver, _, order) = invested();
-    w.pass(PERIOD);
+    w.pass(MONTH);
     w.price_period(); // the fund had cash for a part of the redemption
     let note = w.fund.note(&leaver, &order);
     assert!(note.to_collect > 0 && note.still_waiting > 0);
@@ -160,7 +160,9 @@ fn an_order_that_was_paid_in_full_cannot_be_taken_twice() {
 #[test]
 fn a_nav_that_waits_stays_fair() {
     let (w, leaver, stayer, order) = invested();
-    w.pass(90 * DAY);
+    w.pass(2 * MONTH);
+    w.price_period();
+    w.pass(MONTH);
     let new = w.investor(1_000);
     let entry = w.fund.subscribe(&new, &(1_000 * UNIT));
     w.close();
@@ -239,7 +241,7 @@ fn dollars_left_behind_wait_with_what_the_order_had_earned() {
     let w = World::new();
     let leaver = w.holder(1_000);
     let order = w.fund.redeem(&leaver, &w.share.balance(&leaver));
-    w.pass(PERIOD);
+    w.pass(MONTH);
     w.price_period(); // the gate pays a tenth
     w.pass(60 * DAY);
     let before = w.book();
@@ -304,7 +306,7 @@ fn leaving_tokens_behind_does_not_move_the_share_price() {
     let mallory = w.holder(1_000);
     let order = w.fund.redeem(&mallory, &(w.share.balance(&mallory) - UNIT));
     for _ in 0..3 {
-        w.pass(PERIOD);
+        w.pass(MONTH);
         w.price_period();
     }
     let ada = w.investor(600);
@@ -326,12 +328,12 @@ fn leaving_tokens_behind_does_not_move_the_share_price() {
 fn a_fee_the_cash_cannot_cover_shrinks() {
     let w = World::new();
     let ada = w.holder(1_000);
-    w.pay(Purpose::Buy(0), 500 * UNIT);
-    w.pay(Purpose::Buy(1), 495 * UNIT);
+    w.pay(w.buying(0), 500 * UNIT);
+    w.pay(w.buying(1), 495 * UNIT);
     let order = w.fund.redeem(&ada, &(w.share.balance(&ada) / 2));
     // Two years of fees are more than the five dollars left in cash.
     for _ in 0..24 {
-        w.pass(PERIOD);
+        w.pass(MONTH);
         w.price_period();
     }
     let before = w.book();
@@ -349,7 +351,7 @@ fn the_largest_slice_fits_in_one_transaction() {
     let w = widest_plan().open_compiled();
     let ada = w.holder_at(1_000, &Vec::from_array(&w.e, [GOLD; 8]));
     for asset in 0..8 {
-        w.pay(Purpose::Buy(asset), 120 * UNIT);
+        w.pay(w.buying(asset), 120 * UNIT);
     }
     let order = w.fund.redeem(&ada, &(50 * UNIT));
     w.pass(90 * DAY);

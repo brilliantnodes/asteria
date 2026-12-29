@@ -18,7 +18,7 @@ pub fn factsheet(e: &Env) -> Factsheet {
         name: terms.name.clone(),
         roles: store::roles(e),
         open_since: open.opened_at,
-        closes_at: open.opened_at + terms.period,
+        ends_at: open.ends_at,
         to_price: if book.open_period > book.priced + 1 {
             book.priced + 1
         } else {

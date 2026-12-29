@@ -3,7 +3,9 @@
 //! The contract holds the fund's money, is the only administrator of its share asset, and
 //! refuses every call that breaks its terms. There is no owner and no upgrade function.
 //!
-//! * Two people sign every NAV and every payment ([`nav`], [`payments`]).
+//! * Two people sign every NAV, at the prices of the moment its period closed ([`nav`]).
+//! * The manager trades alone only near the live price. Two people sign any other trade and
+//!   every bill ([`payments`]).
 //! * Only wallets the compliance officer approved can hold shares ([`people`]).
 //! * Every order of a period is dealt at one NAV, and investors collect ([`dealing`]).
 //! * An investor who has waited too long can leave without anybody ([`leaving`]).
@@ -70,7 +72,7 @@ impl Fund {
         dealing::redeem(&e, &investor, shares)
     }
 
-    /// Takes an order back while its period is open.
+    /// Takes an order back while its period takes orders.
     pub fn cancel(e: Env, investor: Address, order: u32) -> Result<(), Error> {
         dealing::cancel(&e, &investor, order)
     }
@@ -199,9 +201,15 @@ impl Fund {
     // ---- The administrator ----
 
     /// Closes the open period and opens the next. The fund keeps what it holds and the feeds'
-    /// prices of this moment for the NAV. Anyone may do this once the period's time is up.
+    /// prices of this moment for the NAV. Anyone may do this some time after the period's end.
     pub fn close_period(e: Env, caller: Address) -> Result<u32, Error> {
         dealing::close_period(&e, &caller)
+    }
+
+    /// Closes the same period again, at the prices of this moment, if a price was missing or
+    /// had jumped, or the reviewer rejected the NAV.
+    pub fn close_again(e: Env, administrator: Address) -> Result<(), Error> {
+        nav::strike_again(&e, &administrator)
     }
 
     /// Proposes the NAV of the closed period, with one price for each asset in the terms. Each
@@ -221,7 +229,7 @@ impl Fund {
         nav::reject(&e, &reviewer, reason)
     }
 
-    /// Countersigns a payment and makes it.
+    /// Countersigns a trade or a bill and makes it.
     pub fn approve_payment(e: Env, reviewer: Address, payment: u32) -> Result<Payment, Error> {
         payments::approve(&e, &reviewer, payment)
     }
@@ -237,7 +245,8 @@ impl Fund {
 
     // ---- The manager ----
 
-    /// Proposes a payment. No money moves. Returns the payment number.
+    /// Proposes a trade or a bill. A trade at a price near the live one is made at once.
+    /// Anything else waits for the reviewer, and no money moves. Returns its number.
     pub fn propose_payment(
         e: Env,
         manager: Address,

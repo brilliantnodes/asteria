@@ -236,8 +236,9 @@ fn an_approval_has_an_end() {
     w.fund
         .decide_unscreened(officer, &ada, &1, &true, &until, &why);
     let order = w.fund.subscribe(&ada, &(20 * UNIT));
+    w.pass(MONTH);
     w.price_period();
-    w.pass(41 * DAY);
+    w.pass(11 * DAY);
     refused!(w.fund.try_subscribe(&ada, &(20 * UNIT)), ApprovalExpired);
     // She can still collect, leave, and ask again.
     w.fund.collect(&ada, &order);

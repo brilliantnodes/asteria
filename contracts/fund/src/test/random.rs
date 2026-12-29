@@ -2,14 +2,17 @@
 //!
 //! 1. The fund holds at least the dollars and assets its books say.
 //! 2. The shares on Stellar equal the shares in the books.
-//! 3. Dollars left only through a countersigned payment, or to the investor they belong to.
+//! 3. Dollars left only through a trade near the live price, a countersigned payment, or to the
+//!    investor they belong to.
 //! 4. What investors can still collect is covered by the money set aside for them.
 //! 5. Whatever investors left behind is still there and in the books, to the last unit.
-//! 6. Nothing that happens after a period closed changes what its NAV is worked out from.
+//! 6. Nothing that happens after a period closed changes what its NAV is worked out from, unless
+//!    the administrator closes it again.
+//! 7. The manager traded alone only near the live price.
 use std::vec::Vec as List;
 
 use super::*;
-use crate::{OrderKind, OrderStatus, Purpose, Standing};
+use crate::{Closing, OrderKind, OrderStatus, PaymentStatus, Purpose, Standing};
 
 /// A small repeatable random number generator (SplitMix64).
 struct Dice(u64);
@@ -35,7 +38,7 @@ struct Game {
     people: List<Address>,
     gold: i128,
     /// How often each kind of call went through.
-    done: [u32; 15],
+    done: [u32; 16],
 }
 
 impl Game {
@@ -56,7 +59,7 @@ impl Game {
             investors,
             people,
             gold: GOLD,
-            done: [0; 15],
+            done: [0; 16],
         }
     }
 
@@ -67,6 +70,13 @@ impl Game {
         } else {
             right.clone()
         }
+    }
+
+    /// A price for a trade: mostly near one of the two assets', and now and then far away.
+    fn price(&mut self) -> i128 {
+        let near = [self.gold, EURO][self.dice.roll(2) as usize];
+        let far = [10, 10, 100, 300][self.dice.roll(4) as usize];
+        near * (1_000 + self.dice.roll(2 * far + 1) as i128 - far as i128) / 1_000
     }
 
     /// Any amount, from dust to more than the fund has.
@@ -86,7 +96,7 @@ impl Game {
         let order = (1 + recent + self.dice.roll(placed + 1 - recent)) as u32;
         let amount = self.amount();
         let memo = self.w.text("random");
-        let kind = self.dice.roll(15) as usize;
+        let kind = self.dice.roll(16) as usize;
         let fund = FundClient::new(&self.w.e, &self.w.fund.address);
         let went_through = match kind {
             0 => ok(fund.try_subscribe(&self.caller(&investor), &amount)),
@@ -113,13 +123,17 @@ impl Game {
             8 => {
                 let payee = self.dice.pick(&self.people).clone();
                 let purpose = match self.dice.roll(6) {
-                    0 | 1 => Purpose::Buy(self.dice.roll(3) as u32),
-                    2 | 3 => Purpose::Sell(self.dice.roll(3) as u32),
+                    0 | 1 => Purpose::Buy(self.dice.roll(3) as u32, self.price()),
+                    2 | 3 => Purpose::Sell(self.dice.roll(3) as u32, self.price()),
                     4 => Purpose::Expense(payee),
                     _ => Purpose::Fee,
                 };
                 let who = self.caller(&r.manager);
-                ok(fund.try_propose_payment(&who, &purpose, &amount, &memo))
+                let answer = fund.try_propose_payment(&who, &purpose, &amount, &memo);
+                if let Ok(Ok(number)) = answer {
+                    self.check_who_signed(number);
+                }
+                ok(answer)
             }
             9 => ok(fund.try_approve_payment(&self.caller(&r.reviewer), &payment)),
             10 => {
@@ -140,13 +154,22 @@ impl Game {
                     2 => vec![&self.w.e, gold, dollar],
                     _ => vec![&self.w.e],
                 };
-                ok(fund.try_leave_in_kind(&self.caller(&investor), &order, &without))
+                let who = self.caller(&investor);
+                let numbers = 1..=orders(&self.w, &who);
+                let leave = |number| ok(fund.try_leave_in_kind(&who, &number, &without));
+                numbers.rev().any(leave)
             }
             12 => {
                 let caller = self.caller(&r.officer);
                 ok(fund.try_end_approval(&caller, &investor))
             }
             13 => {
+                if self.dice.roll(2) == 0 {
+                    let _ = fund.try_reject_nav(&r.reviewer, &memo);
+                }
+                ok(fund.try_close_again(&self.caller(&r.administrator)))
+            }
+            14 => {
                 fund.listen();
                 let tokens = [&self.w.gold, &self.w.dollar].map(|token| token.address.clone());
                 let token = self.dice.pick(&tokens);
@@ -169,6 +192,29 @@ impl Game {
             }
         };
         self.done[kind] += went_through as u32;
+    }
+
+    /// What the manager may do alone is a trade within 1% of the live price, as long as that is
+    /// within 10% of what the fund remembers. The fund has to make exactly those at once.
+    fn check_who_signed(&self, number: u32) {
+        let made = self.w.fund.payment(&number).unwrap();
+        let alone = match made.purpose {
+            Purpose::Buy(asset, price) | Purpose::Sell(asset, price) => {
+                let (live, seen) = (made.live_price, self.w.book().seen);
+                let last = seen.get_unchecked(asset).trusted;
+                (price - live).abs() <= live / 100 && (live - last).abs() <= last / 10
+            }
+            _ => false,
+        };
+        assert_eq!(made.status == PaymentStatus::Paid, alone, "{made:?}");
+    }
+
+    /// What the NAV that is due will be worked out from.
+    fn closing(&self) -> Option<Closing> {
+        self.w.fund.closing().map(|closing| Closing {
+            rejected: false,
+            ..closing
+        })
     }
 
     /// The prices of the moment the period closed, or now and then something else.
@@ -264,24 +310,25 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
 }
 
 /// Plays one game to its end and says how often each kind of call went through.
-fn play(seed: u64) -> [u32; 15] {
+fn play(seed: u64) -> [u32; 16] {
     let mut game = Game::new(seed);
     for _ in 0..3_000 {
         let before = game.dollars();
         let made = game.done[9];
         let before_collecting = game.done[4];
-        let own = |game: &Game| [2, 3, 4, 11, 13].map(|kind| game.done[kind]);
+        let own = |game: &Game| [2, 3, 4, 11, 14].map(|kind| game.done[kind]);
         let taken_back = own(&game);
         let priced = game.done[7];
-        let closing = game.w.fund.closing();
-        let (left_before, rest_before) = (game.done[11], game.done[13]);
+        let closing = game.closing();
+        let (left_before, rest_before) = (game.done[11], game.done[14]);
+        let again = game.done[13];
         game.turn();
         game.check();
-        if closing.is_some() && game.done[7] == priced {
-            assert_eq!(game.w.fund.closing(), closing, "a closed period changed");
+        if closing.is_some() && game.done[7] == priced && game.done[13] == again {
+            assert_eq!(game.closing(), closing, "a closed period changed");
         }
         let left = game.done[11] > left_before;
-        let rest = game.done[13] > rest_before;
+        let rest = game.done[14] > rest_before;
         if game.done[7] > priced || game.done[4] > before_collecting || left || rest {
             game.check_owed();
         }
@@ -348,7 +395,7 @@ fn leave(game: Game) {
     for asset in 0..2 {
         let units = w.book().units.get_unchecked(asset);
         if units > 0 {
-            w.pay(Purpose::Sell(asset), units);
+            w.pay(w.selling(asset), units);
         }
     }
     let next = |w: &World| {
@@ -362,6 +409,8 @@ fn leave(game: Game) {
             }
         }
     };
+    w.e.ledger().set_timestamp(w.now() + w.terms.price_max_age);
+    w.set_prices(gold, EURO);
     next(&w);
     next(&w);
     collect_all(&w);

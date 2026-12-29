@@ -45,7 +45,7 @@ fn past_prices_can_be_found() {
     w.holder(1_000);
     let mut times = std::vec![w.now()];
     for _ in 0..24 {
-        w.pass(PERIOD);
+        w.pass(MONTH);
         w.price_period();
         times.push(w.now());
     }
@@ -53,7 +53,7 @@ fn past_prices_can_be_found() {
     assert_eq!(at(start), None);
     for time in &times {
         assert_eq!(at(*time), Some(*time));
-        assert_eq!(at(*time + PERIOD - 1), Some(*time), "until the next one");
+        assert_eq!(at(*time + MONTH - 1), Some(*time), "until the next one");
     }
     let last = w.fund.prices(&share, &3).unwrap();
     let found: std::vec::Vec<_> = last.iter().map(|price| price.timestamp).collect();

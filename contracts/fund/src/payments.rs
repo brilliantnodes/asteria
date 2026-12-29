@@ -1,8 +1,12 @@
-//! Money leaving the fund for anyone but an investor. Two people sign, always.
+//! Money leaving the fund for anyone but an investor.
 //!
-//! An investment is an exchange: the dollars leave and the asset arrives in the same
-//! transaction, or nothing happens. The fund measures what really arrived and compares
-//! it with the price feed before it accepts.
+//! An investment is an exchange at a price that the manager names: the dollars leave and the
+//! asset arrives in the same transaction, or nothing happens. The fund measures what really
+//! arrived before it accepts.
+//!
+//! If that price is near the live one, the manager signs alone. The exchange is fair then,
+//! whoever is on the other side, and what it costs counts towards a limit. Any other trade has
+//! to wait for the reviewer. So does every bill, because that money does not come back.
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
     contractclient,
@@ -11,21 +15,29 @@ use soroban_sdk::{
 };
 
 use crate::errors::Error;
-use crate::feed;
-use crate::math::{mul_div, part};
+use crate::feed::{self, Live};
+use crate::math::{is_near, mul_div, part};
 use crate::people;
 use crate::store::{self, Key};
 use crate::types::*;
 
-/// What the fund expects from a counterparty: take `amount` of `give` from `account`,
-/// and send back `take` in the same call.
+/// What the fund expects from a counterparty: take `amount` of `give` from `account`, and send
+/// back `want` of `take` in the same call, or refuse.
 #[allow(dead_code)]
 #[contractclient(name = "DeskClient")]
 pub trait Desk {
-    fn exchange(e: Env, account: Address, give: Address, amount: i128, take: Address) -> i128;
+    fn exchange(
+        e: Env,
+        account: Address,
+        give: Address,
+        amount: i128,
+        take: Address,
+        want: i128,
+    ) -> i128;
 }
 
-/// The manager proposes. No money moves.
+/// The manager proposes. A trade near the live price is made at once. For anything else no
+/// money moves until the reviewer has signed.
 pub fn propose(
     e: &Env,
     caller: &Address,
@@ -38,11 +50,12 @@ pub fn propose(
         return Err(Error::BadAmount);
     }
     people::check_text(&memo)?;
-    check_purpose(&store::terms(e), &purpose)?;
+    let terms = store::terms(e);
+    check_purpose(&terms, &purpose)?;
     let mut book = store::book(e);
     book.payments += 1;
     let number = book.payments;
-    let payment = Payment {
+    let mut payment = Payment {
         purpose,
         amount,
         memo,
@@ -50,15 +63,37 @@ pub fn propose(
         status: PaymentStatus::Proposed,
         finished_at: 0,
         received: 0,
+        live_price: 0,
     };
+    if let Purpose::Buy(asset, price) | Purpose::Sell(asset, price) = payment.purpose {
+        let live = feed::live_price(e, &terms, &mut book, asset).ok_or(Error::FeedSilent)?;
+        payment.live_price = live.price;
+        if is_ordinary(e, &terms, &book, asset, price, &live) {
+            make(e, &terms, &mut book, &mut payment)?;
+            let status = PaymentStatus::Paid;
+            finish(e, &mut book, caller, number, payment, status, None);
+            return Ok(number);
+        }
+    }
     store::save(e, &Key::Payment(number), &payment);
     store::record(e, &mut book, caller, "payment_proposed", number, None, None);
     Ok(number)
 }
 
+/// Whether a trade needs nobody but the manager: its price is near the live one, and the live
+/// one is near what the fund remembers. Otherwise one wrong number from a feed would be enough
+/// for a manager to sell the fund's gold for nearly nothing.
+fn is_ordinary(e: &Env, terms: &Terms, book: &Book, asset: u32, price: i128, live: &Live) -> bool {
+    let last = book.seen.get_unchecked(asset).trusted;
+    is_near(e, price, live.price, terms.tolerance_bps) && feed::is_usual(e, terms, live.price, last)
+}
+
 fn check_purpose(terms: &Terms, purpose: &Purpose) -> Result<(), Error> {
     let allowed = match purpose {
-        Purpose::Buy(asset) | Purpose::Sell(asset) => *asset < terms.assets.len(),
+        Purpose::Buy(_, price) | Purpose::Sell(_, price) if *price <= 0 => {
+            return Err(Error::BadAmount)
+        }
+        Purpose::Buy(asset, _) | Purpose::Sell(asset, _) => *asset < terms.assets.len(),
         Purpose::Expense(payee) => terms.payees.contains(payee),
         Purpose::Fee => true,
     };
@@ -97,24 +132,38 @@ pub fn approve(e: &Env, caller: &Address, number: u32) -> Result<Payment, Error>
     let mut payment = waiting(e, number)?;
     let terms = store::terms(e);
     let mut book = store::book(e);
+    make(e, &terms, &mut book, &mut payment)?;
+    let status = PaymentStatus::Paid;
+    Ok(finish(e, &mut book, caller, number, payment, status, None))
+}
+
+/// Moves the money. Whoever has to sign has signed by now.
+fn make(e: &Env, terms: &Terms, book: &mut Book, payment: &mut Payment) -> Result<(), Error> {
     let amount = payment.amount;
     match &payment.purpose {
-        Purpose::Buy(asset) => payment.received = buy(e, &terms, &mut book, *asset, amount)?,
-        Purpose::Sell(asset) => payment.received = sell(e, &terms, &mut book, *asset, amount)?,
+        Purpose::Buy(asset, price) => {
+            let live = price_of(e, terms, book, *asset)?;
+            payment.live_price = live;
+            payment.received = buy(e, terms, book, *asset, amount, *price, live)?;
+        }
+        Purpose::Sell(asset, price) => {
+            let live = price_of(e, terms, book, *asset)?;
+            payment.live_price = live;
+            payment.received = sell(e, terms, book, *asset, amount, *price, live)?;
+        }
         Purpose::Expense(payee) => {
-            bear_cost(e, &terms, &mut book, amount)?;
-            pay(e, &terms, &mut book, payee, amount)?;
+            bear_cost(e, terms, book, amount)?;
+            pay(e, terms, book, payee, amount)?;
         }
         Purpose::Fee => {
             if amount > book.fees_due {
                 return Err(Error::OverFeesDue);
             }
             book.fees_due -= amount;
-            pay(e, &terms, &mut book, &terms.fee_payee, amount)?;
+            pay(e, terms, book, &terms.fee_payee, amount)?;
         }
     }
-    let status = PaymentStatus::Paid;
-    Ok(finish(e, &mut book, caller, number, payment, status, None))
+    Ok(())
 }
 
 fn waiting(e: &Env, number: u32) -> Result<Payment, Error> {
@@ -163,29 +212,37 @@ fn spend_cash(book: &mut Book, amount: i128) -> Result<(), Error> {
 
 /// Counts an expense, or what a trade lost against the feed, towards the period's limit.
 ///
-/// Without this, a manager and a reviewer working with the desk could trade back and forth
-/// and lose a little each time until nothing is left.
+/// Without this, whoever signs a trade could trade back and forth with the desk and lose a
+/// little each time until nothing is left.
 fn bear_cost(e: &Env, terms: &Terms, book: &mut Book, cost: i128) -> Result<(), Error> {
-    book.spent += cost;
+    book.spent += cost.max(0);
     if book.spent > part(e, book.net_assets, terms.cost_cap_bps) {
         return Err(Error::OverCostCap);
     }
     Ok(())
 }
 
-fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Result<i128, Error> {
+fn buy(
+    e: &Env,
+    terms: &Terms,
+    book: &mut Book,
+    asset: u32,
+    dollars: i128,
+    price: i128,
+    live: i128,
+) -> Result<i128, Error> {
     if is_overdue(e, terms, book) {
         return Err(Error::RedeemersFirst);
     }
     spend_cash(book, dollars)?;
+    let scale = feed::scale(e);
     let token = &terms.assets.get_unchecked(asset).token;
-    let units = exchange(e, terms, &terms.currency, dollars, token)?;
+    let want = mul_div(e, dollars, scale, price);
+    let units = exchange(e, terms, &terms.currency, dollars, token, want)?;
     let held = book.units.get_unchecked(asset) + units;
     book.units.set(asset, held);
 
-    let scale = feed::scale(e);
-    let price = price_of(e, terms, book, asset)?;
-    check_exchange(e, terms, book, dollars, mul_div(e, units, price, scale))?;
+    bear_cost(e, terms, book, dollars - mul_div(e, units, live, scale))?;
     let mut whole = book.cash;
     for (i, units) in book.units.clone().iter().enumerate() {
         if units > 0 {
@@ -194,7 +251,7 @@ fn buy(e: &Env, terms: &Terms, book: &mut Book, asset: u32, dollars: i128) -> Re
             whole += mul_div(e, units, live.price, scale);
         }
     }
-    if mul_div(e, held, price, scale) > part(e, whole, terms.max_holding_bps) {
+    if mul_div(e, held, live, scale) > part(e, whole, terms.max_holding_bps) {
         return Err(Error::OverHoldingLimit);
     }
     Ok(units)
@@ -209,18 +266,26 @@ fn is_overdue(e: &Env, terms: &Terms, book: &Book) -> bool {
     }
 }
 
-fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Result<i128, Error> {
+fn sell(
+    e: &Env,
+    terms: &Terms,
+    book: &mut Book,
+    asset: u32,
+    units: i128,
+    price: i128,
+    live: i128,
+) -> Result<i128, Error> {
     let held = book.units.get_unchecked(asset);
     if units > held {
         return Err(Error::NotEnoughUnits);
     }
+    let scale = feed::scale(e);
     let token = &terms.assets.get_unchecked(asset).token;
-    let dollars = exchange(e, terms, token, units, &terms.currency)?;
+    let want = mul_div(e, units, price, scale);
+    let dollars = exchange(e, terms, token, units, &terms.currency, want)?;
     book.units.set(asset, held - units);
     book.cash += dollars;
-
-    let worth = mul_div(e, units, price_of(e, terms, book, asset)?, feed::scale(e));
-    check_exchange(e, terms, book, worth, dollars)?;
+    bear_cost(e, terms, book, mul_div(e, units, live, scale) - dollars)?;
     Ok(dollars)
 }
 
@@ -230,27 +295,13 @@ fn sell(e: &Env, terms: &Terms, book: &mut Book, asset: u32, units: i128) -> Res
 fn price_of(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Result<i128, Error> {
     let live = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
     if live.by_all || book.seen.get_unchecked(asset).trusted == 0 {
-        feed::trust(book, asset, live.price);
+        feed::trust(book, asset, live.price, e.ledger().timestamp());
     }
     Ok(live.price)
 }
 
-/// Compares what the fund gave with what it got, both in dollars at the feed's price.
-fn check_exchange(
-    e: &Env,
-    terms: &Terms,
-    book: &mut Book,
-    gave: i128,
-    got: i128,
-) -> Result<(), Error> {
-    let lost = (gave - got).max(0);
-    if lost > part(e, gave, terms.tolerance_bps) {
-        return Err(Error::UnfairExchange);
-    }
-    bear_cost(e, terms, book, lost)
-}
-
-/// Exchanges one token for another at the desk and returns what really arrived.
+/// Exchanges one token for another at the desk and returns what really arrived, which must be
+/// what the price in the proposal comes to, or more.
 ///
 /// The fund signs for exactly one transfer of exactly this amount to the desk, so the desk
 /// cannot take anything more while it has the call.
@@ -263,6 +314,7 @@ fn exchange(
     give: &Address,
     amount: i128,
     take: &Address,
+    want: i128,
 ) -> Result<i128, Error> {
     let fund = e.current_contract_address();
     let taken = TokenClient::new(e, take);
@@ -280,9 +332,14 @@ fn exchange(
             sub_invocations: Vec::new(e),
         }),
     ]);
-    let done = DeskClient::new(e, &terms.desk).try_exchange(&fund, give, &amount, take);
+    let desk = DeskClient::new(e, &terms.desk);
+    let done = desk.try_exchange(&fund, give, &amount, take, &want);
     if !matches!(done, Ok(Ok(_))) {
         return Err(Error::ExchangeFailed);
     }
-    Ok(taken.balance(&fund) - before)
+    let received = taken.balance(&fund) - before;
+    if received < want {
+        return Err(Error::UnfairExchange);
+    }
+    Ok(received)
 }

@@ -60,9 +60,11 @@ pub struct Book {
 pub struct Seen {
     /// The latest answer of each of its feeds, the first one first.
     pub heard: Vec<Heard>,
-    /// The price that new ones are compared with while a feed is missing: the latest live one
-    /// that the feeds agreed on or that the fund used. Zero until there is one.
+    /// The price that new ones are compared with: the latest live one that the feeds agreed on,
+    /// or that two people signed for. Zero until there is one.
     pub trusted: i128,
+    /// The moment it speaks of.
+    pub trusted_at: u64,
 }
 
 /// One feed's latest answer, to notice when it has stopped moving.
@@ -147,7 +149,10 @@ pub struct SanctionsList {
 pub struct Period {
     pub number: u32,
     pub opened_at: u64,
-    /// Zero while it is open.
+    /// When it stops taking orders, unless the administrator closes it sooner. It is later if
+    /// the period before it still has no NAV then.
+    pub ends_at: u64,
+    /// Zero until somebody closes it.
     pub closed_at: u64,
     /// Dollars subscribed.
     pub subscribed: i128,
@@ -222,7 +227,8 @@ pub struct Slice {
 
 /// What the fund was at the moment a period closed. The NAV of that period is worked out from
 /// this and nothing else, however long the signatures take and whatever the market or the
-/// manager does meanwhile.
+/// manager does meanwhile. If a price was missing or wrong at that moment, the administrator
+/// can close the same period again, at a new one.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Closing {
@@ -238,6 +244,8 @@ pub struct Closing {
     pub spent: i128,
     /// What the feeds said about each asset, in the same order.
     pub prices: Vec<ClosingPrice>,
+    /// Whether the reviewer has rejected a NAV worked out from this.
+    pub rejected: bool,
 }
 
 /// The price of one asset at the moment a period closed.
@@ -273,7 +281,7 @@ pub struct NavLine {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Nav {
     pub period: u32,
-    /// The moment it speaks of: when the period closed.
+    /// The moment it speaks of: when the period closed, for the last time if that was repeated.
     pub closed_at: u64,
     pub lines: Vec<NavLine>,
     pub cash: i128,
@@ -295,10 +303,11 @@ pub struct Nav {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Purpose {
-    /// Buy the asset with this number in the terms. The amount is in dollars.
-    Buy(u32),
-    /// Sell the asset with this number in the terms. The amount is in units.
-    Sell(u32),
+    /// Buy the asset with this number in the terms, at this price. The amount is in dollars.
+    /// Prices have as many decimals as the feed's.
+    Buy(u32, i128),
+    /// Sell the asset with this number in the terms, at this price. The amount is in units.
+    Sell(u32, i128),
     /// Pay a listed payee.
     Expense(Address),
     /// Pay the management fee already earned.
@@ -326,6 +335,9 @@ pub struct Payment {
     pub finished_at: u64,
     /// What came back in the same transaction: units bought, or dollars from a sale.
     pub received: i128,
+    /// For a trade, what the feed said when it was made, or proposed if it still waits. How far
+    /// the manager's price is from this one decides who has to sign.
+    pub live_price: i128,
 }
 
 /// A role on its way to a new key.
@@ -363,7 +375,8 @@ pub struct Factsheet {
     pub roles: Roles,
     pub book: Book,
     pub open_since: u64,
-    pub closes_at: u64,
+    /// When the open period stops taking orders.
+    pub ends_at: u64,
     /// The period waiting for a NAV. Zero if none.
     pub to_price: u32,
     pub nav_waiting: bool,

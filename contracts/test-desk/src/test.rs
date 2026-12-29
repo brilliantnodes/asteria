@@ -45,26 +45,36 @@ fn shop() -> Shop {
 }
 
 #[test]
-fn sells_and_buys_at_the_feed_price_less_a_spread() {
+fn sells_and_buys_at_any_price_that_leaves_it_a_margin() {
     let s = shop();
     let gold = TokenClient::new(&s.e, &s.gold);
     s.desk.give_test_dollars(&s.buyer);
     s.desk.give_test_dollars(&s.buyer);
-    let bought = s
-        .desk
-        .exchange(&s.buyer, &s.dollar, &(2_000 * UNIT), &s.gold);
-    assert_eq!(bought, UNIT * 999 / 1_000);
-    assert_eq!(gold.balance(&s.buyer), bought);
+    let (dollars, most) = (2_000 * UNIT, UNIT * 999 / 1_000);
+    let buy = |want| {
+        s.desk
+            .try_exchange(&s.buyer, &s.dollar, &dollars, &s.gold, &want)
+    };
+    assert_eq!(buy(most + 1), Err(Ok(Error::PriceTooGood)));
+    assert_eq!(buy(most), Ok(Ok(most)));
+    assert_eq!(gold.balance(&s.buyer), most);
 
-    let got = s.desk.exchange(&s.buyer, &s.gold, &bought, &s.dollar);
-    assert_eq!(got, 1_996_002 * UNIT / 1_000);
+    let (back, most_back) = (most, 1_996_002 * UNIT / 1_000);
+    let sell = |want| {
+        s.desk
+            .try_exchange(&s.buyer, &s.gold, &back, &s.dollar, &want)
+    };
+    assert_eq!(sell(most_back + 1), Err(Ok(Error::PriceTooGood)));
+    // It does not mind being paid more than it asks.
+    assert_eq!(sell(1_900 * UNIT), Ok(Ok(1_900 * UNIT)));
     assert_eq!(gold.balance(&s.buyer), 0);
 }
 
 #[test]
 fn refuses_what_it_cannot_do() {
     let s = shop();
-    let refuses = |give, amount, take| match s.desk.try_exchange(&s.buyer, give, &amount, take) {
+    let refuses = |give, amount, take| match s.desk.try_exchange(&s.buyer, give, &amount, take, &1)
+    {
         Err(Ok(why)) => why,
         other => std::panic!("{other:?}"),
     };
@@ -75,11 +85,16 @@ fn refuses_what_it_cannot_do() {
     assert_eq!(refuses(gold, UNIT, &stranger), Error::NotSoldHere);
     assert_eq!(refuses(dollar, UNIT, &s.usdc), Error::NotSoldHere);
     // It can create test gold, but not somebody else's dollar.
-    let bought = s.desk.exchange(&s.buyer, &s.usdc, &(2_000 * UNIT), gold);
+    let (one, half) = (UNIT * 99 / 100, UNIT * 49 / 100);
+    s.desk
+        .exchange(&s.buyer, &s.usdc, &(2_000 * UNIT), gold, &one);
     s.desk.give_test_dollars(&s.buyer);
-    let more = s.desk.exchange(&s.buyer, dollar, &(1_000 * UNIT), gold);
-    let all = bought + more;
-    let takes = |amount| s.desk.try_exchange(&s.buyer, gold, &amount, &s.usdc);
-    assert_eq!(takes(all), Err(Ok(Error::OutOfStock)));
-    assert!(takes(bought).is_ok());
+    s.desk
+        .exchange(&s.buyer, dollar, &(1_000 * UNIT), gold, &half);
+    let sells = |units, want| {
+        s.desk
+            .try_exchange(&s.buyer, gold, &units, &s.usdc, &(want * UNIT))
+    };
+    assert_eq!(sells(one + half, 2_001), Err(Ok(Error::OutOfStock)));
+    assert_eq!(sells(one, 1_900), Ok(Ok(1_900 * UNIT)));
 }

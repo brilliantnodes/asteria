@@ -23,7 +23,7 @@ fn a_sound_plan_opens() {
     assert_eq!(sheet.book.open_period, 1);
     assert_eq!(sheet.to_price, 0);
     assert_eq!(sheet.share_price, 10 * UNIT);
-    assert_eq!(sheet.closes_at, w.now() + PERIOD);
+    assert_eq!(sheet.ends_at, w.now() + PERIOD);
     assert_eq!(w.fund.terms(), w.terms);
     assert_eq!(w.fund.trail(&w.fund.address, &1).len(), 1);
 }

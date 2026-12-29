@@ -1,5 +1,5 @@
 use super::*;
-use crate::{refused, OrderStatus, Purpose};
+use crate::{refused, OrderStatus};
 
 #[test]
 fn money_waits_apart_until_the_nav() {
@@ -42,10 +42,10 @@ fn everyone_in_a_period_deals_at_one_price() {
     let w = World::new();
     let ada = w.holder(1_000);
     // The fund buys gold, and gold rises by 20%.
-    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.pay(w.buying(0), 400 * UNIT);
     let (ben, cyd) = (w.investor(300), w.investor(300));
     let early = w.fund.subscribe(&ben, &(300 * UNIT));
-    w.pass(PERIOD);
+    w.pass(MONTH);
     let late = w.fund.subscribe(&cyd, &(300 * UNIT));
     w.set_prices(GOLD * 12 / 10, EURO);
     w.close();
@@ -85,22 +85,79 @@ fn an_order_can_be_cancelled_only_while_its_period_is_open() {
     assert_eq!(w.fund.note(&ada, &next).order.period, 3, "never shut out");
 }
 
+/// Between the end of the orders and the close every known price grows too old to count. So
+/// nobody can place an order, or take one back, and then choose the price it is dealt at.
 #[test]
-fn anyone_may_close_a_period_whose_time_is_up() {
+fn anyone_may_close_a_period_some_time_after_its_end() {
     let w = World::new();
-    let passer_by = w.stranger(0);
-    refused!(w.fund.try_close_period(&passer_by), PeriodNotOver);
+    let ada = w.investor(300);
+    let early = w.fund.subscribe(&ada, &(100 * UNIT));
+    refused!(w.fund.try_close_period(&ada), PeriodNotOver);
+    assert_eq!(w.fund.factsheet().ends_at, w.now() + PERIOD);
     w.pass(PERIOD - 1);
-    refused!(w.fund.try_close_period(&passer_by), PeriodNotOver);
+    let late = w.fund.subscribe(&ada, &(100 * UNIT));
     w.pass(1);
-    assert_eq!(w.fund.close_period(&passer_by), 1);
-    w.pass(PERIOD);
-    // One period at a time: the first still has no NAV.
-    refused!(w.fund.try_close_period(&passer_by), EarlierPeriodNotPriced);
+    refused!(w.fund.try_subscribe(&ada, &(100 * UNIT)), PeriodClosed);
+    refused!(w.fund.try_redeem(&ada, &UNIT), PeriodClosed);
+    for order in [early, late] {
+        refused!(w.fund.try_cancel(&ada, &order), PeriodClosed);
+    }
+    let admin = &w.roles.administrator;
+    for wait in [0, w.terms.price_max_age - 1] {
+        w.pass(wait);
+        for who in [&ada, admin] {
+            refused!(w.fund.try_close_period(who), PeriodNotOver);
+        }
+    }
+    w.pass(1);
+    assert_eq!(w.fund.close_period(&ada), 1);
+    w.fund.subscribe(&ada, &(50 * UNIT)); // the next period is open
+}
+
+/// A period cannot be closed before the earlier one has its NAV, so it goes on until then.
+#[test]
+fn a_period_goes_on_while_the_one_before_waits_for_its_nav() {
+    let w = World::new();
+    let ada = w.investor(100);
+    w.close();
+    w.pass(PERIOD + DAY);
+    refused!(w.fund.try_close_period(&ada), EarlierPeriodNotPriced);
     refused!(
         w.fund.try_close_period(&w.roles.administrator),
         EarlierPeriodNotPriced
     );
+    let order = w.fund.subscribe(&ada, &(50 * UNIT));
+    w.fund.cancel(&ada, &order);
+    let order = w.fund.subscribe(&ada, &(50 * UNIT));
+
+    // The NAV ends it, and gives nobody the chance to close it at a price they know.
+    w.fund
+        .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
+    w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    assert_eq!(w.fund.factsheet().ends_at, w.now());
+    refused!(w.fund.try_cancel(&ada, &order), PeriodClosed);
+    refused!(w.fund.try_close_period(&ada), PeriodNotOver);
+    w.pass(w.terms.price_max_age);
+    assert_eq!(w.fund.close_period(&ada), 2);
+}
+
+/// A fund worth nothing cannot close its period. That must not lock the orders in for ever.
+#[test]
+fn a_period_that_nobody_can_close_gives_its_orders_back() {
+    let mut plan = plan();
+    plan.terms.max_holding_bps = 10_000;
+    let w = plan.open();
+    let ada = w.holder(1_000);
+    w.pass(300 * DAY);
+    w.price_period(); // a fee is due now
+    w.pay(w.buying(0), w.book().cash);
+    let order = w.fund.redeem(&ada, &UNIT);
+    w.pass(PERIOD + w.terms.stall - 1);
+    w.set_prices(1, EURO);
+    refused!(w.fund.try_close_period(&ada), NavNotPositive);
+    refused!(w.fund.try_cancel(&ada, &order), PeriodClosed);
+    w.pass(1);
+    w.fund.cancel(&ada, &order);
 }
 
 #[test]
@@ -177,7 +234,7 @@ fn a_redemption_is_never_paid_with_money_the_fund_does_not_have() {
     plan.terms.max_holding_bps = 10_000;
     let w = plan.open();
     let ada = w.holder(1_000);
-    w.pay(Purpose::Buy(0), 900 * UNIT);
+    w.pay(w.buying(0), 900 * UNIT);
     let order = w.fund.redeem(&ada, &(100 * UNIT));
     w.price_period();
     let note = w.fund.note(&ada, &order);
@@ -186,7 +243,7 @@ fn a_redemption_is_never_paid_with_money_the_fund_does_not_have() {
     w.check_promises();
 
     // The manager sells the gold and everyone is paid.
-    w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0));
+    w.pay(w.selling(0), w.book().units.get_unchecked(0));
     w.price_period();
     assert_eq!(w.fund.note(&ada, &order).still_waiting, 0);
     w.fund.collect(&ada, &order);
@@ -235,6 +292,26 @@ fn a_stalled_fund_gives_orders_back() {
     w.check_promises();
 }
 
+/// Whoever has seen the NAV must not be able to pick between it and their money, so the reviewer
+/// gets the full time to sign. But a NAV that nobody signs cannot hold an order for ever.
+#[test]
+fn a_waiting_nav_holds_the_orders_a_little_longer() {
+    for (proposed_after, free_after) in [(DAY, 8 * DAY), (6 * DAY, 13 * DAY), (9 * DAY, 14 * DAY)] {
+        let w = World::new();
+        let ben = w.investor(50);
+        let buy = w.fund.subscribe(&ben, &(50 * UNIT));
+        w.close();
+        let closed_at = w.now();
+        w.pass(proposed_after);
+        w.fund
+            .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
+        w.pass(closed_at + free_after - 1 - w.now());
+        refused!(w.fund.try_reclaim(&ben, &buy), NotStalled);
+        w.pass(1);
+        w.fund.reclaim(&ben, &buy);
+    }
+}
+
 #[test]
 fn a_priced_period_cannot_be_reclaimed() {
     let w = World::new();
@@ -249,7 +326,7 @@ fn a_priced_period_cannot_be_reclaimed() {
 fn rounding_leaves_no_share_behind() {
     let w = World::new();
     w.holder(1_000);
-    w.pay(Purpose::Buy(0), 333 * UNIT + 7); // makes the share price uneven
+    w.pay(w.buying(0), 333 * UNIT + 7); // makes the share price uneven
     let sums = [10 * UNIT + 1, 11 * UNIT + 3, 17 * UNIT + 9];
     let people = sums.map(|sum| {
         let who = w.investor(20);

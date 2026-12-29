@@ -7,7 +7,7 @@ use crate::{refused, LivePrice, Purpose, Source};
 fn invested() -> World {
     let w = World::new();
     w.holder(1_000);
-    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.pay(w.buying(0), 400 * UNIT);
     w
 }
 
@@ -88,8 +88,8 @@ fn the_nav_is_that_of_the_moment_the_period_closed() {
     // The market moves, the manager trades and pays, and a new investor puts money in.
     w.pass(3 * DAY);
     w.set_prices(GOLD * 12 / 10, EURO);
-    w.pay(Purpose::Sell(0), closing.units.get_unchecked(0) / 2);
-    w.pay(Purpose::Buy(1), 100 * UNIT);
+    w.pay(w.selling(0), closing.units.get_unchecked(0) / 2);
+    w.pay(w.buying(1), 100 * UNIT);
     w.pay(Purpose::Expense(w.payee.clone()), UNIT);
     let ben = w.investor(500);
     w.fund.subscribe(&ben, &(500 * UNIT));
@@ -111,7 +111,7 @@ fn the_nav_is_that_of_the_moment_the_period_closed() {
         (closing.units.get_unchecked(0), GOLD)
     );
     // Trades go on while the reviewer looks at it.
-    w.pay(Purpose::Buy(1), 10 * UNIT);
+    w.pay(w.buying(1), 10 * UNIT);
     let approved = w.fund.approve_nav(&r.reviewer, &nav.nav);
     assert_eq!((approved.nav, approved.fee), (nav.nav, nav.fee));
     assert_eq!(w.fund.closing(), None, "nothing waits any more");
@@ -176,10 +176,10 @@ fn leaving_in_kind_after_the_close_changes_no_share_price() {
     let w = World::new();
     let ada = w.holder(1_000);
     w.holder(1_000);
-    w.pay(Purpose::Buy(0), 800 * UNIT);
+    w.pay(w.buying(0), 800 * UNIT);
     // All the cash is spent, so her redemption has to wait.
-    w.pay(Purpose::Buy(1), 900 * UNIT);
-    w.pay(Purpose::Buy(1), w.book().cash.min(90 * UNIT));
+    w.pay(w.buying(1), 900 * UNIT);
+    w.pay(w.buying(1), w.book().cash.min(90 * UNIT));
     let order = w.fund.redeem(&ada, &w.share.balance(&ada));
     w.pass(91 * DAY);
     w.close();
@@ -206,7 +206,7 @@ fn a_fund_that_is_worth_nothing_does_not_close() {
     let ada = w.holder(1_000);
     w.pass(300 * DAY);
     w.price_period(); // a fee is due now
-    w.pay(Purpose::Buy(0), w.book().cash);
+    w.pay(w.buying(0), w.book().cash);
     let order = w.fund.redeem(&ada, &UNIT);
     w.set_prices(1, EURO);
     refused!(
@@ -322,6 +322,109 @@ fn a_rejected_nav_can_be_proposed_again() {
     let again = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert_eq!(first, again);
     w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+}
+
+/// A feed can be wrong for one moment, and that moment can be the close. A price that jumped is
+/// enough for the administrator to close again. The orders stay locked in.
+#[test]
+fn a_wrong_price_at_the_close_does_not_last() {
+    let w = invested();
+    let admin = &w.roles.administrator;
+    let eve = w.investor(5_000);
+    w.pass(PERIOD - 1);
+    let order = w.fund.subscribe(&eve, &(5_000 * UNIT));
+    w.pass(DAY);
+    w.set_prices(GOLD / 2, EURO);
+    w.fund.close_period(&eve);
+    let locked = w.fund.period(&2);
+    w.pass(60);
+    refused!(
+        w.fund.try_propose_nav(admin, &prices(&w, GOLD)),
+        NotTheClosingPrice
+    );
+    for who in [&eve, &w.roles.reviewer, &w.roles.manager, &w.roles.officer] {
+        refused!(w.fund.try_close_again(who), NotAdministrator);
+    }
+    w.fund.close_again(admin);
+    let closing = w.fund.closing().unwrap();
+    assert_eq!((closing.period, closing.at), (2, w.now()));
+    assert_eq!(closing.prices.get_unchecked(0).price, GOLD);
+    assert_eq!(w.fund.period(&2), locked, "nothing else has changed");
+    assert_eq!(w.book().open_period, 3);
+    refused!(w.fund.try_cancel(&eve, &order), PeriodClosed);
+    // Now there is nothing wrong with it any more.
+    refused!(w.fund.try_close_again(admin), ClosingStands);
+    w.fund.propose_nav(admin, &prices(&w, GOLD));
+    refused!(w.fund.try_close_again(admin), NavAlreadyWaiting);
+    let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    assert_eq!(nav.closed_at, closing.at);
+    refused!(w.fund.try_close_again(admin), NothingToPrice);
+}
+
+/// A smaller mistake takes two people: the reviewer rejects the only NAV there can be, and the
+/// administrator closes again.
+#[test]
+fn the_reviewer_can_have_a_period_closed_again() {
+    let w = invested();
+    let r = &w.roles;
+    w.set_prices(GOLD * 95 / 100, EURO);
+    w.close();
+    w.set_prices(GOLD, EURO);
+    refused!(w.fund.try_close_again(&r.administrator), ClosingStands);
+    w.fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD * 95 / 100));
+    w.fund
+        .reject_nav(&r.reviewer, &w.text("Gold was not there"));
+    assert!(w.fund.closing().unwrap().rejected);
+    w.fund.close_again(&r.administrator);
+    assert!(!w.fund.closing().unwrap().rejected);
+    refused!(w.fund.try_close_again(&r.administrator), ClosingStands);
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+}
+
+/// What the manager did between the two closes counts, because the NAV now speaks of the second.
+#[test]
+fn a_period_closed_again_counts_everything_until_then() {
+    let w = invested();
+    let r = &w.roles;
+    w.feed.forget(&symbol_short!("XAU"));
+    w.close();
+    w.pass(DAY);
+    w.pay(w.selling(0), w.book().units.get_unchecked(0) / 2);
+    w.pay(Purpose::Expense(w.payee.clone()), UNIT);
+    w.fund.close_again(&r.administrator);
+    let (book, closing) = (w.book(), w.fund.closing().unwrap());
+    assert_eq!((closing.cash, closing.units), (book.cash, book.units));
+    assert_eq!(closing.spent, book.spent);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(!nav.feed_silent);
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert_eq!(w.book().spent, 0);
+    assert_eq!(w.book().fees_until, w.now());
+}
+
+/// Silence at the close hides that the fund is worth nothing. Its period can wait for a better
+/// day, as if it had never closed.
+#[test]
+fn a_silent_close_does_not_trap_a_fund_that_is_worth_nothing() {
+    let mut plan = plan();
+    plan.terms.max_holding_bps = 10_000;
+    let w = plan.open();
+    w.holder(1_000);
+    w.pass(300 * DAY);
+    w.price_period(); // a fee is due now
+    w.pay(w.buying(0), w.book().cash);
+    let r = &w.roles;
+    w.feed.forget(&symbol_short!("XAU"));
+    w.close();
+    w.set_prices(1, EURO);
+    refused!(w.fund.try_close_again(&r.administrator), NavNotPositive);
+    w.set_prices(GOLD / 2, EURO); // far from what it was, and right
+    w.fund.close_again(&r.administrator);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD / 2));
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
+    w.close();
 }
 
 #[test]
@@ -440,7 +543,7 @@ fn the_largest_nav_fits_in_one_transaction() {
     w.fund.collect(&ada, &order);
     // All the money is invested, so redemptions have to wait, period after period.
     for asset in 0..8 {
-        w.pay(Purpose::Buy(asset), 125 * UNIT);
+        w.pay(w.buying(asset), 125 * UNIT);
     }
     assert_eq!(w.book().cash, 0);
     for _ in 0..23 {
@@ -449,7 +552,7 @@ fn the_largest_nav_fits_in_one_transaction() {
         price(&w);
     }
     // Then the manager sells, and one NAV pays all of them.
-    w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0) / 2);
+    w.pay(w.selling(0), w.book().units.get_unchecked(0) / 2);
     w.fund.redeem(&ada, &(UNIT / 10));
     w.close();
     let used = w.e.cost_estimate().resources();
@@ -474,7 +577,7 @@ fn a_price_that_stands_still_too_long_counts_as_silent() {
         plan.terms.price_max_still = 4 * DAY;
         let w = plan.open();
         w.holder(1_000);
-        w.pay(Purpose::Buy(0), 400 * UNIT);
+        w.pay(w.buying(0), 400 * UNIT);
         // The feed repeats itself with a fresh time, as a broken one did on the test network.
         w.pass(seconds);
         w.set_prices(last, EURO);
@@ -528,7 +631,7 @@ fn open_with_second_feed(mut plan: Plan) -> (World, TestFeedClient<'static>) {
     plan.terms.assets.set(0, gold);
     let w = plan.open();
     w.holder(1_000);
-    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.pay(w.buying(0), 400 * UNIT);
     (w, second)
 }
 
@@ -576,12 +679,16 @@ fn two_feeds_that_disagree_count_as_none() {
 #[test]
 fn nothing_is_bought_while_two_feeds_disagree() {
     let (w, second) = with_second_feed();
+    let buying = w.buying(0);
+    let waits = w.propose(Purpose::Buy(0, GOLD * 102 / 100), 10 * UNIT);
     second.set(&symbol_short!("GOLD"), &(GOLD / 2));
-    let number = w.propose(Purpose::Buy(0), 10 * UNIT);
-    refused!(
-        w.fund.try_approve_payment(&w.roles.reviewer, &number),
-        FeedSilent
-    );
+    let r = &w.roles;
+    let propose = |amount| {
+        w.fund
+            .try_propose_payment(&r.manager, &buying, &amount, &w.text("gold"))
+    };
+    refused!(propose(10 * UNIT), FeedSilent);
+    refused!(w.fund.try_approve_payment(&r.reviewer, &waits), FeedSilent);
 }
 
 #[test]
@@ -668,6 +775,24 @@ fn an_approval_does_not_bring_an_old_price_back() {
     assert!(needs_officer(&w, GOLD * 124 / 100));
 }
 
+/// Not even if the price has been back at the old number in the meantime.
+#[test]
+fn a_price_that_came_back_is_still_the_newest() {
+    let w = invested();
+    let r = &w.roles;
+    w.close();
+    for gold in [GOLD * 109 / 100, GOLD] {
+        w.pass(DAY);
+        w.set_prices(gold, EURO);
+        w.fund.listen();
+    }
+    let heard_at = w.now();
+    w.pass(DAY);
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    assert_eq!(w.book().seen.get_unchecked(0).trusted_at, heard_at);
+}
+
 /// The limit counts from what the feeds said last, not from the last NAV months ago. Otherwise
 /// a market that rose slowly would look like a jump on the day a feed falls silent.
 #[test]
@@ -710,17 +835,17 @@ fn a_jump_that_two_feeds_agree_on_is_remembered() {
 fn small_trades_on_one_feed_do_not_move_the_price_either() {
     let (w, second) = with_second_feed();
     let compared = || w.book().seen.get_unchecked(0).trusted;
-    w.pay(Purpose::Buy(0), UNIT);
+    w.pay(w.buying(0), UNIT);
     assert_eq!(compared(), GOLD);
     // Both feeds stand behind this price.
     let higher = GOLD * 1_005 / 1_000;
     w.set_prices(higher, EURO);
     second.set(&symbol_short!("GOLD"), &higher);
-    w.pay(Purpose::Buy(0), UNIT);
+    w.pay(w.buying(0), UNIT);
     assert_eq!(compared(), higher);
     second.break_down(&true);
     w.set_prices(GOLD * 1_009 / 1_000, EURO);
-    w.pay(Purpose::Sell(0), 100);
+    w.pay(w.selling(0), 100);
     assert_eq!(compared(), higher);
 }
 
@@ -730,12 +855,12 @@ fn small_trades_on_one_feed_do_not_move_the_price_either() {
 fn one_wrong_number_is_not_remembered() {
     let w = World::new();
     w.holder(1_000);
-    w.pay(Purpose::Buy(0), 400 * UNIT);
+    w.pay(w.buying(0), 400 * UNIT);
     w.pass(DAY);
     w.set_prices(GOLD * 2, EURO);
     assert_eq!(w.fund.listen().get_unchecked(0).price, GOLD * 2);
     // Buying one asset reads the price of the others, but nobody signs for those.
-    w.pay(Purpose::Buy(1), 10 * UNIT);
+    w.pay(w.buying(1), 10 * UNIT);
     w.pass(PERIOD);
     w.feed.forget(&symbol_short!("XAU"));
     w.close();
@@ -755,7 +880,7 @@ fn listening_every_day_finds_a_feed_that_stopped() {
         plan.terms.price_max_still = DAY;
         let w = plan.open();
         w.holder(1_000);
-        w.pay(Purpose::Buy(0), 400 * UNIT);
+        w.pay(w.buying(0), 400 * UNIT);
         let stuck = GOLD * 102 / 100;
         for _ in 0..30 {
             w.pass(DAY);

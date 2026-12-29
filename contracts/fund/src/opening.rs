@@ -4,7 +4,7 @@ use soroban_sdk::{token::StellarAssetClient, BytesN, Env, Executable, Vec};
 
 use crate::dealing;
 use crate::errors::Error;
-use crate::feed::FeedClient;
+use crate::feed::{self, FeedClient};
 use crate::people;
 use crate::store::{self, Key};
 use crate::types::*;
@@ -54,6 +54,7 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         seen.push_back(Seen {
             heard: Vec::from_iter(e, (0..feeds).map(|_| never.clone())),
             trusted: 0,
+            trusted_at: 0,
         });
     }
     let mut book = Book {
@@ -79,7 +80,8 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
     store::put(e, &Key::FeedDecimals, &decimals);
     store::put(e, &Key::Terms, &terms);
     store::put(e, &Key::Roles, &roles);
-    store::save(e, &Key::Period(1), &dealing::new_period(e, 1));
+    store::save(e, &Key::Period(1), &dealing::new_period(e, &terms, 1));
+    feed::remember_first(e, &terms, &mut book);
     store::record(
         e,
         &mut book,

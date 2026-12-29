@@ -47,7 +47,7 @@ pub enum Error {
     RequestChanged = 29,
 
     // Dealing
-    /// The amount must be more than zero.
+    /// The amount, and the price of a trade, must be more than zero.
     BadAmount = 30,
     /// This is less than the smallest subscription the fund takes.
     BelowMinimum = 31,
@@ -55,9 +55,10 @@ pub enum Error {
     OrderNotFound = 32,
     /// This order is already settled, cancelled or taken back.
     OrderFinished = 33,
-    /// The period has closed, so its orders are locked in.
+    /// This period is over, so its orders are locked in. New ones go into the next period, which
+    /// opens when this one is closed.
     PeriodClosed = 34,
-    /// The period is not over yet.
+    /// The period is not over yet, or its end is so near that the feed's price could be older.
     PeriodNotOver = 35,
     /// The period before this one still waits for its net asset value.
     EarlierPeriodNotPriced = 36,
@@ -65,6 +66,9 @@ pub enum Error {
     NotStalled = 37,
     /// There is nothing to collect on this order yet.
     NothingToCollect = 38,
+    /// The closing prices are sound and nobody has rejected them, so the period stays closed as
+    /// it is.
+    ClosingStands = 39,
 
     // Net asset value
     /// No closed period is waiting for a net asset value.
@@ -105,11 +109,10 @@ pub enum Error {
     NotEnoughUnits = 56,
     /// Investing needs a live price feed.
     FeedSilent = 57,
-    /// The exchange returned less than the price feed says it is worth.
+    /// The exchange returned less than the agreed price.
     UnfairExchange = 58,
     /// One asset would become too large a part of the fund.
     OverHoldingLimit = 59,
-    // Sixty was for payments while a net asset value waits. They no longer disturb it.
     /// A redemption is overdue, so the fund cannot invest before it is paid.
     RedeemersFirst = 61,
     /// The desk did not make the exchange.

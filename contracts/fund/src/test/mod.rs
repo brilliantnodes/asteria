@@ -32,7 +32,9 @@ pub const PRICE: i128 = 100_000_000_000_000;
 pub const GOLD: i128 = 3_500 * PRICE;
 pub const EURO: i128 = 108 * PRICE / 100;
 pub const DAY: u64 = 86_400;
-pub const PERIOD: u64 = 30 * DAY;
+/// How long the tests usually leave a period open, and when it would end by itself.
+pub const MONTH: u64 = 30 * DAY;
+pub const PERIOD: u64 = 31 * DAY;
 
 pub struct World {
     pub e: Env,
@@ -95,7 +97,7 @@ pub fn plan() -> Plan {
     );
     let desk = e.register(
         TestDesk,
-        (feed.clone(), vec![&e, currency.clone()], sells, 10u32),
+        (feed.clone(), vec![&e, currency.clone()], sells, 5u32),
     );
     for token in [&currency, &gold, &euro] {
         StellarAssetClient::new(&e, token).mint(&desk, &(1_000_000 * UNIT));
@@ -337,8 +339,30 @@ impl World {
         wallet
     }
 
+    /// What the feed says about one of the fund's assets, or what it said on the first day.
+    fn live(&self, asset: u32) -> i128 {
+        let symbol = self.terms.assets.get_unchecked(asset).symbol;
+        let found = self.feed.lastprice(&test_feed::FeedAsset::Other(symbol));
+        found.map_or(if asset == 1 { EURO } else { GOLD }, |found| found.price)
+    }
+
+    /// A purchase 0.1% above the live price, which suits the desk.
+    pub fn buying(&self, asset: u32) -> crate::Purpose {
+        crate::Purpose::Buy(asset, self.live(asset) * 1_001 / 1_000)
+    }
+
+    /// A sale 0.1% below the live price, which suits the desk.
+    pub fn selling(&self, asset: u32) -> crate::Purpose {
+        crate::Purpose::Sell(asset, self.live(asset) * 999 / 1_000)
+    }
+
+    /// Has a trade or a bill made, with every signature it needs.
     pub fn pay(&self, purpose: crate::Purpose, amount: i128) -> crate::Payment {
         let number = self.propose(purpose, amount);
+        let payment = self.fund.payment(&number).unwrap();
+        if payment.status == crate::PaymentStatus::Paid {
+            return payment;
+        }
         self.fund.approve_payment(&self.roles.reviewer, &number)
     }
 

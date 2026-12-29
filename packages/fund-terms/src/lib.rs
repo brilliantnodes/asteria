@@ -31,22 +31,25 @@ pub struct Terms {
     /// Price of one share while none are in issue.
     pub first_price: i128,
     pub min_subscription: i128,
-    /// How long a dealing period stays open, in seconds. After that anyone may close it.
+    /// How long a dealing period takes orders, in seconds. `price_max_age` after that anyone may
+    /// close it.
     pub period: u64,
     /// The administrator may not close a period sooner than this, in seconds. Rushing
     /// through periods would get around the redemption gate.
     pub min_period: u64,
-    /// How far the price of a trade may be from the feed, and how far the feeds of one asset may
-    /// be from each other. 100 is 1%. A NAV has no such margin: it uses the closing price.
+    /// How far from the live price the manager may trade without the reviewer, and how far the
+    /// feeds of one asset may be from each other. 100 is 1%. A NAV has no such margin: it uses
+    /// the closing price.
     pub tolerance_bps: u32,
     /// A feed price older than this many seconds counts as silent.
     pub price_max_age: u64,
     /// So does a price that the fund has seen unchanged for longer than this many seconds. A
     /// feed that has stopped can go on repeating its last number as if it were new.
     pub price_max_still: u64,
-    /// If the feed is silent at the close, how far a proposed price may be from the last one the fund
-    /// remembers. This binds all three people who sign such a NAV. If only some of an asset's
-    /// feeds are silent, it binds the others.
+    /// How far a price may be from the last one the fund remembers before it needs a second look.
+    /// If the feed is silent at the close, this binds all three people who sign such a NAV. If
+    /// only some of an asset's feeds are silent, it binds the others. And while a live price is
+    /// further away than this, the manager cannot trade without the reviewer.
     pub silent_move_bps: u32,
     /// Most that one period pays to redeemers, as a share of NAV.
     pub gate_bps: u32,
@@ -60,14 +63,15 @@ pub struct Terms {
     /// Largest part of the fund one asset may be, measured after a purchase.
     pub max_holding_bps: u32,
     /// Most that expenses and trading costs may add up to between two NAVs, as a share of
-    /// the fund. This is all that a manager and a reviewer acting together could waste, as long
-    /// as they cannot push the price feed as well.
+    /// the fund. This is all that the manager, alone or with the reviewer, could waste, as long as
+    /// nobody pushes the price feed as well.
     pub cost_cap_bps: u32,
     /// Management fee a year.
     pub fee_bps: u32,
     /// Longest a wallet approval may last, in seconds.
     pub max_approval: u64,
-    /// After this many seconds without a NAV, orders can be taken back.
+    /// After this many seconds without a NAV, orders can be taken back. A NAV that waits for its
+    /// signature holds them for up to as long again.
     pub stall: u64,
     /// Notice before a replaced key takes effect, in seconds.
     pub key_notice: u64,

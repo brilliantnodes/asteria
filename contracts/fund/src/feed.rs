@@ -40,12 +40,31 @@ pub fn live_price(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Option
     ask_all(e, terms, book, asset).0
 }
 
-/// Remembers a live price that two people have signed for, in a NAV or a trade. While feeds are
-/// missing, new prices are compared with the one remembered last.
-pub fn trust(book: &mut Book, asset: u32, price: i128) {
+/// Remembers a price that the fund has good reason to believe, and the moment it speaks of. New
+/// prices are compared with the one remembered last.
+pub fn trust(book: &mut Book, asset: u32, price: i128, at: u64) {
     let mut seen = book.seen.get_unchecked(asset);
-    seen.trusted = price;
-    book.seen.set(asset, seen);
+    if at >= seen.trusted_at {
+        seen.trusted = price;
+        seen.trusted_at = at;
+        book.seen.set(asset, seen);
+    }
+}
+
+/// Remembers the prices of the day the fund opens, to have something to compare with from the
+/// first trade on.
+pub fn remember_first(e: &Env, terms: &Terms, book: &mut Book) {
+    for asset in 0..terms.assets.len() {
+        if let Some(live) = live_price(e, terms, book, asset).filter(|live| live.by_all) {
+            trust(book, asset, live.price, e.ledger().timestamp());
+        }
+    }
+}
+
+/// Whether a price is near the one remembered last. A feed can be wrong for a moment, so a
+/// price that has jumped needs a second look, and so does one with nothing to compare it to.
+pub fn is_usual(e: &Env, terms: &Terms, price: i128, last: i128) -> bool {
+    last > 0 && is_near(e, price, last, terms.silent_move_bps)
 }
 
 /// Asks every feed of an asset. Returns the price that counts, and each feed's own answer.
@@ -89,13 +108,14 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>
             _ => {}
         }
     }
-    // Before its first trade in an asset the fund may have nothing to compare with.
+    // If a feed was silent on the day the fund opened, there may be nothing to compare with yet.
     let last = seen.trusted;
-    let is_near_last = |price| last > 0 && is_near(e, price, last, terms.silent_move_bps);
-    let counts = found.filter(|found| agreed && (by_all || last == 0 || is_near_last(found.price)));
+    let usual = |price| is_usual(e, terms, price, last);
+    let counts = found.filter(|found| agreed && (by_all || last == 0 || usual(found.price)));
     if let Some(found) = &counts {
-        if by_all && (others.len() > 1 || is_near_last(found.price)) {
+        if by_all && (others.len() > 1 || usual(found.price)) {
             seen.trusted = found.price;
+            seen.trusted_at = now;
         }
     }
     book.seen.set(asset, seen);

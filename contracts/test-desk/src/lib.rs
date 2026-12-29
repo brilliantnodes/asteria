@@ -1,12 +1,12 @@
 //! A stand-in for a broker, for test money only.
 //!
-//! It exchanges dollar tokens for test assets at the price feed's price, less a small
-//! spread. It is in charge of the test tokens, so it creates what it sells, and it gives
-//! test dollars to anyone who asks. Nobody holds a key to it.
+//! It exchanges dollar tokens for test assets at any price that leaves it a small margin over
+//! the price feed. It is in charge of the test tokens, so it creates what it sells, and it
+//! gives test dollars to anyone who asks. Nobody holds a key to it.
 //!
 //! A real fund would name a real venue here. The fund does not trust the desk: it signs for
-//! one exact transfer, measures what arrives, and undoes everything if that is worth too
-//! little.
+//! one exact transfer, measures what arrives, and undoes everything if that is less than
+//! agreed.
 #![no_std]
 use soroban_sdk::{
     contract, contractclient, contracterror, contractimpl, contracttype,
@@ -44,6 +44,8 @@ pub enum Error {
     BadAmount = 3,
     /// The desk has too little of a token that it cannot create itself.
     OutOfStock = 4,
+    /// The desk does not sell below its price, or buy above it.
+    PriceTooGood = 5,
 }
 
 #[contracttype]
@@ -51,7 +53,7 @@ enum Key {
     Feed,
     Dollars,
     Assets,
-    SpreadBps,
+    MarginBps,
 }
 
 const UNIT: i128 = 10_000_000;
@@ -64,19 +66,20 @@ pub struct TestDesk;
 #[contractimpl]
 impl TestDesk {
     /// `dollars` are the tokens it takes as one dollar each, its own test dollar first.
-    /// `assets` maps each token it sells to the symbol the feed knows it by.
+    /// `assets` maps each token it sells to the symbol the feed knows it by. `margin_bps` is the
+    /// least it earns on an exchange: 5 is 0.05%.
     pub fn __constructor(
         e: Env,
         feed: Address,
         dollars: Vec<Address>,
         assets: Map<Address, Symbol>,
-        spread_bps: u32,
+        margin_bps: u32,
     ) {
         let own = e.storage().instance();
         own.set(&Key::Feed, &feed);
         own.set(&Key::Dollars, &dollars);
         own.set(&Key::Assets, &assets);
-        own.set(&Key::SpreadBps, &spread_bps);
+        own.set(&Key::MarginBps, &margin_bps);
     }
 
     /// Gives a wallet a thousand test dollars. The wallet has to accept the token first.
@@ -85,38 +88,42 @@ impl TestDesk {
         StellarAssetClient::new(&e, &dollars.first_unchecked()).mint(&to, &GIFT);
     }
 
-    /// Takes `amount` of `give` from `account` and sends back `take`. Exactly one of the two
-    /// must be a dollar. Returns the amount sent back.
+    /// Takes `amount` of `give` from `account` and sends back exactly `want` of `take`, unless
+    /// that is more than its price allows. Exactly one of the two must be a dollar.
     pub fn exchange(
         e: Env,
         account: Address,
         give: Address,
         amount: i128,
         take: Address,
+        want: i128,
     ) -> Result<i128, Error> {
         account.require_auth();
-        if amount <= 0 {
+        if amount <= 0 || want <= 0 {
             return Err(Error::BadAmount);
         }
         let own = e.storage().instance();
         own.extend_ttl(17_280, 30 * 17_280);
         let dollars: Vec<Address> = own.get(&Key::Dollars).unwrap();
-        let spread: u32 = own.get(&Key::SpreadBps).unwrap();
-        let after_spread = |amount: i128| amount - amount * spread as i128 / 10_000;
+        let margin: u32 = own.get(&Key::MarginBps).unwrap();
+        let less_margin = |amount: i128| amount - amount * margin as i128 / 10_000;
 
-        let sent = if dollars.contains(&give) {
+        let most = if dollars.contains(&give) {
             let (price, scale) = price_of(&e, &take)?;
-            after_spread(amount) * scale / price
+            less_margin(amount) * scale / price
         } else if dollars.contains(&take) {
             let (price, scale) = price_of(&e, &give)?;
-            after_spread(amount * price / scale)
+            less_margin(amount * price / scale)
         } else {
             return Err(Error::NotSoldHere);
         };
+        if want > most {
+            return Err(Error::PriceTooGood);
+        }
 
         let desk = e.current_contract_address();
         let stock = TokenClient::new(&e, &take);
-        let missing = sent - stock.balance(&desk);
+        let missing = want - stock.balance(&desk);
         if missing > 0 {
             let own_token = StellarAssetClient::new(&e, &take);
             if own_token.admin() != desk {
@@ -125,8 +132,8 @@ impl TestDesk {
             own_token.mint(&desk, &missing);
         }
         TokenClient::new(&e, &give).transfer(&account, &desk, &amount);
-        stock.transfer(&desk, &account, &sent);
-        Ok(sent)
+        stock.transfer(&desk, &account, &want);
+        Ok(want)
     }
 }
 

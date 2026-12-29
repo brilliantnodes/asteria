@@ -323,6 +323,9 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   .opening, .fund { grid-template-columns: minmax(0, 1fr); }
   .opening { padding: 1.6rem 0 1rem; gap: 2rem; }
   .band:has(.opening) .rosette { left: 60%; top: 82%; }
+  /* The map goes before the work, and the factsheet after it. */
+  .fund:not(.is-visited) .side { display: contents; }
+  .fund:not(.is-visited) :is(.work, .factsheet, .record) { order: 1; }
   /* A visitor came to read: the factsheet goes before the long run of prices. */
   .is-visited .work { order: 1; }
 }
@@ -353,6 +356,38 @@ textarea { font: 0.8rem/1.4 ui-monospace, Menlo, monospace; width: 100%; padding
   .seats tr > * { display: block; border: 0; padding: 0; }
   .home .seats td:last-child::before { content: "Can never "; font-weight: 600; }
 }
+/* The map of the fund's life. Each person keeps their colour, in a light tone that reads on the blue. */
+.cycle { position: relative; overflow: hidden; padding: clamp(1rem, 3vw, 1.75rem); color: var(--paper); background: linear-gradient(160deg, var(--night), var(--signature)); border-bottom: 4px solid var(--gold); }
+.cycle > :not(.engraving) { position: relative; }
+.cycle h2 { color: #f0d68a; }
+.cycle [data-seat="investor"] { --seat: #b4c8ff; }
+.cycle [data-seat="agent"] { --seat: #d5dce2; }
+.cycle [data-seat="officer"] { --seat: #74e3e8; }
+.cycle [data-seat="administrator"] { --seat: #ffc27a; }
+.cycle [data-seat="reviewer"] { --seat: #ffa9d2; }
+.cycle [data-seat="manager"] { --seat: #aee584; }
+.cycle-now { min-height: 1.5em; margin: 0.35rem 0 1rem; color: var(--pale); }
+.cycle-now b { color: var(--seat); }
+.cycle > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cycle .ribbon { opacity: 0.5; }
+.cycle .rosette { left: 50%; top: 74%; width: 21rem; opacity: 0.38; animation: turn 90s linear infinite; }
+@keyframes turn { to { rotate: 360deg; } }
+.track path { fill: none; stroke: rgb(205 216 247 / 0.4); stroke-width: 2; stroke-dasharray: 1 6; stroke-linecap: round; }
+.track .is-done { stroke: var(--gold); stroke-width: 2.5; stroke-dasharray: none; }
+.cycle-part { font-size: 9.5px; font-weight: 640; letter-spacing: 0.12em; text-anchor: middle; fill: #f0d68a; }
+.stop text { font-size: 13px; font-weight: 680; fill: var(--seat); opacity: 0.85; }
+.stop .does { font-size: 12.5px; font-weight: 400; fill: var(--paper); }
+.stop.is-right text { text-anchor: end; }
+.stop.is-now text { opacity: 1; font-weight: 760; }
+.dot { fill: var(--night); stroke: var(--seat); stroke-width: 2; }
+.stop.is-done .dot { fill: var(--seat); }
+.tick { fill: none; stroke: var(--night); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ripple { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ripple 2s ease-out infinite; }
+@keyframes ripple { from { scale: 1; opacity: 0.9; } to { scale: 2.6; opacity: 0; } }
+.tail { fill: none; stroke: #ffe9a8; stroke-width: 5; stroke-linecap: round; }
+.arrow circle { fill: var(--gold); stroke: #fff; stroke-width: 2; }
+.arrow path { fill: var(--night); }
+.arrow { filter: drop-shadow(0 0 6px rgb(255 226 140 / 0.9)); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 @page { margin: 16mm; }
 @media print {

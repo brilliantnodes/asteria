@@ -9,6 +9,7 @@ import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
 import { Dealing } from "./parts/dealing.jsx";
 import { Devices } from "./parts/devices.jsx";
+import { Cycle } from "./parts/cycle.jsx";
 import { Documents } from "./parts/documents.jsx";
 import { concerns, Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
@@ -117,6 +118,7 @@ export function Fund({ address, asked }) {
         </div>
 
         <div class="side">
+          {next && <Cycle next={next} book={view.book} />}
           <Factsheet desk={desk} view={view} />
           <Record desk={desk} view={view} seats={seats} nameOf={nameOf} stepName={stepName} />
         </div>

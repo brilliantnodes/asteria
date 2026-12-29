@@ -18,6 +18,7 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
   const { page, errors } = await open();
   const { settled, next } = visitor(page);
   const bar = page.locator(".screens");
+  const onMap = async (step) => assert.match(await page.locator(".cycle svg[role=img]").getAttribute("aria-label"), step);
   const shown = () => page.locator(".work > section[id]").evaluateAll((all) => all.map(({ id }) => id));
   /** Goes to the screen of whoever is next, if another one is open, and presses the button there. */
   const act = async (who, button) => {
@@ -49,12 +50,15 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
   });
 
   await t.test("the page leads from person to person, up to the first payment", async () => {
+    await onMap(/^Step 1 of 11: Investor/);
     await act("Investor", "Ask to be screened");
+    await onMap(/^Step 2 of 11: Screening agent/);
     await act("Screening agent", "Let the agent check");
     await page.locator(".lists-used", { hasText: "same copy" }).waitFor({ timeout: MINUTE });
     assert.match(await wordsIn(page.locator(".lists-used")), /US Treasury.*UN Security Council/);
     await act("Investor", "Prove the name is on no sanctions list");
     assert.equal(await page.locator(".private").count(), 0); // the agent's file is for the officer
+    await onMap(/^Step 4 of 11: Compliance officer/);
     await act("Compliance officer", "Approve this wallet");
     await page.locator("#investors", { hasText: /Ada Example.*Approved.*2027/ }).waitFor({ timeout: MINUTE });
     await act("Investor", "Subscribe");
@@ -66,7 +70,9 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     assert.match(await wordsIn(page.locator("#valuation .rejected")), /rejected your price\. Reason: “Please check the prices again”/);
     await page.locator("#propose-nav-seat").waitFor();
     await act("Administrator", "Propose this NAV");
+    await onMap(/^Step 8 of 11: Reviewer/);
     await act("Reviewer", "Approve and deal");
+    await onMap(/^Step 9 of 11: Investor/);
     await act("Investor", /^Collect/);
     await page.getByRole("button", { name: "Monthly or annual statement" }).click();
     const paper = page.locator(".paper");
@@ -78,6 +84,8 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await act("Reviewer", "Countersign and pay");
     assert.match(await wordsIn(page.locator("#payments")), /Paid, got/);
     assert.match(await next(), /The investor hands some shares in/);
+    await onMap(/^Step 5 of 11: Investor/); // the next period
+    assert.match(await wordsIn(page.locator(".cycle")), /now period 2/i);
     await bar.getByRole("button", { name: "Investor" }).click();
     await page.locator("#account", { hasText: /Money put in ?500\.00.*Profit so far ?0\.00.*Subscription.*Settled/ }).waitFor({ timeout: MINUTE });
     const record = page.locator(".record");

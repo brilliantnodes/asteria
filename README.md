@@ -115,6 +115,8 @@ flowchart LR
   for a month, a year or a dealing period. If the end is not exactly what the contract says, it gives no statement. The
   auditor's file is an Excel workbook with the whole history: investors, prices, orders, payments, and who signed what and when. The same
   history can be saved for a computer, and `npm run check-file` checks that copy without the network, then against the ledger.
+- **A map of the whole cycle.** The page shows eleven steps, from the first question over the sanctions screening to a trade that
+  two people signed. An arrow travels to the step that comes next, and every period goes round again.
 - **Books for each person.** An investor sees every subscription and redemption, with the profit or loss so far. The
   administrator sees the price of every period and a register of investors, and the compliance officer where every investor stands.
   The manager sees what the fund owns at live prices, every trade, a graph of the NAV, and the profit or loss of today, this month

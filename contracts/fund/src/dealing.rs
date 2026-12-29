@@ -61,12 +61,13 @@ pub fn redeem(e: &Env, investor: &Address, amount: i128) -> Result<u32, Error> {
     if amount <= 0 {
         return Err(Error::BadAmount);
     }
-    let book = store::book(e);
+    let mut book = store::book(e);
     let mut period = store::period(e, book.open_period);
     if !takes_orders(e, &book, &period) {
         return Err(Error::PeriodClosed);
     }
     period.redeeming += amount;
+    book.leaving += amount;
     let kind = OrderKind::Redeem;
     let number = place(e, book, period, investor, file, kind, amount);
     people::take_shares(e, investor, amount);
@@ -79,7 +80,7 @@ pub fn redeem(e: &Env, investor: &Address, amount: i128) -> Result<u32, Error> {
 ///
 /// A period goes on while the one before it waits for its NAV, because it cannot be closed then.
 fn takes_orders(e: &Env, book: &Book, period: &Period) -> bool {
-    period.number > book.priced + 1 || e.ledger().timestamp() < period.ends_at
+    book.is_nav_due() || e.ledger().timestamp() < period.ends_at
 }
 
 fn place(
@@ -131,19 +132,12 @@ pub fn cancel(e: &Env, investor: &Address, number: u32) -> Result<(), Error> {
 }
 
 /// Takes an order back when its period closed long ago and still has no NAV.
-///
-/// A NAV that waits for a signature shows investors their price, and nobody should be able to
-/// pick between it and their money. So the reviewer gets the full time to answer, but at most
-/// once more: a NAV that nobody signs cannot hold an order back for ever.
 pub fn reclaim(e: &Env, investor: &Address, number: u32) -> Result<(), Error> {
     let order = own_order(e, investor, number)?;
     let period = store::period(e, order.period);
     let unpriced = period.closed_at > 0 && order.period > store::book(e).priced;
-    let stall = store::terms(e).stall;
-    let since = store::proposal(e).map_or(period.closed_at, |nav| {
-        nav.proposed_at.min(period.closed_at + stall)
-    });
-    if !unpriced || e.ledger().timestamp() < since + stall {
+    let stalled_at = period.closed_at + store::terms(e).stall;
+    if !unpriced || e.ledger().timestamp() < stalled_at {
         return Err(Error::NotStalled);
     }
     hand_back(e, investor, number, order, OrderStatus::Reclaimed)
@@ -175,7 +169,10 @@ fn hand_back(
             period.subscribers -= 1;
             book.waiting -= order.amount;
         }
-        OrderKind::Redeem => period.redeeming -= order.amount,
+        OrderKind::Redeem => {
+            period.redeeming -= order.amount;
+            book.leaving -= order.amount;
+        }
     }
     order.status = status;
     store::save(e, &Key::Order(investor.clone(), number), &order);
@@ -206,7 +203,7 @@ pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
     let mut book = store::book(e);
     let mut period = store::period(e, book.open_period);
     let terms = store::terms(e);
-    if period.number != book.priced + 1 {
+    if book.is_nav_due() {
         return Err(Error::EarlierPeriodNotPriced);
     }
     let early = *caller == store::roles(e).administrator
@@ -216,6 +213,7 @@ pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
         return Err(Error::PeriodNotOver);
     }
     nav::strike(e, &terms, &mut book, period.number)?;
+    book.spent = 0; // costs from now on belong to the next period
     period.closed_at = now;
     store::save(e, &Key::Period(period.number), &period);
     book.open_period += 1;

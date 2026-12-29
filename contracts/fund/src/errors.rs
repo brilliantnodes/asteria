@@ -66,8 +66,8 @@ pub enum Error {
     NotStalled = 37,
     /// There is nothing to collect on this order yet.
     NothingToCollect = 38,
-    /// The closing prices are sound and nobody has rejected them, so the period stays closed as
-    /// it is.
+    /// The fund has all the closing prices, they are not old, and nobody has rejected them, so
+    /// the period stays closed as it is.
     ClosingStands = 39,
 
     // Net asset value
@@ -91,6 +91,8 @@ pub enum Error {
     NavChanged = 48,
     /// There is no closing price, and this one is too far from the last that counted.
     TooFarFromLastPrice = 49,
+    /// The closing prices are too old to sign. The administrator has to close the period again.
+    ClosingTooOld = 60,
 
     // Payments
     /// There is no payment with that number.
@@ -113,7 +115,8 @@ pub enum Error {
     UnfairExchange = 58,
     /// One asset would become too large a part of the fund.
     OverHoldingLimit = 59,
-    /// A redemption is overdue, so the fund cannot invest before it is paid.
+    /// Investors who want to leave come first: a redemption is overdue, or some wait for the net
+    /// asset value of a closed period. Until they are paid the fund can sell, but not buy.
     RedeemersFirst = 61,
     /// The desk did not make the exchange.
     ExchangeFailed = 62,

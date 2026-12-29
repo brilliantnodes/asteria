@@ -88,27 +88,12 @@ pub fn plan() -> Plan {
     prices.set(&gold_symbol, &GOLD);
     prices.set(&euro_symbol, &EURO);
 
-    let sells = Map::from_array(
-        &e,
-        [
-            (gold.clone(), gold_symbol.clone()),
-            (euro.clone(), euro_symbol.clone()),
-        ],
-    );
-    let desk = e.register(
-        TestDesk,
-        (feed.clone(), vec![&e, currency.clone()], sells, 5u32),
-    );
-    for token in [&currency, &gold, &euro] {
-        StellarAssetClient::new(&e, token).mint(&desk, &(1_000_000 * UNIT));
-    }
-
     let terms = Terms {
         name: text(&e, "Test Fund"),
         currency,
         share: restricted_asset(&e).address(),
         feed,
-        desk,
+        desk: Address::generate(&e),
         assets: vec![
             &e,
             AssetTerms {
@@ -142,6 +127,7 @@ pub fn plan() -> Plan {
         cost_cap_bps: 100,
         fee_bps: 100,
         max_approval: 365 * DAY,
+        sign_within: 7 * DAY,
         stall: 7 * DAY,
         key_notice: 30 * DAY,
     };
@@ -153,12 +139,14 @@ pub fn plan() -> Plan {
         agent: Address::generate(&e),
     };
     let address = Address::generate(&e);
-    Plan {
+    let mut plan = Plan {
         e,
         address,
         terms,
         roles,
-    }
+    };
+    plan.find_desk(5);
+    plan
 }
 
 /// A plan with as many assets as a fund can hold, and a desk that sells them all.
@@ -169,27 +157,16 @@ pub fn widest_plan() -> Plan {
         let symbol = Symbol::new(&e, &std::format!("A{n}"));
         let issuer = Address::generate(&e);
         let token = e.register_stellar_asset_contract_v2(issuer).address();
-        StellarAssetClient::new(&e, &token).mint(&plan.terms.desk, &(1_000_000 * UNIT));
         plan.terms.assets.push_back(AssetTerms {
             token,
             symbol,
             others: Vec::new(&e),
         });
     }
-    let mut sells = Map::new(&e);
     for asset in plan.terms.assets.iter() {
         TestFeedClient::new(&e, &plan.terms.feed).set(&asset.symbol, &GOLD);
-        sells.set(asset.token, asset.symbol);
     }
-    let currency = plan.terms.currency.clone();
-    let desk = e.register(
-        TestDesk,
-        (plan.terms.feed.clone(), vec![&e, currency], sells, 0u32),
-    );
-    for asset in plan.terms.assets.iter() {
-        StellarAssetClient::new(&e, &asset.token).mint(&desk, &(1_000 * UNIT));
-    }
-    plan.terms.desk = desk;
+    plan.find_desk(0);
     plan
 }
 
@@ -199,6 +176,23 @@ const COMPILED: &str = concat!(
 );
 
 impl Plan {
+    /// Gives the fund a desk with plenty of everything, which keeps this part of each trade.
+    pub fn find_desk(&mut self, margin_bps: u32) {
+        let (e, terms) = (&self.e, &mut self.terms);
+        let mut sells = Map::new(e);
+        for asset in terms.assets.iter() {
+            sells.set(asset.token, asset.symbol);
+        }
+        let dollars = vec![e, terms.currency.clone()];
+        let mut stock = sells.keys();
+        stock.append(&dollars);
+        let feed = terms.feed.clone();
+        terms.desk = e.register(TestDesk, (feed, dollars, sells, margin_bps));
+        for token in stock {
+            StellarAssetClient::new(e, &token).mint(&terms.desk, &(1_000_000 * UNIT));
+        }
+    }
+
     pub fn open(self) -> World {
         self.open_with(Fund)
     }

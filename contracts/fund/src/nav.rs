@@ -28,7 +28,6 @@ pub fn strike(e: &Env, terms: &Terms, book: &mut Book, period: u32) -> Result<()
         units: book.units.clone(),
         shares: book.shares,
         fees_due: book.fees_due,
-        spent: book.spent,
         prices: feed::closing_prices(e, terms, book),
         rejected: false,
     };
@@ -42,23 +41,26 @@ pub fn strike(e: &Env, terms: &Terms, book: &mut Book, period: u32) -> Result<()
 }
 
 /// Closes the same period again, at this moment, when its NAV cannot come from the last one: a
-/// feed gave no price for something the fund held, or one that jumped, or the reviewer has
-/// rejected the NAV. The history shows it. The orders stay locked in, so none can gain from it.
+/// feed gave no price for something the fund held, the reviewer has rejected the NAV, or the
+/// signatures took too long. The orders stay locked in, and the history shows it.
 pub fn strike_again(e: &Env, caller: &Address) -> Result<(), Error> {
     people::only(e, caller, Role::Administrator)?;
     let terms = store::terms(e);
     let mut book = store::book(e);
-    if book.open_period != book.priced + 2 {
+    if !book.is_nav_due() {
         return Err(Error::NothingToPrice);
     }
-    if store::proposal(e).is_some() {
-        return Err(Error::NavAlreadyWaiting);
-    }
     let closing = store::closing(e).ok_or(Error::NothingToPrice)?;
+    let too_old = check_age(e, &terms, closing.at).is_err();
+    if store::proposal(e).is_some() {
+        if !too_old {
+            return Err(Error::NavAlreadyWaiting);
+        }
+        store::remove(e, &Key::Proposal);
+    }
     let mut held = closing.units.iter().zip(closing.prices.iter());
-    let sound = held
-        .all(|(units, found)| units == 0 || feed::is_usual(e, &terms, found.price, found.trusted));
-    if sound && !closing.rejected {
+    let missing = held.any(|(units, found)| units > 0 && found.price == 0);
+    if !missing && !closing.rejected && !too_old {
         return Err(Error::ClosingStands);
     }
     let number = closing.period;
@@ -67,13 +69,20 @@ pub fn strike_again(e: &Env, caller: &Address) -> Result<(), Error> {
     Ok(())
 }
 
+/// The prices of a close count for some time only. Whoever has to sign could otherwise wait and
+/// see whether the market makes the old price a good one for somebody.
+fn check_age(e: &Env, terms: &Terms, closed_at: u64) -> Result<(), Error> {
+    let in_time = e.ledger().timestamp() < closed_at + terms.sign_within;
+    in_time.then_some(()).ok_or(Error::ClosingTooOld)
+}
+
 /// The administrator gives one price for each asset in the terms. The fund does the rest, with
 /// what it held when the period closed. The price of an asset it did not hold is ignored.
 pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Error> {
     people::only(e, caller, Role::Administrator)?;
     let terms = store::terms(e);
     let mut book = store::book(e);
-    if book.open_period != book.priced + 2 {
+    if !book.is_nav_due() {
         return Err(Error::NothingToPrice);
     }
     if store::proposal(e).is_some() {
@@ -83,6 +92,7 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
         return Err(Error::BadPrices);
     }
     let closing = store::closing(e).ok_or(Error::NothingToPrice)?;
+    check_age(e, &terms, closing.at)?;
     let proposal = value(e, &terms, &book, &closing, &prices)?;
     store::save(e, &Key::Proposal, &proposal);
     let number = proposal.period;
@@ -167,7 +177,7 @@ fn check_price(e: &Env, terms: &Terms, price: i128, found: &ClosingPrice) -> Res
     near.then_some(()).ok_or(Error::TooFarFromLastPrice)
 }
 
-/// The waiting proposal, if it is the one being signed.
+/// The waiting proposal, if it is the one being signed and there is still time.
 ///
 /// Whoever signs a NAV signs the amount itself. A proposal that was swapped for another
 /// just before the signature arrived is not approved by mistake.
@@ -176,6 +186,7 @@ fn waiting(e: &Env, amount: i128) -> Result<Nav, Error> {
     if proposal.nav != amount {
         return Err(Error::NavChanged);
     }
+    check_age(e, &store::terms(e), proposal.closed_at)?;
     Ok(proposal)
 }
 
@@ -194,8 +205,8 @@ pub fn confirm_without_feed(e: &Env, caller: &Address, amount: i128) -> Result<(
     Ok(())
 }
 
-/// The reviewer sends a NAV back. There is only one NAV for a closing, so this says that the
-/// closing itself is wrong, and lets the administrator close the period again.
+/// The reviewer sends a NAV back. There is only one right NAV for a closing, so this can mean
+/// that the closing itself is wrong, and lets the administrator close the period again.
 pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
     people::only(e, caller, Role::Reviewer)?;
     let proposal = store::proposal(e).ok_or(Error::NoNavWaiting)?;
@@ -227,13 +238,12 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     }
     let terms = store::terms(e);
     let mut book = store::book(e);
-    let closing = store::closing(e).ok_or(Error::NoNavWaiting)?;
     for (i, line) in nav.lines.iter().enumerate() {
         // Two people have now signed for the closing price, so the fund remembers it, unless it
         // has a newer one. A price that no feed gave is not remembered, or three people could
         // walk it anywhere.
         if line.units > 0 && line.feed_price > 0 {
-            feed::trust(&mut book, i as u32, line.feed_price, closing.at);
+            feed::trust(&mut book, i as u32, line.feed_price, nav.closed_at);
         }
     }
 
@@ -246,12 +256,10 @@ pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
         0 => total,
         shares => mul_div(e, total, book.shares, shares),
     };
-    let (fee, net_assets, spent) = (left(nav.fee), left(nav.nav), left(closing.spent));
+    let (fee, net_assets) = (left(nav.fee), left(nav.nav));
     book.fees_due += fee;
     book.fees_until = nav.closed_at;
     book.net_assets = net_assets;
-    // What was spent after the close belongs to the period that is open now.
-    book.spent = (book.spent - spent).max(0);
     book.priced = nav.period;
     deal(e, &terms, &mut book, &nav);
     // The next period could not end before this NAV.
@@ -291,6 +299,7 @@ fn deal(e: &Env, terms: &Terms, book: &mut Book, nav: &Nav) {
         share.burn(&fund, &cancelled);
     }
     book.shares += period.issued - cancelled;
+    book.leaving -= cancelled;
 }
 
 /// Sets money aside for redemptions, oldest period first, and returns the shares to cancel.

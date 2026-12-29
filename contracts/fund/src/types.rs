@@ -37,8 +37,10 @@ pub struct Book {
     pub fees_until: u64,
     /// What the fund was worth once the latest period had been dealt.
     pub net_assets: i128,
-    /// Expenses and trading costs since then.
+    /// Expenses and trading costs in the open period.
     pub spent: i128,
+    /// Shares handed in and not paid yet.
+    pub leaving: i128,
     /// The period taking orders now.
     pub open_period: u32,
     /// The latest period with an approved NAV.
@@ -52,6 +54,13 @@ pub struct Book {
     /// The seal on the history. Each step is hashed together with the seal before it, so
     /// whoever has all the steps can prove that none is missing or changed.
     pub seal: BytesN<32>,
+}
+
+impl Book {
+    /// Whether a closed period still has no NAV.
+    pub fn is_nav_due(&self) -> bool {
+        self.open_period > self.priced + 1
+    }
 }
 
 /// What the fund remembers of an asset's price.
@@ -227,8 +236,8 @@ pub struct Slice {
 
 /// What the fund was at the moment a period closed. The NAV of that period is worked out from
 /// this and nothing else, however long the signatures take and whatever the market or the
-/// manager does meanwhile. If a price was missing or wrong at that moment, the administrator
-/// can close the same period again, at a new one.
+/// manager does meanwhile. If a price was missing or wrong at that moment, or the signatures
+/// took too long, the administrator can close the same period again, at a new one.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Closing {
@@ -240,8 +249,6 @@ pub struct Closing {
     pub shares: i128,
     /// The management fee owed, without the part this period has earned.
     pub fees_due: i128,
-    /// Expenses and trading costs of this period.
-    pub spent: i128,
     /// What the feeds said about each asset, in the same order.
     pub prices: Vec<ClosingPrice>,
     /// Whether the reviewer has rejected a NAV worked out from this.

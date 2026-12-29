@@ -131,6 +131,7 @@ fn a_period_goes_on_while_the_one_before_waits_for_its_nav() {
     let order = w.fund.subscribe(&ada, &(50 * UNIT));
 
     // The NAV ends it, and gives nobody the chance to close it at a price they know.
+    w.fund.close_again(&w.roles.administrator);
     w.fund
         .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
     w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
@@ -282,7 +283,8 @@ fn a_stalled_fund_gives_orders_back() {
     assert_eq!(w.share.balance(&ada), 10 * UNIT);
     refused!(w.fund.try_reclaim(&ben, &buy), OrderFinished);
 
-    // The NAV can still come later, and deals only what is left.
+    // The NAV can still come later, at the prices of a new day, and deals only what is left.
+    w.fund.close_again(&w.roles.administrator);
     let nav = w
         .fund
         .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
@@ -290,26 +292,6 @@ fn a_stalled_fund_gives_orders_back() {
     assert_eq!(nav.shares, w.book().shares);
     refused!(w.fund.try_collect(&ben, &buy), OrderFinished);
     w.check_promises();
-}
-
-/// Whoever has seen the NAV must not be able to pick between it and their money, so the reviewer
-/// gets the full time to sign. But a NAV that nobody signs cannot hold an order for ever.
-#[test]
-fn a_waiting_nav_holds_the_orders_a_little_longer() {
-    for (proposed_after, free_after) in [(DAY, 8 * DAY), (6 * DAY, 13 * DAY), (9 * DAY, 14 * DAY)] {
-        let w = World::new();
-        let ben = w.investor(50);
-        let buy = w.fund.subscribe(&ben, &(50 * UNIT));
-        w.close();
-        let closed_at = w.now();
-        w.pass(proposed_after);
-        w.fund
-            .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
-        w.pass(closed_at + free_after - 1 - w.now());
-        refused!(w.fund.try_reclaim(&ben, &buy), NotStalled);
-        w.pass(1);
-        w.fund.reclaim(&ben, &buy);
-    }
 }
 
 #[test]

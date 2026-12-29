@@ -2,7 +2,7 @@ use soroban_sdk::{contract, contractimpl, symbol_short};
 
 use super::*;
 use crate::math::mul_div;
-use crate::{refused, PaymentStatus, Purpose};
+use crate::{refused, PaymentStatus, Purpose, Source};
 
 fn funded() -> World {
     let w = World::new();
@@ -463,4 +463,125 @@ fn an_overdue_redemption_comes_before_new_purchases() {
     w.price_period();
     assert_eq!(w.fund.note(&ada, &order).still_waiting, 0);
     w.pay(w.buying(1), 10 * UNIT);
+}
+
+/// Those who want to leave get the NAV of the day their period closed. Until they have it, the
+/// manager must not put their money into something else.
+#[test]
+fn nothing_is_bought_with_the_money_of_those_who_leave() {
+    let w = funded();
+    let ada = w.holder(1_000);
+    w.pay(w.buying(0), 400 * UNIT);
+    let order = w.fund.redeem(&ada, &(50 * UNIT));
+    w.pay(w.buying(1), 10 * UNIT);
+    w.close();
+    refused!(try_propose!(w, w.buying(1), 10 * UNIT), RedeemersFirst);
+    let dear = w.propose(Purpose::Buy(1, EURO * 102 / 100), 10 * UNIT);
+    refused!(
+        w.fund.try_approve_payment(&w.roles.reviewer, &dear),
+        RedeemersFirst
+    );
+    w.pay(w.selling(0), UNIT / 100);
+    w.fund
+        .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
+    w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    assert!(w.fund.note(&ada, &order).to_collect > 0);
+    w.pay(w.buying(1), 10 * UNIT);
+}
+
+/// What is spent after a close falls only on those who stay, so the limit counts only their
+/// part. Otherwise a small investor could pay for the costs of a large one who leaves.
+#[test]
+fn costs_after_a_close_are_measured_on_those_who_stay() {
+    let w = World::new();
+    w.holder(1_000);
+    let big = w.holder(9_000);
+    w.pay(w.buying(0), 4_900 * UNIT);
+    w.fund.redeem(&big, &w.share.balance(&big));
+    w.price_period(); // the gate holds most of it back
+    let bill = |dollars: i128| {
+        let number = w.propose(Purpose::Expense(w.payee.clone()), dollars * UNIT);
+        w.fund.try_approve_payment(&w.roles.reviewer, &number)
+    };
+    w.close();
+    refused!(bill(11), OverCostCap);
+    assert!(bill(9).is_ok());
+    refused!(bill(9), OverCostCap);
+    w.fund
+        .propose_nav(&w.roles.administrator, &vec![&w.e, GOLD, EURO]);
+    w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    // Now everybody still in the fund bears it again.
+    assert!(bill(40).is_ok());
+}
+
+/// A sale that costs nothing is never refused for what was spent before.
+#[test]
+fn a_trade_without_a_loss_needs_no_room_under_the_limit() {
+    let mut plan = plan();
+    let desk = plan.e.register(BadDesk, ());
+    let gold = plan.terms.assets.get_unchecked(0).token;
+    for token in [&gold, &plan.terms.currency] {
+        StellarAssetClient::new(&plan.e, token).mint(&desk, &(1_000 * UNIT));
+    }
+    plan.terms.desk = desk.clone();
+    plan.terms.cost_cap_bps = 0;
+    let w = plan.open();
+    w.holder(1_000);
+    let bad = BadDeskClient::new(&w.e, &desk);
+    bad.cheat(&(UNIT / 10), &(350 * UNIT));
+    w.pay(Purpose::Buy(0, GOLD), 350 * UNIT);
+    bad.cheat(&(349 * UNIT), &(UNIT / 10));
+    refused!(
+        try_propose!(w, Purpose::Sell(0, GOLD * 995 / 1_000), UNIT / 10),
+        OverCostCap
+    );
+    bad.cheat(&(350 * UNIT), &(UNIT / 10));
+    w.pay(Purpose::Sell(0, GOLD), UNIT / 10);
+}
+
+/// The reviewer vouches for the price that was signed, not for whatever the feed says when the
+/// trade is made.
+#[test]
+fn a_signature_on_one_price_does_not_make_another_one_usual() {
+    let w = funded();
+    w.pay(w.buying(0), 400 * UNIT);
+    let r = &w.roles;
+    let small = w.propose(Purpose::Sell(0, GOLD * 98 / 100), 1_000);
+    w.set_prices(GOLD * 2, EURO); // the feed is wrong for a moment
+    w.fund.approve_payment(&r.reviewer, &small);
+    assert_eq!(w.book().seen.get_unchecked(0).trusted, GOLD);
+    let number = w.propose(w.buying(0), 100 * UNIT);
+    let status = w.fund.payment(&number).unwrap().status;
+    assert_eq!(
+        status,
+        PaymentStatus::Proposed,
+        "not with the manager alone"
+    );
+}
+
+/// Runs the compiled contract with eight assets and three feeds for each, and measures a
+/// purchase that needs only the manager. It asks more feeds than any other call.
+#[test]
+fn the_largest_purchase_fits_in_one_transaction() {
+    let mut plan = widest_plan();
+    for place in 0..8 {
+        let mut asset = plan.terms.assets.get_unchecked(place);
+        for _ in 0..2 {
+            let feed = plan.e.register(TestFeed, ());
+            TestFeedClient::new(&plan.e, &feed).set(&asset.symbol, &GOLD);
+            let symbol = asset.symbol.clone();
+            asset.others.push_back(Source { feed, symbol });
+        }
+        plan.terms.assets.set(place, asset);
+    }
+    let w = plan.open_compiled();
+    w.holder_at(1_000, &Vec::from_iter(&w.e, [GOLD; 8]));
+    for asset in 0..8 {
+        w.pay(w.buying(asset), 100 * UNIT);
+    }
+    w.propose(w.buying(0), 50 * UNIT);
+    let used = w.e.cost_estimate().resources();
+    std::println!("largest purchase: {used:?}");
+    assert!(used.write_entries > 0, "not made at once");
+    assert!(used.instructions < 40_000_000 && used.mem_bytes < 10_000_000);
 }

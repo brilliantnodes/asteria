@@ -35,7 +35,8 @@ pub struct Terms {
     /// close it.
     pub period: u64,
     /// The administrator may not close a period sooner than this, in seconds. Rushing
-    /// through periods would get around the redemption gate.
+    /// through periods would get around the redemption gate. If it is as long as `period`, nobody
+    /// can close early, and then nobody can tell an investor when that will happen.
     pub min_period: u64,
     /// How far from the live price the manager may trade without the reviewer, and how far the
     /// feeds of one asset may be from each other. 100 is 1%. A NAV has no such margin: it uses
@@ -62,16 +63,19 @@ pub struct Terms {
     pub exit_after: u64,
     /// Largest part of the fund one asset may be, measured after a purchase.
     pub max_holding_bps: u32,
-    /// Most that expenses and trading costs may add up to between two NAVs, as a share of
-    /// the fund. This is all that the manager, alone or with the reviewer, could waste, as long as
-    /// nobody pushes the price feed as well.
+    /// Most that expenses and trading costs may add up to in one period, as a share of the fund.
+    /// This is all that the manager, alone or with the reviewer, could waste, as long as the price
+    /// feed is right. A trade at a stale price loses more than the fund can notice.
     pub cost_cap_bps: u32,
     /// Management fee a year.
     pub fee_bps: u32,
     /// Longest a wallet approval may last, in seconds.
     pub max_approval: u64,
-    /// After this many seconds without a NAV, orders can be taken back. A NAV that waits for its
-    /// signature holds them for up to as long again.
+    /// How long after a close its NAV can be signed, in seconds. Then its prices are too old: a
+    /// signer who could wait for ever could wait until they suit somebody. The administrator has
+    /// to close the period again.
+    pub sign_within: u64,
+    /// After this many seconds without a NAV, orders can be taken back.
     pub stall: u64,
     /// Notice before a replaced key takes effect, in seconds.
     pub key_notice: u64,

@@ -19,7 +19,7 @@ pub fn factsheet(e: &Env) -> Factsheet {
         roles: store::roles(e),
         open_since: open.opened_at,
         ends_at: open.ends_at,
-        to_price: if book.open_period > book.priced + 1 {
+        to_price: if book.is_nav_due() {
             book.priced + 1
         } else {
             0
@@ -54,8 +54,7 @@ pub fn reserves(e: &Env) -> Vec<Reserve> {
 
 /// What the fund was when the period that waits for its NAV closed.
 pub fn closing(e: &Env) -> Option<Closing> {
-    let priced = store::book(e).priced;
-    store::closing(e).filter(|closing| closing.period > priced)
+    store::closing(e).filter(|_| store::book(e).is_nav_due())
 }
 
 /// The price of one share at the latest NAV.

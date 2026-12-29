@@ -69,6 +69,7 @@ pub fn open(e: &Env, terms: Terms, roles: Roles) -> Result<(), Error> {
         fees_until: e.ledger().timestamp(),
         net_assets: 0,
         spent: 0,
+        leaving: 0,
         open_period: 1,
         priced: 0,
         queue_from: 1,
@@ -101,6 +102,7 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
         terms.price_max_still,
         terms.exit_after,
         terms.max_approval,
+        terms.sign_within,
         terms.stall,
         terms.key_notice,
     ];
@@ -121,6 +123,8 @@ fn are_sound(e: &Env, terms: &Terms) -> bool {
         && terms.gate_floor >= 0
         && terms.gate_max_wait > 0
         && terms.min_period <= terms.period
+        && terms.price_max_age <= terms.period
+        && terms.sign_within <= terms.stall
         && terms.tolerance_bps < WHOLE
         && terms.silent_move_bps < WHOLE
         && (1..=WHOLE).contains(&terms.gate_bps)

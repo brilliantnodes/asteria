@@ -72,7 +72,7 @@ impl Office {
             required_lists: vec![e, symbol_short!("UN")],
             first_price: 100_000_000,
             min_subscription: 100_000_000,
-            period: 600,
+            period: 2_592_000,
             min_period: 0,
             tolerance_bps: 100,
             price_max_age: 900,
@@ -86,6 +86,7 @@ impl Office {
             cost_cap_bps: 100,
             fee_bps: 100,
             max_approval: 86_400,
+            sign_within: 86_400,
             stall: 86_400,
             key_notice: 600,
         }

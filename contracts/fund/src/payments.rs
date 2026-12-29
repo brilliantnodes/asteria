@@ -142,12 +142,12 @@ fn make(e: &Env, terms: &Terms, book: &mut Book, payment: &mut Payment) -> Resul
     let amount = payment.amount;
     match &payment.purpose {
         Purpose::Buy(asset, price) => {
-            let live = price_of(e, terms, book, *asset)?;
+            let live = price_of(e, terms, book, *asset, *price)?;
             payment.live_price = live;
             payment.received = buy(e, terms, book, *asset, amount, *price, live)?;
         }
         Purpose::Sell(asset, price) => {
-            let live = price_of(e, terms, book, *asset)?;
+            let live = price_of(e, terms, book, *asset, *price)?;
             payment.live_price = live;
             payment.received = sell(e, terms, book, *asset, amount, *price, live)?;
         }
@@ -214,9 +214,20 @@ fn spend_cash(book: &mut Book, amount: i128) -> Result<(), Error> {
 ///
 /// Without this, whoever signs a trade could trade back and forth with the desk and lose a
 /// little each time until nothing is left.
+///
+/// Once a period has closed, those who want to leave get its NAV, whatever the fund spends after
+/// that. Only the others bear the cost, so the limit counts only their part.
 fn bear_cost(e: &Env, terms: &Terms, book: &mut Book, cost: i128) -> Result<(), Error> {
-    book.spent += cost.max(0);
-    if book.spent > part(e, book.net_assets, terms.cost_cap_bps) {
+    if cost <= 0 {
+        return Ok(());
+    }
+    book.spent += cost;
+    let theirs = if book.is_nav_due() && book.shares > 0 {
+        mul_div(e, book.net_assets, book.shares - book.leaving, book.shares)
+    } else {
+        book.net_assets
+    };
+    if book.spent > part(e, theirs, terms.cost_cap_bps) {
         return Err(Error::OverCostCap);
     }
     Ok(())
@@ -231,7 +242,7 @@ fn buy(
     price: i128,
     live: i128,
 ) -> Result<i128, Error> {
-    if is_overdue(e, terms, book) {
+    if (book.is_nav_due() && book.leaving > 0) || is_overdue(e, terms, book) {
         return Err(Error::RedeemersFirst);
     }
     spend_cash(book, dollars)?;
@@ -289,12 +300,20 @@ fn sell(
     Ok(dollars)
 }
 
-/// The live price of the asset being traded. The fund remembers it if every feed stands behind
-/// it, or if it is the first. Otherwise many small trades could walk the price away from the
+/// The live price of the asset being traded at this price. Whoever signs a price near the live
+/// one vouches for that as well, so the fund remembers it. But every feed has to stand behind
+/// it, unless it is the first. Otherwise many small trades could walk the price away from the
 /// missing feed.
-fn price_of(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> Result<i128, Error> {
+fn price_of(
+    e: &Env,
+    terms: &Terms,
+    book: &mut Book,
+    asset: u32,
+    price: i128,
+) -> Result<i128, Error> {
     let live = feed::live_price(e, terms, book, asset).ok_or(Error::FeedSilent)?;
-    if live.by_all || book.seen.get_unchecked(asset).trusted == 0 {
+    let counts = live.by_all || book.seen.get_unchecked(asset).trusted == 0;
+    if counts && is_near(e, price, live.price, terms.tolerance_bps) {
         feed::trust(book, asset, live.price, e.ledger().timestamp());
     }
     Ok(live.price)

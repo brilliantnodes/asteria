@@ -9,10 +9,14 @@
 //! 6. Nothing that happens after a period closed changes what its NAV is worked out from, unless
 //!    the administrator closes it again.
 //! 7. The manager traded alone only near the live price.
+//! 8. The shares counted as leaving are those handed in and not yet paid.
+//!
+//! In a steady market where trades cost nothing, a share also keeps its price through all of
+//! this, except for the management fee.
 use std::vec::Vec as List;
 
 use super::*;
-use crate::{Closing, OrderKind, OrderStatus, PaymentStatus, Purpose, Standing};
+use crate::{Closing, Nav, OrderKind, OrderStatus, PaymentStatus, Purpose, Standing};
 
 /// A small repeatable random number generator (SplitMix64).
 struct Dice(u64);
@@ -33,6 +37,8 @@ impl Dice {
 
 struct Game {
     w: World,
+    /// Prices never move, and nothing costs anything.
+    steady: bool,
     dice: Dice,
     investors: List<Address>,
     people: List<Address>,
@@ -42,8 +48,11 @@ struct Game {
 }
 
 impl Game {
-    fn new(seed: u64) -> Game {
+    fn new(seed: u64, steady: bool) -> Game {
         let mut plan = plan();
+        if steady {
+            plan.find_desk(0);
+        }
         plan.terms.gate_max_wait = 3;
         plan.terms.exit_after = 20 * DAY;
         plan.terms.required_lists = vec![&plan.e, symbol_short!("UN")];
@@ -55,6 +64,7 @@ impl Game {
         people.push(w.payee.clone());
         Game {
             w,
+            steady,
             dice: Dice(seed),
             investors,
             people,
@@ -73,7 +83,10 @@ impl Game {
     }
 
     /// A price for a trade: mostly near one of the two assets', and now and then far away.
-    fn price(&mut self) -> i128 {
+    fn price(&mut self, asset: u32) -> i128 {
+        if self.steady {
+            return [self.gold, EURO, EURO][asset as usize];
+        }
         let near = [self.gold, EURO][self.dice.roll(2) as usize];
         let far = [10, 10, 100, 300][self.dice.roll(4) as usize];
         near * (1_000 + self.dice.roll(2 * far + 1) as i128 - far as i128) / 1_000
@@ -122,10 +135,11 @@ impl Game {
             }
             8 => {
                 let payee = self.dice.pick(&self.people).clone();
+                let asset = self.dice.roll(3) as u32;
                 let purpose = match self.dice.roll(6) {
-                    0 | 1 => Purpose::Buy(self.dice.roll(3) as u32, self.price()),
-                    2 | 3 => Purpose::Sell(self.dice.roll(3) as u32, self.price()),
-                    4 => Purpose::Expense(payee),
+                    0 | 1 => Purpose::Buy(asset, self.price(asset)),
+                    2 | 3 => Purpose::Sell(asset, self.price(asset)),
+                    4 if !self.steady => Purpose::Expense(payee),
                     _ => Purpose::Fee,
                 };
                 let who = self.caller(&r.manager);
@@ -182,7 +196,8 @@ impl Game {
                 self.investors.iter().filter(|who| send(who)).count() > 0
             }
             _ => {
-                self.gold = self.gold * (97 + self.dice.roll(7) as i128) / 100;
+                let moved = self.gold * (97 + self.dice.roll(7) as i128) / 100;
+                self.gold = if self.steady { GOLD } else { moved };
                 self.w.pass(self.dice.roll(12 * DAY));
                 self.w.set_prices(self.gold, EURO);
                 if self.dice.roll(10) == 0 {
@@ -270,6 +285,9 @@ impl Game {
     fn check_owed(&self) {
         let w = &self.w;
         let book = w.book();
+        let waiting = (1..=book.open_period).filter_map(|number| w.fund.period(&number));
+        let leaving: i128 = waiting.map(|p| p.redeeming - p.redeemed).sum();
+        assert_eq!(leaving, book.leaving, "shares on their way out");
         let mut to_collect = 0;
         let dollars = book.cash + book.waiting + book.owed;
         let mut kept = [
@@ -310,8 +328,9 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
 }
 
 /// Plays one game to its end and says how often each kind of call went through.
-fn play(seed: u64) -> [u32; 16] {
-    let mut game = Game::new(seed);
+fn play(seed: u64, steady: bool) -> [u32; 16] {
+    let mut game = Game::new(seed, steady);
+    let mut last: Option<Nav> = None;
     for _ in 0..3_000 {
         let before = game.dollars();
         let made = game.done[9];
@@ -331,6 +350,11 @@ fn play(seed: u64) -> [u32; 16] {
         let rest = game.done[14] > rest_before;
         if game.done[7] > priced || game.done[4] > before_collecting || left || rest {
             game.check_owed();
+        }
+        if steady && game.done[7] > priced {
+            let nav = game.w.fund.nav_record(&game.w.book().priced).unwrap();
+            check_price(&game.w, last.as_ref(), &nav);
+            last = Some(nav);
         }
 
         // Who has more dollars than before, and was that allowed?
@@ -356,9 +380,30 @@ fn play(seed: u64) -> [u32; 16] {
     done
 }
 
+/// In a steady market a share loses the management fee and nothing else, whoever came, left or
+/// traded since the NAV before.
+fn check_price(w: &World, before: Option<&Nav>, nav: &Nav) {
+    let last = match before {
+        Some(last) if last.shares > UNIT && nav.shares > UNIT => last,
+        _ => return,
+    };
+    let time = (nav.closed_at - last.closed_at) as i128;
+    let fee = last.share_price * time / (100 * 365 * DAY as i128);
+    let off = nav.share_price - (last.share_price - fee);
+    assert!(
+        off.abs() < 5_000,
+        "a share is worth {off} more than it should"
+    );
+    // What the fund has today is what its books say after everybody is dealt with.
+    let book = w.book();
+    let worth = |asset, price| book.units.get_unchecked(asset) * price / PRICE;
+    let whole = book.cash - book.fees_due + worth(0, GOLD) + worth(1, EURO);
+    assert!((whole - book.net_assets).abs() < UNIT / 100);
+}
+
 /// A game in which every kind of call went through at least once.
 fn play_all(seed: u64) {
-    let done = play(seed);
+    let done = play(seed, false);
     assert!(done.iter().all(|n| *n > 0), "unused: {done:?}");
 }
 
@@ -370,6 +415,7 @@ fn leave(game: Game) {
     let r = &w.roles;
     let _ = w.fund.try_reject_nav(&r.reviewer, &w.text("Winding up"));
     w.set_prices(gold, EURO);
+    let _ = w.fund.try_close_again(&r.administrator);
     // A period may still wait for its NAV. Its prices are those of the day it closed.
     let sign = |w: &World| {
         let closing = w.fund.closing().unwrap();
@@ -444,8 +490,13 @@ fn leave(game: Game) {
 fn many_random_games() {
     let first = std::env::var("SEED").map_or(100, |seed| seed.parse().unwrap());
     for seed in first..first + 3 {
-        play(seed);
+        play(seed, seed % 2 == 0);
     }
+}
+
+#[test]
+fn random_calls_in_a_steady_market() {
+    play(5, true);
 }
 
 #[test]

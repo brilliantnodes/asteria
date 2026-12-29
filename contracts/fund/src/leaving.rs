@@ -149,6 +149,7 @@ fn cut(e: &Env, terms: &Terms, book: &mut Book, shares: i128) -> Slice {
     book.net_assets -= part(book.net_assets);
     book.spent -= part(book.spent);
     book.shares -= shares;
+    book.leaving -= shares;
     Slice {
         shares,
         cash,

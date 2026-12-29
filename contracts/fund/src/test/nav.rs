@@ -141,11 +141,11 @@ fn the_time_of_the_signatures_changes_no_price() {
         assert_eq!(w.book().fees_until, nav.closed_at);
         (nav.nav, nav.fee, nav.share_price)
     };
-    assert_eq!(nav_after(0), nav_after(6));
+    assert_eq!(nav_after(0), nav_after(3));
 }
 
-/// What is spent between the close and the approval counts for the period that is open then.
-/// It is neither forgotten nor counted twice.
+/// What is spent between the close and the approval counts for the period that is open then,
+/// and lowers its NAV, not the one of the closed period.
 #[test]
 fn costs_after_the_close_belong_to_the_next_period() {
     let w = World::new();
@@ -153,12 +153,9 @@ fn costs_after_the_close_belong_to_the_next_period() {
     let expense = || Purpose::Expense(w.payee.clone());
     w.pay(expense(), 6 * UNIT);
     w.close();
-    assert_eq!(w.fund.closing().unwrap().spent, 6 * UNIT);
+    assert_eq!(w.book().spent, 0, "the next period starts at nothing");
     w.pay(expense(), 3 * UNIT);
-    // Until the NAV is approved, both count towards the limit of 1%.
-    let more = w.propose(expense(), 2 * UNIT);
     let reviewer = &w.roles.reviewer;
-    refused!(w.fund.try_approve_payment(reviewer, &more), OverCostCap);
     w.fund
         .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
     let nav = w.fund.approve_nav(reviewer, &w.waiting_nav());
@@ -324,17 +321,19 @@ fn a_rejected_nav_can_be_proposed_again() {
     w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
 }
 
-/// A feed can be wrong for one moment, and that moment can be the close. A price that jumped is
-/// enough for the administrator to close again. The orders stay locked in.
+/// A feed can be wrong for one moment, and that moment can be the close. There is only one NAV
+/// that the administrator can propose then. The reviewer rejects it, and that is enough to
+/// close again. The orders stay locked in.
 #[test]
 fn a_wrong_price_at_the_close_does_not_last() {
     let w = invested();
-    let admin = &w.roles.administrator;
+    let r = &w.roles;
+    let admin = &r.administrator;
     let eve = w.investor(5_000);
     w.pass(PERIOD - 1);
     let order = w.fund.subscribe(&eve, &(5_000 * UNIT));
     w.pass(DAY);
-    w.set_prices(GOLD / 2, EURO);
+    w.set_prices(GOLD * 95 / 100, EURO);
     w.fund.close_period(&eve);
     let locked = w.fund.period(&2);
     w.pass(60);
@@ -342,9 +341,16 @@ fn a_wrong_price_at_the_close_does_not_last() {
         w.fund.try_propose_nav(admin, &prices(&w, GOLD)),
         NotTheClosingPrice
     );
-    for who in [&eve, &w.roles.reviewer, &w.roles.manager, &w.roles.officer] {
+    for who in [&eve, &r.reviewer, &r.manager, &r.officer] {
         refused!(w.fund.try_close_again(who), NotAdministrator);
     }
+    refused!(w.fund.try_close_again(admin), ClosingStands);
+    w.fund.propose_nav(admin, &prices(&w, GOLD * 95 / 100));
+    refused!(w.fund.try_close_again(admin), NavAlreadyWaiting);
+    w.fund
+        .reject_nav(&r.reviewer, &w.text("Gold was not there"));
+    assert!(w.fund.closing().unwrap().rejected);
+
     w.fund.close_again(admin);
     let closing = w.fund.closing().unwrap();
     assert_eq!((closing.period, closing.at), (2, w.now()));
@@ -355,32 +361,44 @@ fn a_wrong_price_at_the_close_does_not_last() {
     // Now there is nothing wrong with it any more.
     refused!(w.fund.try_close_again(admin), ClosingStands);
     w.fund.propose_nav(admin, &prices(&w, GOLD));
-    refused!(w.fund.try_close_again(admin), NavAlreadyWaiting);
-    let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    let nav = w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
     assert_eq!(nav.closed_at, closing.at);
     refused!(w.fund.try_close_again(admin), NothingToPrice);
 }
 
-/// A smaller mistake takes two people: the reviewer rejects the only NAV there can be, and the
-/// administrator closes again.
+/// Whoever has to sign must not be able to wait until the market makes an old price a gift for
+/// somebody. After some days the prices count no longer, and only a new close helps.
 #[test]
-fn the_reviewer_can_have_a_period_closed_again() {
-    let w = invested();
+fn closing_prices_grow_too_old_to_sign() {
+    let mut plan = plan();
+    plan.terms.sign_within = 3 * DAY;
+    let w = plan.open();
     let r = &w.roles;
-    w.set_prices(GOLD * 95 / 100, EURO);
+    w.holder(1_000);
+    w.pay(w.buying(0), 400 * UNIT);
     w.close();
-    w.set_prices(GOLD, EURO);
-    refused!(w.fund.try_close_again(&r.administrator), ClosingStands);
-    w.fund
-        .propose_nav(&r.administrator, &prices(&w, GOLD * 95 / 100));
-    w.fund
-        .reject_nav(&r.reviewer, &w.text("Gold was not there"));
-    assert!(w.fund.closing().unwrap().rejected);
+    w.pass(3 * DAY - 1);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    refused!(w.fund.try_close_again(&r.administrator), NavAlreadyWaiting);
+    w.pass(1);
+    refused!(w.fund.try_approve_nav(&r.reviewer, &nav.nav), ClosingTooOld);
+    w.set_prices(GOLD * 104 / 100, EURO);
     w.fund.close_again(&r.administrator);
-    assert!(!w.fund.closing().unwrap().rejected);
-    refused!(w.fund.try_close_again(&r.administrator), ClosingStands);
-    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    assert_eq!(w.fund.nav_waiting(), None);
+    let fresh = w
+        .fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD * 104 / 100));
+    assert!(fresh.nav > nav.nav);
+    w.fund.approve_nav(&r.reviewer, &fresh.nav);
+
+    // The same if nobody has proposed anything.
+    w.close();
+    w.pass(3 * DAY);
+    refused!(
+        w.fund.try_propose_nav(&r.administrator, &prices(&w, GOLD)),
+        ClosingTooOld
+    );
+    w.fund.close_again(&r.administrator);
 }
 
 /// What the manager did between the two closes counts, because the NAV now speaks of the second.
@@ -396,11 +414,9 @@ fn a_period_closed_again_counts_everything_until_then() {
     w.fund.close_again(&r.administrator);
     let (book, closing) = (w.book(), w.fund.closing().unwrap());
     assert_eq!((closing.cash, closing.units), (book.cash, book.units));
-    assert_eq!(closing.spent, book.spent);
     let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert!(!nav.feed_silent);
     w.fund.approve_nav(&r.reviewer, &nav.nav);
-    assert_eq!(w.book().spent, 0);
     assert_eq!(w.book().fees_until, w.now());
 }
 

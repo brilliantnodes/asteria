@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { concerns } from "../lib/books.js";
 import { contractPage } from "../lib/network.js";
 import { SEATS } from "../lib/house.js";
 import { NO_READER, passkeysWork } from "../lib/passkey.js";
@@ -12,7 +13,7 @@ import { Dealing } from "./parts/dealing.jsx";
 import { Devices } from "./parts/devices.jsx";
 import { Cycle } from "./parts/cycle.jsx";
 import { Documents } from "./parts/documents.jsx";
-import { concerns, Factsheet, Record } from "./parts/factsheet.jsx";
+import { Factsheet, Record } from "./parts/factsheet.jsx";
 import { nextStep } from "./parts/next.js";
 import { ContractNote } from "./parts/papers.jsx";
 import { Masthead } from "./parts/masthead.jsx";
@@ -106,7 +107,7 @@ export function Fund({ address, paper: linked, asked }) {
         {house && isFor(desk, "manager") && <ForManager desk={desk} view={view} />}
         {house && isFor(desk, "reviewer") && <ForReviewer desk={desk} view={view} />}
 
-        <Documents desk={desk} view={view} investor={people.investor?.address} show={(kind, which) => setPaper({ kind, asked: which })} />
+        <Documents key={desk.screen} desk={desk} view={view} investor={people.investor?.address} show={(kind, which) => setPaper({ kind, asked: which })} />
 
         <div class="work">
           {house

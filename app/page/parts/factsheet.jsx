@@ -1,3 +1,4 @@
+import { concerns } from "../../lib/books.js";
 import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, roleName, sharePrice, short, units, when } from "../format.js";
@@ -103,9 +104,6 @@ function PriceLine({ navs }) {
     </figure>
   );
 }
-
-/** Whether a step is an investor's own business: what they did, what was done for them, and every approved NAV. */
-export const concerns = (investor, { who, wallet, what }) => who === investor || wallet === investor || what === "nav_approved";
 
 /** Every step from the contract, with the refused calls in between. An investor sees only what concerns them. */
 export function Record({ desk, view, seats, nameOf, stepName }) {

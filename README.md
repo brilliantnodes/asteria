@@ -121,9 +121,10 @@ flowchart LR
 - **A history that shows gaps.** Every step is chained to the one before, so a missing or changed step shows.
 - **Statements and an auditor's file.** The web page plays the fund's life again, step by step with the contract's own rounding,
   for a month, a year or a dealing period. If the end is not exactly what the contract says, it gives no statement. The
-  auditor's file is an Excel workbook for the last fiscal year or for any days: investors, NAVs, orders, transactions with their deviation from
-  the live price, and who signed what and when. The same history can be saved for a computer, and `npm run check-file` checks
-  that copy without the network, then against the ledger.
+  auditor's file is an Excel workbook for the last fiscal year or for any days. The manager's has the whole fund: investors, NAVs, orders,
+  transactions with their deviation from the live price, and who signed what and when. An investor's has only their own orders, shares and
+  record. The manager can also save the whole history for a computer, and `npm run check-file` checks that copy without the network, then
+  against the ledger.
 - **A Fund Factsheet for every month**, with the NAV, the assets under management, performance after all costs, fees and risks. It is written
   along the content standards of [FINRA Rule 2210](https://www.finra.org/rules-guidance/rulebooks/finra-rules/2210) and
   [SEC Rule 482](https://www.law.cornell.edu/cfr/text/17/230.482). Neither has seen or approved it.

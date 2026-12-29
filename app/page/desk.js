@@ -196,18 +196,18 @@ export function useDesk(address) {
     return link.download;
   };
 
-  /** What the ledger keeps about the fund in one period, as a workbook that a person can read. */
-  const saveWorkbook = (span) => run("audit", "visitor", async () => {
+  /** What the ledger keeps about the fund in one period, or about one `investor` in it, as a workbook that a person can read. */
+  const saveWorkbook = (span, investor) => run(investor ? "own-audit" : "audit", "visitor", async () => {
     const ledger = await readWhole();
     // The server that lists transactions can be down. The history is whole without it, and the file says what it lacks.
     const found = await readTransactions(contract.current, { ...ledger, roles: view.roles }).catch(() => null);
     const own = log.filter(({ refusal, place }) => !refusal && place).map(({ place, hash }) => [place, hash]);
     const { workbookOf } = await import("./workbook.js");
     const name = save(await workbookOf({
-      ledger, span, roles: view.roles, assets: view.assets, currency: currencyOf(ledger.terms, deployment), readAt: seconds(),
+      ledger, span, investor, roles: view.roles, assets: view.assets, currency: currencyOf(ledger.terms, deployment), readAt: seconds(),
       fund: { address, name: view.sheet.name, code: deployment.code.fund },
       transactions: { links: new Map([...own, ...(found?.links ?? [])]), refusals: found?.refusals ?? null },
-    }), "xlsx", span.name);
+    }), "xlsx", `${investor ? "one investor " : ""}${span.name}`);
     return { text: `Saved as ${name}. It opens in Excel.${found ? "" : " Stellar's list of transactions does not answer now, so links to transactions and the refused calls are missing. Save it again later to have them."}` };
   });
 

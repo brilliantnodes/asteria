@@ -25,7 +25,7 @@ The web page asks the ledger the same question, and shows no contract that runs 
 
 Without an address it takes the demo fund. The web page makes the same comparisons and warns when something differs.
 
-`npm run check-file -- <file>` checks the history that an auditor gets. On a fund's page, **File for an auditor** saves a year or any
+`npm run check-file -- <file>` checks the history that an auditor gets. On the manager's screen, **File for an auditor** saves a year or any
 other days as an Excel workbook to read, and **a copy for a computer** saves the whole history for this command. From the file alone:
 
 - whether the steps give the seal in the file

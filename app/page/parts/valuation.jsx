@@ -63,7 +63,7 @@ function ToPropose({ desk, view }) {
   const nav = navOf(closing, view, prices);
   const old = isTooOld(closing, terms, seconds());
   const silent = view.assets.filter((_, i) => closing.units[i] > 0n && closing.prices[i].price === 0n);
-  const first = closing.shares === 0n && nav.nav === 0n;
+  const first = isFirst(nav);
   const holds = closing.units.some((held) => held > 0n);
   const rejected = lastNavStep(steps)?.what === "nav_rejected";
   return (
@@ -73,9 +73,11 @@ function ToPropose({ desk, view }) {
         <SignLine desk={desk} id="propose-nav" role="administrator" verb={`Propose a NAV of ${sharePrice(nav.share_price)} per share`}
           act={(person) => house.attempt(person, "propose_nav", { administrator: person.address, prices })}>
           <p>{first
-            ? `Period ${closing.period} is closed. The fund owns nothing yet, so its first shares cost what the terms say.`
+            ? `Period ${closing.period} is closed. The fund owns nothing yet.`
             : <>Period {closing.period} closed on {utcMoment(closing.at)}. The prices are <Reflector />'s prices of that moment.</>}</p>
-          <Worked nav={nav} view={view} first={first} orders={orders && ordersAt(nav, orders, terms)} />
+          {first
+            ? <FirstPeriod nav={nav} orders={orders && ordersAt(nav, orders, terms)} />
+            : <Worked nav={nav} assets={view.assets} orders={orders && ordersAt(nav, orders, terms)} />}
           {silent.length > 0 && <p class="problem">Reflector had no price for {silent.map(({ inText }) => inText).join(" and ")} when the
             period closed, so the last one that the fund remembers stands in. The compliance officer has to sign this NAV too.</p>}
         </SignLine>
@@ -89,32 +91,75 @@ function ToPropose({ desk, view }) {
 
 const lastNavStep = (steps) => steps.findLast(({ what }) => what.startsWith("nav_") || what.startsWith("closed_") || what === "period_closed");
 
-/** From what the fund owns to the price of a share, and on to what the orders bring. */
-function Worked({ nav, view: { assets, terms }, first, orders }) {
+/** Whether nobody has put money in yet. */
+const isFirst = ({ shares, nav }) => shares === 0n && nav === 0n;
+
+/**
+ * The first period, one fact in each line. The fund owns nothing yet, so the first money is divided
+ * by a number from the terms.
+ */
+function FirstPeriod({ nav, orders, caption }) {
+  const divider = units(nav.share_price);
+  return (
+    <>
+      <table class="worked">
+        {caption}
+        <tbody>
+          <tr><td>Net assets</td><td /><td class="n">${dollars(nav.nav)}</td></tr>
+          <tr><td>NAV divider per share</td><td class="n small">fixed in the terms</td><td class="n">{divider}</td></tr>
+        </tbody>
+        {orders && (
+          <tbody>
+            <tr><td>New money comes in</td><td /><td class="n">${dollars(orders.money)}</td></tr>
+            <tr class="total"><td>Net assets then</td><td /><td class="n">${dollars(orders.money)}</td></tr>
+            <tr><td>New shares</td><td class="n small">${dollars(orders.money)} ÷ {divider}</td><td class="n">{units(orders.issued)}</td></tr>
+            <tr class="nav-line"><td>NAV per share</td><td class="n small">{orders.issued > 0n && <>${dollars(orders.money)} ÷ {units(orders.issued)} shares</>}</td>
+              <td class="n">${sharePrice(nav.share_price)}</td></tr>
+          </tbody>
+        )}
+      </table>
+      <p class="small">The divider only says into how many shares the first money is cut. Any other number would give the investors the same value.
+        From the next period on, new money is divided by the NAV per share of that period.</p>
+    </>
+  );
+}
+
+/** From what the fund owns to the NAV per share, and on to what the orders bring. */
+function Worked({ nav, assets, orders, caption }) {
   const held = nav.lines.map((line, i) => ({ ...line, ...assets[i] })).filter((line) => line.units > 0n);
   return (
     <table class="worked">
+      {caption}
       <tbody>
-        {!first && <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>}
+        <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>
         {held.map(({ symbol, name, unit, units: many, price, value }) => (
           <tr key={symbol}><td>{name}</td><td class="n small">{units(many)} {unit} at {feedDollars(price)}</td><td class="n">{dollars(value)}</td></tr>
         ))}
-        {!first && <tr><td>Management fee owed</td><td /><td class="n">{lessCost(nav.fees_due)}</td></tr>}
-        <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
-        <tr class="nav-line"><td>NAV per share</td><td class="n small">{first ? "the first price, fixed in the terms" : "net assets ÷ shares"}</td>
-          <td class="n">{sharePrice(nav.share_price)}</td></tr>
+        <tr><td>Management fee owed</td><td /><td class="n">{lessCost(nav.fees_due)}</td></tr>
+        <tr class="total"><td>Net assets</td><td /><td class="n">{dollars(nav.nav)}</td></tr>
+        <tr class="nav-line"><td>NAV per share</td><td class="n small">{dollars(nav.nav)} ÷ {units(nav.shares)} shares</td><td class="n">{sharePrice(nav.share_price)}</td></tr>
       </tbody>
-      {orders && (orders.money > 0n || orders.leaving > 0n) && (
+      {hasOrders(orders) && (
         <tbody>
-          <tr><th colSpan={3} scope="rowgroup">When the reviewer signs</th></tr>
-          {orders.money > 0n && <tr><td>New money comes in</td><td class="n small">{units(orders.issued)} new shares</td><td class="n">{dollars(orders.money)}</td></tr>}
-          {orders.leaving > 0n && <tr><td>Shares handed in</td><td class="n small">{units(orders.leaving)} shares, paid as far as the gate allows</td><td class="n">{dollars(orders.worth)}</td></tr>}
-          {orders.leaving === 0n && <tr class="total"><td>Net assets then</td><td class="n small">{units(nav.shares + orders.issued)} shares</td><td class="n">{dollars(nav.nav + orders.money)}</td></tr>}
+          <tr><th colSpan={3} scope="rowgroup">After the reviewer's signature</th></tr>
+          <OrderLines nav={nav} orders={orders} />
         </tbody>
       )}
     </table>
   );
 }
+
+const hasOrders = (orders) => Boolean(orders) && (orders.money > 0n || orders.leaving > 0n);
+
+/** What the orders of a period bring at its NAV, one fact in each line. */
+const OrderLines = ({ nav, orders: { money, issued, leaving, worth } }) => (
+  <>
+    {money > 0n && <tr><td>New money comes in</td><td /><td class="n">{dollars(money)}</td></tr>}
+    {money > 0n && <tr><td>New shares</td><td class="n small">{dollars(money)} ÷ {sharePrice(nav.share_price)}</td><td class="n">{units(issued)}</td></tr>}
+    {leaving > 0n && <tr><td>Shares handed in</td><td class="n small">{units(leaving)} shares, paid as far as the gate allows</td><td class="n">{dollars(worth)}</td></tr>}
+    {leaving === 0n && <tr class="total"><td>Net assets then</td><td /><td class="n">{dollars(nav.nav + money)}</td></tr>}
+  </>
+);
 
 /** The way out when the prices of a close cannot be used. */
 const CloseAgain = ({ desk, closing, old, terms }) => (
@@ -150,13 +195,14 @@ function WrongPrices({ desk, prices }) {
 function WaitingNav({ desk, view }) {
   const { house, people } = desk;
   const { waitingNav: nav, orders, roles, terms, closing } = view;
+  const effect = orders && ordersAt(nav, orders, terms);
   const [, tick] = useState(0);
   useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(timer); }, []);
   if (closing && isTooOld(closing, terms, seconds())) return <><CloseAgain desk={desk} closing={closing} old terms={terms} /><Answer desk={desk} id="close-again" /></>;
   return (
     <>
-      <NavTable nav={nav} assets={view.assets} />
-      {orders?.subscribed > 0n && <ComingIn nav={nav} orders={ordersAt(nav, orders, terms)} />}
+      <NavTable nav={nav} assets={view.assets} orders={effect} />
+      {!isFirst(nav) && hasOrders(effect) && <ComingIn nav={nav} orders={effect} />}
       <Compared nav={nav} assets={view.assets} />
       <Signed role="administrator" address={roles.administrator} note={`proposed ${when(nav.proposed_at)}`} />
       {nav.feed_silent && !nav.officer_confirmed && (
@@ -166,10 +212,9 @@ function WaitingNav({ desk, view }) {
             still have to stay within {terms.silent_move_bps / 100}% of the last ones the fund remembers.</p>
         </SignLine>
       )}
-      <SignLine desk={desk} id="approve-nav" role="reviewer" verb={`Approve ${sharePrice(nav.share_price)} per share, and deal`}
+      <SignLine desk={desk} id="approve-nav" role="reviewer" verb={`Approve a NAV of ${sharePrice(nav.share_price)} per share`}
         act={(person) => house.attempt(person, "approve_nav", { reviewer: person.address, nav: nav.nav })}>
-        <p>The second key. The reviewer signs net assets of exactly {dollars(nav.nav)} dollars, and every order of
-          period {nav.period} is dealt in the same transaction.</p>
+        <Effect nav={nav} orders={effect} />
       </SignLine>
       {people.reviewer && isFor(desk, "reviewer") && (
         <Reject desk={desk} id="reject" whom="administrator" start="Please check the prices again" act={(reviewer, reason) =>
@@ -203,40 +248,39 @@ function Compared({ nav, assets }) {
   );
 }
 
-/** What the reviewer's signature brings into the fund. */
-function ComingIn({ nav, orders }) {
-  const first = nav.shares === 0n;
+/** What the reviewer's signature brings into a fund that already has shares. */
+const ComingIn = ({ nav, orders }) => (
+  <>
+    <p><b>Where are the new orders?</b> The NAV is worked out before them, so that nobody's order can change it.</p>
+    <table>
+      <caption>After the reviewer's signature</caption>
+      <tbody><OrderLines nav={nav} orders={orders} /></tbody>
+    </table>
+  </>
+);
+
+/** What the reviewer agrees to, in the figures that are true a moment later. */
+function Effect({ nav, orders }) {
+  const { money = 0n, issued, leaving = 0n, worth } = orders ?? {};
+  const [price, then] = [sharePrice(nav.share_price), dollars(nav.nav + money)];
+  if (isFirst(nav)) {
+    return (
+      <p>By signing, the reviewer approves a NAV of {price} dollars per share. {money > 0n
+        ? <>In the same moment the new money comes in, the investors get {units(issued)} shares, and the net assets
+          are <b>exactly {then} dollars</b>.</>
+        : "Nobody has put money in yet, so the net assets stay at zero."}</p>
+    );
+  }
   return (
-    <>
-      <p><b>{first && nav.nav === 0n ? "Why are the net assets zero?" : "Where is the new money?"}</b> The NAV is worked out before the
-        new money comes in, so that nobody's order can change it. {first && "The fund owns nothing yet, so the terms set the first NAV per share."}</p>
-      <table class="coming-in">
-        <caption>When the reviewer signs</caption>
-        <tbody>
-          <tr><td>New money comes in</td><td /><td class="n">{dollars(orders.money)}</td></tr>
-          <tr><td>New shares for it</td><td class="n small">at {sharePrice(nav.share_price)} each</td><td class="n">{units(orders.issued)}</td></tr>
-          <tr class="total"><td>Net assets with the new money</td><td class="n small">{units(nav.shares + orders.issued)} shares</td><td class="n">{dollars(nav.nav + orders.money)}</td></tr>
-        </tbody>
-      </table>
-    </>
+    <p>By signing, the reviewer approves net assets of <b>exactly {dollars(nav.nav)} dollars</b> and a NAV of {price} dollars per share.
+      {money > 0n && ` In the same moment ${dollars(money)} dollars of new money come in, and the investors get ${units(issued)} new shares.`}
+      {leaving > 0n && ` Investors hand in ${units(leaving)} shares worth ${dollars(worth)} dollars, and are paid as far as the gate allows.`}
+      {money > 0n && leaving === 0n && <> The net assets are then <b>exactly {then} dollars</b>.</>}</p>
   );
 }
 
-export const NavTable = ({ nav, assets }) => (
-  <table class="worked">
-    <caption>Net asset value of period {nav.period}, closed on {utcMoment(nav.closed_at)}</caption>
-    <tbody>
-      <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>
-      {nav.lines.map((line, i) => line.units > 0n && (
-        <tr key={line.symbol}>
-          <td>{assets[i].name}</td>
-          <td class="n small">{units(line.units)} {assets[i].unit} at {feedDollars(line.price)}</td>
-          <td class="n">{dollars(line.value)}</td>
-        </tr>
-      ))}
-      <tr><td>Management fee owed</td><td /><td class="n">{lessCost(nav.fees_due)}</td></tr>
-      <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
-      <tr class="nav-line"><td>NAV per share</td><td class="n small">{nav.shares > 0n ? "before the orders of the period" : "the first price, fixed in the terms"}</td><td class="n">{sharePrice(nav.share_price)}</td></tr>
-    </tbody>
-  </table>
-);
+/** The NAV of one period. In the first one the orders belong to it, because without them there is nothing to show. */
+export function NavTable({ nav, assets, orders }) {
+  const caption = <caption>Net asset value of period {nav.period}, closed on {utcMoment(nav.closed_at)}</caption>;
+  return isFirst(nav) ? <FirstPeriod nav={nav} orders={orders} caption={caption} /> : <Worked nav={nav} assets={assets} caption={caption} />;
+}

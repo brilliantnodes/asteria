@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { checksOf, readAuditFile } from "../lib/audit.js";
 import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 
 const PLACES = {
@@ -43,9 +44,10 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
       assert.deepEqual(await shown(), places, who);
       const wrong = await page.getByRole("button", { name: "Try as somebody else" }).count();
       assert.equal(wrong > 0, who === "Everybody", who);
-      // The whole fund's statements and the auditor's file are not on the investor's screen.
-      const whole = await page.getByRole("button", { name: /^(Monthly and annual statements|File for an auditor)/ }).count();
-      assert.equal(whole, who === "Investor" ? 0 : 2, who);
+      // The whole fund's statements are not on the investor's screen, and its file for an auditor is only on the manager's.
+      const papers = (name) => page.getByRole("button", { name }).count();
+      assert.equal(await papers("Monthly and annual statements"), who === "Investor" ? 0 : 1, who);
+      assert.equal(await papers("File for an auditor"), who === "Manager" ? 1 : 0, who);
     }
     await bar.getByRole("button", { name: "Investor" }).click();
   });
@@ -67,7 +69,8 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await act("Investor", "Subscribe");
     await act("Administrator", /^Close period/);
     await page.locator("#propose-nav-seat").waitFor();
-    assert.match(await wordsIn(page.locator("#valuation")), /NAV per share .* 10\.00 When the reviewer signs New money comes in 50 new shares 500\.00/);
+    const firstNav = /Net assets \$0\.00 NAV divider per share fixed in the terms 10 New money comes in \$500\.00 Net assets then \$500\.00 New shares \$500\.00 ÷ 10 50 NAV per share \$500\.00 ÷ 50 shares \$10\.00/;
+    assert.match(await wordsIn(page.locator("#valuation")), firstNav);
     await act("Administrator", "Propose a NAV of 10.00 per share");
     await act("Reviewer", "Reject as the reviewer");
     await bar.getByRole("button", { name: "Administrator" }).click();
@@ -75,7 +78,10 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await page.locator("#propose-nav-seat").waitFor();
     await act("Administrator", "Propose a NAV of 10.00 per share");
     await onMap(/^Step 7 of 10: Reviewer/);
-    await act("Reviewer", "Approve 10.00 per share, and deal");
+    await page.locator(".next button.go").click();
+    assert.match(await wordsIn(page.locator("#valuation")), firstNav);
+    assert.match(await wordsIn(page.locator("#valuation")), /the investors get 50 shares, and the net assets are exactly 500\.00 dollars/);
+    await act("Reviewer", "Approve a NAV of 10.00 per share");
     await onMap(/^Step 8 of 10: Investor/);
     await act("Investor", /^Collect/);
     await onMap(/^Step 9 of 10: Manager/);
@@ -158,6 +164,35 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await page.locator("#performance", { hasText: /NAV per share.*Now.*Today ?This month ?This year.*Gold.*Profit or loss/ }).waitFor({ timeout: MINUTE });
     await page.getByRole("slider", { name: "NAV per share" }).press("Home");
     assert.match(await wordsIn(page.locator("#performance figcaption")), /10\.00 dollars Period 1,/);
+  });
+
+  await t.test("an investor hands an auditor their own orders, and the manager the whole fund's", async () => {
+    const form = page.locator(".for-auditor");
+    const lastYear = new Date().getUTCFullYear() - 1;
+    const saved = async (button) => {
+      const [download] = await Promise.all([page.waitForEvent("download"), form.getByRole("button", { name: button }).click()]);
+      return [download.suggestedFilename(), readFileSync(await download.path())];
+    };
+    for (const [who, about, name] of [
+      ["Investor", /your own orders, shares and record/, /^lantern-practice-fund-audit-one-investor-.*\.xlsx$/],
+      ["Manager", /every transaction of the fund/, /^lantern-practice-fund-audit-\d.*\.xlsx$/],
+    ]) {
+      await bar.getByRole("button", { name: who }).click();
+      await page.getByRole("button", { name: "File for an auditor" }).click();
+      assert.equal(await page.locator(".documents", { hasText: "Saved as" }).count(), 0); // what the other one saved
+      assert.match(await wordsIn(form), about);
+      // The fund is younger than a fiscal year, and the page says so instead of saving an empty file.
+      await form.getByLabel(`Fiscal year ${lastYear}`).check();
+      assert.match(await wordsIn(form), new RegExp(`no figures for ${lastYear}`));
+      assert.ok(await form.getByRole("button", { name: "Save the file (Excel)" }).isDisabled());
+      await form.getByLabel("Custom period").check();
+      const [called, workbook] = await saved("Save the file (Excel)");
+      assert.match(called, name);
+      assert.equal(workbook.subarray(0, 2).toString(), "PK"); // an Excel file is a zip of its sheets
+      assert.equal(await form.getByRole("button", { name: "a copy for a computer" }).count(), who === "Manager" ? 1 : 0);
+    }
+    const file = readAuditFile((await saved("a copy for a computer"))[1].toString("utf8"));
+    assert.ok(checksOf(file).every(([good]) => good));
   });
 
   await t.test("a reload stays on the same screen", async () => {

@@ -71,8 +71,8 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await page.locator("#propose-nav-seat").waitFor();
     await refused("propose-nav", "manager", /administrator/);
     await sign("propose-nav", "administrator");
-    // The first NAV is of an empty fund. The page has to say where the investor's money is.
-    assert.match(await wordsIn(page.locator(".coming-in")), /New money comes in 500\.00 New shares for it at 10\.00 each 50 .*50 shares 500\.00/);
+    // The first NAV is of an empty fund. The page has to say what the investor's money makes of it.
+    assert.match(await wordsIn(page.locator("#valuation .worked")), /Net assets \$0\.00 .*New money comes in \$500\.00 Net assets then \$500\.00 New shares .* 50 NAV per share .* \$10\.00/);
     await refused("approve-nav", "administrator", /Only the reviewer/);
     await sign("approve-nav", "reviewer");
     await press(/^Collect/);

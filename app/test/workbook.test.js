@@ -10,12 +10,12 @@ const deployment = JSON.parse(read("../deployment.json"));
 const HASH = "ab".repeat(32);
 
 /** The workbook of a real fund with eight periods, by the names of its sheets. */
-function workbook(change = () => {}, refused, span = { name: "the whole life", from: 0, to: Infinity }) {
+function workbook(change = () => {}, refused, { span = { name: "the whole life", from: 0, to: Infinity }, investor } = {}) {
   const ledger = readAuditFile(read("files/eight-periods.json"));
   change(ledger);
   const by = (what) => ledger.steps.find((step) => step.what === what).who;
   const sheets = sheetsOf({
-    ledger, span, fund: { address: ledger.fund, name: ledger.name, code: ledger.code },
+    ledger, span, investor, fund: { address: ledger.fund, name: ledger.name, code: ledger.code },
     roles: { manager: by("payment_proposed"), administrator: by("nav_proposed"), reviewer: by("nav_approved") },
     assets: assetsOf(ledger.terms, deployment), currency: currencyOf(ledger.terms, deployment), readAt: ledger.read_at,
     transactions: { links: new Map([[ledger.steps[0].place, HASH]]), refusals: refused === undefined ? [{ at: 1_798_145_000, who: by("payment_proposed"), why: "Only the reviewer can do this.", hash: HASH }] : refused },
@@ -73,4 +73,22 @@ test("it never says that nothing was refused when nobody could tell", () => {
   const says = (refused) => workbook(undefined, refused).sheets["Refused calls"].data[1][0].value;
   assert.match(says([]), /^None in this period/);
   assert.match(says(null), /^Not known/);
+});
+
+test("an investor's file has their own orders and nobody else's", () => {
+  const { ledger } = workbook();
+  for (const investor of Object.keys(ledger.balances)) {
+    const others = Object.keys(ledger.balances).filter((who) => who !== investor);
+    const { sheets } = workbook(undefined, undefined, { investor });
+    assert.deepEqual(Object.keys(sheets), ["Summary", "Account", "Bought and sold", "Orders", "NAV", "Record", "Refused calls", "Rules"]);
+    const words = JSON.stringify(sheets, (_, value) => (typeof value === "bigint" ? String(value) : value));
+    for (const other of others) assert.ok(!words.includes(other), "somebody else's wallet is in it");
+    assert.equal(sheets.Orders.data.length - 1, ledger.notes.filter((note) => note.investor === investor).length);
+    assert.equal(sheets.NAV.data.length - 1, ledger.navs.length);
+    assert.equal(sheets["Refused calls"].data[1][0].value, "None in this period that Stellar's nodes still know of.");
+    // The shares after the last move are those that the account ends with.
+    const moves = sheets["Bought and sold"].data;
+    assert.equal(moves.at(-1)[6].value, sheets.Account.data[1][column(sheets.Account, "Shares at the end")].value);
+    assert.equal(moves.at(-1)[6].formula, `G${moves.length - 1}+D${moves.length}`);
+  }
 });

@@ -77,3 +77,6 @@ export function tradesOf(ledger) {
 
 /** A part of the whole in tenths of a percent, for people to read. */
 export const shareOfAll = (some, all) => (all > 0n ? `${(Number((some * 10_000n) / all) / 100).toFixed(1)}%` : "–");
+
+/** Whether a step is an investor's own business: what they did, what was done for them, and every approved NAV. */
+export const concerns = (investor, { who, wallet, what }) => who === investor || wallet === investor || what === "nav_approved";

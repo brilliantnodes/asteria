@@ -121,7 +121,8 @@ reviewers of the code found. The five that matter most are also in the [README](
   are in UTC.
 - Values between two NAVs use the last one. An investor's part of the fee and the expenses is worked out from the
   shares held when they were charged.
-- On the page an investor finds only their own statement, and the fund's people can choose whose. That is tidiness, not
+- On the page an investor finds only their own statement and their own file for an auditor. The fund's people can choose whose
+  statement they see, and only the manager gets the file of the whole fund. That is tidiness, not
   secrecy: the ledger is public, so anybody who knows the fund can work out any wallet's statement. It shows the wallet,
   never the name.
 - The seal covers the steps, not their amounts. Playing the history again checks most of them, but not every expense,

@@ -220,14 +220,49 @@ pub struct Slice {
     pub units: Vec<i128>,
 }
 
-/// One asset in a NAV: what the administrator said and what the feed said.
+/// What the fund was at the moment a period closed. The NAV of that period is worked out from
+/// this and nothing else, however long the signatures take and whatever the market or the
+/// manager does meanwhile.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Closing {
+    pub period: u32,
+    pub at: u64,
+    pub cash: i128,
+    /// Units held of each asset, in the order of the terms.
+    pub units: Vec<i128>,
+    pub shares: i128,
+    /// The management fee owed, without the part this period has earned.
+    pub fees_due: i128,
+    /// Expenses and trading costs of this period.
+    pub spent: i128,
+    /// What the feeds said about each asset, in the same order.
+    pub prices: Vec<ClosingPrice>,
+}
+
+/// The price of one asset at the moment a period closed.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClosingPrice {
+    /// The price that counts, or zero if the feeds were silent. The NAV uses exactly this one.
+    pub price: i128,
+    /// When the feed took it.
+    pub at: u64,
+    /// Each feed's own price, or zero if it was silent, too old or had stopped moving.
+    pub answers: Vec<i128>,
+    /// What the fund remembered at that moment. If the feeds were silent, the administrator's
+    /// price has to stay near this one.
+    pub trusted: i128,
+}
+
+/// One asset in a NAV: what the administrator said and what the feed said at the close.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NavLine {
     pub symbol: Symbol,
     pub units: i128,
     pub price: i128,
-    /// Zero when the feed was silent.
+    /// The closing price. Zero when the feed was silent at the close.
     pub feed_price: i128,
     pub feed_at: u64,
     pub value: i128,
@@ -238,6 +273,8 @@ pub struct NavLine {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Nav {
     pub period: u32,
+    /// The moment it speaks of: when the period closed.
+    pub closed_at: u64,
     pub lines: Vec<NavLine>,
     pub cash: i128,
     /// Management fee earned since the last NAV.
@@ -250,7 +287,7 @@ pub struct Nav {
     pub proposed_at: u64,
     /// Zero until the reviewer approves.
     pub approved_at: u64,
-    /// True when at least one price could not be checked against a live feed.
+    /// True when at least one asset had no closing price, because the feed was silent.
     pub feed_silent: bool,
     pub officer_confirmed: bool,
 }

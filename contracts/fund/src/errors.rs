@@ -75,17 +75,17 @@ pub enum Error {
     NoNavWaiting = 42,
     /// There must be one price above zero for each asset the fund holds.
     BadPrices = 43,
-    /// A proposed price is too far from the price feed.
-    PriceOutsideTolerance = 44,
-    /// The price feed is silent, so the officer must confirm as a third signature.
+    /// A proposed price is not exactly the closing price that the fund stored for this period.
+    NotTheClosingPrice = 44,
+    /// The price feed was silent at the close, so the officer must confirm as a third signature.
     OfficerMustConfirm = 45,
-    /// The price feed is working, so no third signature is needed.
+    /// The fund has a closing price for everything it held, so no third signature is needed.
     ConfirmationNotNeeded = 46,
     /// The fund would be worth nothing, so no share can have a price.
     NavNotPositive = 47,
     /// The NAV being signed is not the one that is waiting.
     NavChanged = 48,
-    /// The price feed is silent, and this price is too far from the last one that counted.
+    /// There is no closing price, and this one is too far from the last that counted.
     TooFarFromLastPrice = 49,
 
     // Payments
@@ -109,8 +109,7 @@ pub enum Error {
     UnfairExchange = 58,
     /// One asset would become too large a part of the fund.
     OverHoldingLimit = 59,
-    /// No money moves while a net asset value is waiting for approval.
-    NavIsWaiting = 60,
+    // Sixty was for payments while a net asset value waits. They no longer disturb it.
     /// A redemption is overdue, so the fund cannot invest before it is paid.
     RedeemersFirst = 61,
     /// The desk did not make the exchange.

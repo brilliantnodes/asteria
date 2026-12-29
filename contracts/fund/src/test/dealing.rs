@@ -47,8 +47,8 @@ fn everyone_in_a_period_deals_at_one_price() {
     let early = w.fund.subscribe(&ben, &(300 * UNIT));
     w.pass(PERIOD);
     let late = w.fund.subscribe(&cyd, &(300 * UNIT));
-    w.close();
     w.set_prices(GOLD * 12 / 10, EURO);
+    w.close();
     let prices = vec![&w.e, GOLD * 12 / 10, EURO];
     w.fund.propose_nav(&w.roles.administrator, &prices);
     let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());

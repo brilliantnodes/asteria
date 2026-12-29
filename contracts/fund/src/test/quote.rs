@@ -17,7 +17,7 @@ fn the_share_price_reads_like_any_price_feed() {
     let nav = w.fund.nav_record(&1).unwrap();
     let price = PriceData {
         price: nav.share_price,
-        timestamp: nav.proposed_at,
+        timestamp: nav.closed_at,
     };
     assert_eq!(w.fund.lastprice(&share), Some(price));
 }

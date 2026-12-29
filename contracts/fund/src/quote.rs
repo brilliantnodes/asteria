@@ -47,6 +47,6 @@ fn of_period(e: &Env, asset: &FeedAsset, period: u32) -> Option<PriceData> {
     }
     store::nav(e, period).map(|nav: Nav| PriceData {
         price: nav.share_price,
-        timestamp: nav.proposed_at,
+        timestamp: nav.closed_at,
     })
 }

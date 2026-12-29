@@ -135,17 +135,17 @@ fn only_a_fee_already_earned_can_be_paid() {
     assert_eq!(w.price_period().nav, nav, "paying it changes no price");
 }
 
+/// A NAV speaks of the moment the period closed, so the fund need not stand still for it.
 #[test]
-fn nothing_leaves_while_a_nav_is_waiting() {
+fn trades_go_on_while_a_nav_is_waiting() {
     let w = funded();
-    let number = w.propose(Purpose::Buy(0), 100 * UNIT);
     w.close();
     let prices = vec![&w.e, GOLD, EURO];
-    w.fund.propose_nav(&w.roles.administrator, &prices);
-    let reviewer = &w.roles.reviewer;
-    refused!(w.fund.try_approve_payment(reviewer, &number), NavIsWaiting);
-    w.fund.approve_nav(reviewer, &w.waiting_nav());
-    w.fund.approve_payment(reviewer, &number);
+    let nav = w.fund.propose_nav(&w.roles.administrator, &prices);
+    w.pay(Purpose::Buy(0), 100 * UNIT);
+    assert_eq!(w.fund.nav_waiting(), Some(nav.clone()));
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
+    assert_eq!(w.book().net_assets, nav.nav);
 }
 
 #[test]

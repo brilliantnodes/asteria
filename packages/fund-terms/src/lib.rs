@@ -36,14 +36,15 @@ pub struct Terms {
     /// The administrator may not close a period sooner than this, in seconds. Rushing
     /// through periods would get around the redemption gate.
     pub min_period: u64,
-    /// How far a proposed price may be from the feed. 100 is 1%.
+    /// How far the price of a trade may be from the feed, and how far the feeds of one asset may
+    /// be from each other. 100 is 1%. A NAV has no such margin: it uses the closing price.
     pub tolerance_bps: u32,
     /// A feed price older than this many seconds counts as silent.
     pub price_max_age: u64,
     /// So does a price that the fund has seen unchanged for longer than this many seconds. A
     /// feed that has stopped can go on repeating its last number as if it were new.
     pub price_max_still: u64,
-    /// While the feed is silent, how far a proposed price may be from the last one the fund
+    /// If the feed is silent at the close, how far a proposed price may be from the last one the fund
     /// remembers. This binds all three people who sign such a NAV. If only some of an asset's
     /// feeds are silent, it binds the others.
     pub silent_move_bps: u32,

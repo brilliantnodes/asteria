@@ -107,6 +107,21 @@ fn ask_all(e: &Env, terms: &Terms, book: &mut Book, asset: u32) -> (Option<Live>
     (live, answers)
 }
 
+/// What the feeds say about every asset at the moment a period closes.
+pub fn closing_prices(e: &Env, terms: &Terms, book: &mut Book) -> Vec<ClosingPrice> {
+    let mut prices = Vec::new(e);
+    for asset in 0..terms.assets.len() {
+        let (counts, answers) = ask_all(e, terms, book, asset);
+        prices.push_back(ClosingPrice {
+            price: counts.as_ref().map_or(0, |found| found.price),
+            at: counts.as_ref().map_or(0, |found| found.at),
+            answers,
+            trusted: book.seen.get_unchecked(asset).trusted,
+        });
+    }
+    prices
+}
+
 /// Asks the feeds about every asset and remembers the answers.
 ///
 /// The fund can only tell that a price stands still while it keeps listening, and between

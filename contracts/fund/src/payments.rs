@@ -95,9 +95,6 @@ pub fn decline(e: &Env, caller: &Address, number: u32, reason: String) -> Result
 pub fn approve(e: &Env, caller: &Address, number: u32) -> Result<Payment, Error> {
     people::only(e, caller, Role::Reviewer)?;
     let mut payment = waiting(e, number)?;
-    if store::proposal(e).is_some() {
-        return Err(Error::NavIsWaiting);
-    }
     let terms = store::terms(e);
     let mut book = store::book(e);
     let amount = payment.amount;

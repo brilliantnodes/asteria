@@ -28,6 +28,8 @@ pub enum Key {
     Wallet(Address),
     Order(Address, u32),
     Period(u32),
+    /// Of the latest period that closed.
+    Closing,
     Proposal,
     Nav(u32),
     Payment(u32),
@@ -94,6 +96,10 @@ pub fn period(e: &Env, number: u32) -> Period {
 
 pub fn nav(e: &Env, period: u32) -> Option<Nav> {
     load(e, &Key::Nav(period))
+}
+
+pub fn closing(e: &Env) -> Option<Closing> {
+    load(e, &Key::Closing)
 }
 
 pub fn proposal(e: &Env) -> Option<Nav> {

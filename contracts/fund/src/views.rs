@@ -52,6 +52,12 @@ pub fn reserves(e: &Env) -> Vec<Reserve> {
     )
 }
 
+/// What the fund was when the period that waits for its NAV closed.
+pub fn closing(e: &Env) -> Option<Closing> {
+    let priced = store::book(e).priced;
+    store::closing(e).filter(|closing| closing.period > priced)
+}
+
 /// The price of one share at the latest NAV.
 fn share_price(e: &Env, terms: &Terms, book: &Book) -> i128 {
     store::nav(e, book.priced).map_or(terms.first_price, |nav| nav.share_price)

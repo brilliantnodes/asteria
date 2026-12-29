@@ -7,6 +7,7 @@ use soroban_sdk::{token::TokenClient, Address, Env, Vec};
 
 use crate::errors::Error;
 use crate::math::mul_div;
+use crate::nav;
 use crate::people;
 use crate::store::{self, Key};
 use crate::types::*;
@@ -163,6 +164,9 @@ fn hand_back(
 
 /// Closes the open period and opens the next one at once, so nobody is shut out.
 /// The administrator may do this after a minimum time, and anyone once the period is over.
+///
+/// The fund writes down what it holds and what the feeds say at this moment. The NAV is worked
+/// out from that later, so an order can neither know its price nor wait for a better one.
 pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
     caller.require_auth();
     let now = e.ledger().timestamp();
@@ -180,6 +184,7 @@ pub fn close_period(e: &Env, caller: &Address) -> Result<u32, Error> {
     if period.number != book.priced + 1 {
         return Err(Error::EarlierPeriodNotPriced);
     }
+    nav::strike(e, &terms, &mut book, period.number)?;
     period.closed_at = now;
     store::save(e, &Key::Period(period.number), &period);
     book.open_period += 1;

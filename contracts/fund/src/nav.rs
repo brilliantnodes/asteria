@@ -1,5 +1,9 @@
-//! The net asset value: proposed by one person, checked against the price feed,
-//! approved by another, and then used to deal every order of the period.
+//! The net asset value of a period, at the moment the period closed.
+//!
+//! The fund writes down what it holds and what the price feeds say when a period closes. One
+//! person proposes the NAV from exactly those prices, another approves it, and then every order
+//! of the period is dealt at it. The signatures can take days: neither the market nor a trade
+//! made in between changes the NAV.
 use soroban_sdk::{token::StellarAssetClient, Address, Env, String, Vec};
 
 use crate::errors::Error;
@@ -12,8 +16,32 @@ use crate::types::*;
 /// Most periods paid by one NAV, so the work never outgrows a transaction.
 const MAX_PAID: u32 = 24;
 
-/// The administrator gives one price for each asset in the terms. The fund counts its own
-/// units and does the rest. The price of an asset it does not hold is ignored.
+/// Writes down what the fund is at the moment a period closes. Its NAV has to come from this.
+///
+/// A fund that is worth nothing cannot give its shares a price. Then the period stays open, so
+/// that its orders can be taken back and a better day may still come.
+pub fn strike(e: &Env, terms: &Terms, book: &mut Book, period: u32) -> Result<(), Error> {
+    let closing = Closing {
+        period,
+        at: e.ledger().timestamp(),
+        cash: book.cash,
+        units: book.units.clone(),
+        shares: book.shares,
+        fees_due: book.fees_due,
+        spent: book.spent,
+        prices: feed::closing_prices(e, terms, book),
+    };
+    let prices = Vec::from_iter(e, closing.prices.iter().map(|found| found.price));
+    let known = |(units, price)| units == 0 || price > 0;
+    if closing.units.iter().zip(prices.iter()).all(known) {
+        value(e, terms, book, &closing, &prices)?;
+    }
+    store::save(e, &Key::Closing, &closing);
+    Ok(())
+}
+
+/// The administrator gives one price for each asset in the terms. The fund does the rest, with
+/// what it held when the period closed. The price of an asset it did not hold is ignored.
 pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Error> {
     people::only(e, caller, Role::Administrator)?;
     let terms = store::terms(e);
@@ -27,83 +55,88 @@ pub fn propose(e: &Env, caller: &Address, prices: Vec<i128>) -> Result<Nav, Erro
     if prices.len() != terms.assets.len() {
         return Err(Error::BadPrices);
     }
-
-    let scale = feed::scale(e);
-    let mut lines = Vec::new(e);
-    let mut gross = book.cash;
-    let mut feed_silent = false;
-    for (i, asset) in terms.assets.iter().enumerate() {
-        let i = i as u32;
-        let units = book.units.get_unchecked(i);
-        let live = feed::live_price(e, &terms, &mut book, i);
-        let mut line = NavLine {
-            symbol: asset.symbol,
-            units,
-            price: 0,
-            feed_price: live.as_ref().map_or(0, |found| found.price),
-            feed_at: live.as_ref().map_or(0, |found| found.at),
-            value: 0,
-        };
-        if units > 0 {
-            line.price = prices.get_unchecked(i);
-            if line.price <= 0 {
-                return Err(Error::BadPrices);
-            }
-            check_line(e, &terms, &book, i, &line)?;
-            feed_silent |= live.is_none();
-            line.value = mul_div(e, units, line.price, scale);
-            gross += line.value;
-        }
-        lines.push_back(line);
-    }
-
-    let now = e.ledger().timestamp();
-    let earning = (gross - book.fees_due).max(0);
-    let fee = yearly(e, earning, terms.fee_bps, now - book.fees_until);
-    let fees_due = book.fees_due + fee;
-    let nav = gross - fees_due;
-    if book.shares > 0 && nav <= 0 {
-        return Err(Error::NavNotPositive);
-    }
-    let proposal = Nav {
-        period: book.priced + 1,
-        lines,
-        cash: book.cash,
-        fee,
-        fees_due,
-        nav,
-        shares: book.shares,
-        share_price: if book.shares > 0 {
-            mul_div(e, nav, UNIT, book.shares)
-        } else {
-            terms.first_price
-        },
-        proposed_at: now,
-        approved_at: 0,
-        feed_silent,
-        officer_confirmed: false,
-    };
+    let closing = store::closing(e).ok_or(Error::NothingToPrice)?;
+    let proposal = value(e, &terms, &book, &closing, &prices)?;
     store::save(e, &Key::Proposal, &proposal);
     let number = proposal.period;
     store::record(e, &mut book, caller, "nav_proposed", number, None, None);
     Ok(proposal)
 }
 
-/// A live feed that disagrees always blocks a price. While the feed is silent the officer
-/// has to sign as well, and the price has to stay near the one the fund remembers.
-fn check_line(
+/// Works out the NAV of a closed period at these prices, and refuses a price it cannot accept.
+fn value(
     e: &Env,
     terms: &Terms,
     book: &Book,
-    asset: u32,
-    line: &NavLine,
-) -> Result<(), Error> {
-    if line.feed_price > 0 {
-        let near = is_near(e, line.price, line.feed_price, terms.tolerance_bps);
-        return near.then_some(()).ok_or(Error::PriceOutsideTolerance);
+    closing: &Closing,
+    prices: &Vec<i128>,
+) -> Result<Nav, Error> {
+    let scale = feed::scale(e);
+    let mut lines = Vec::new(e);
+    let mut gross = closing.cash;
+    let mut feed_silent = false;
+    for (i, asset) in terms.assets.iter().enumerate() {
+        let i = i as u32;
+        let units = closing.units.get_unchecked(i);
+        let found = closing.prices.get_unchecked(i);
+        let mut line = NavLine {
+            symbol: asset.symbol,
+            units,
+            price: 0,
+            feed_price: found.price,
+            feed_at: found.at,
+            value: 0,
+        };
+        if units > 0 {
+            line.price = prices.get_unchecked(i);
+            check_price(e, terms, line.price, &found)?;
+            feed_silent |= found.price == 0;
+            line.value = mul_div(e, units, line.price, scale);
+            gross += line.value;
+        }
+        lines.push_back(line);
     }
-    let last = book.seen.get_unchecked(asset).trusted;
-    let near = is_near(e, line.price, last, terms.silent_move_bps);
+
+    let earning = (gross - closing.fees_due).max(0);
+    let fee = yearly(e, earning, terms.fee_bps, closing.at - book.fees_until);
+    let fees_due = closing.fees_due + fee;
+    let nav = gross - fees_due;
+    if closing.shares > 0 && nav <= 0 {
+        return Err(Error::NavNotPositive);
+    }
+    Ok(Nav {
+        period: closing.period,
+        closed_at: closing.at,
+        lines,
+        cash: closing.cash,
+        fee,
+        fees_due,
+        nav,
+        shares: closing.shares,
+        share_price: if closing.shares > 0 {
+            mul_div(e, nav, UNIT, closing.shares)
+        } else {
+            terms.first_price
+        },
+        proposed_at: e.ledger().timestamp(),
+        approved_at: 0,
+        feed_silent,
+        officer_confirmed: false,
+    })
+}
+
+/// A NAV speaks of one moment in the past, so there is one right price for it and no margin.
+/// Only if the feed was silent at that moment does the administrator have to find a price. It
+/// must stay near the last one that counted, and the officer has to sign as well.
+fn check_price(e: &Env, terms: &Terms, price: i128, found: &ClosingPrice) -> Result<(), Error> {
+    if price <= 0 {
+        return Err(Error::BadPrices);
+    }
+    if found.price > 0 {
+        let same = price == found.price;
+        return same.then_some(()).ok_or(Error::NotTheClosingPrice);
+    }
+    let near = is_near(e, price, found.trusted, terms.silent_move_bps);
     near.then_some(()).ok_or(Error::TooFarFromLastPrice)
 }
 
@@ -119,36 +152,16 @@ fn waiting(e: &Env, amount: i128) -> Result<Nav, Error> {
     Ok(proposal)
 }
 
-/// Asks the feed again, because the market may have moved since the proposal, and writes
-/// down what it says now. Returns true if it is silent about anything the fund holds.
-fn ask_again(e: &Env, terms: &Terms, book: &mut Book, nav: &mut Nav) -> Result<bool, Error> {
-    let mut silent = false;
-    for (i, mut line) in nav.lines.clone().iter().enumerate() {
-        let i = i as u32;
-        if line.units == 0 {
-            continue;
-        }
-        let live = feed::live_price(e, terms, book, i);
-        silent |= live.is_none();
-        line.feed_price = live.as_ref().map_or(0, |found| found.price);
-        line.feed_at = live.as_ref().map_or(0, |found| found.at);
-        check_line(e, terms, book, i, &line)?;
-        nav.lines.set(i, line);
-    }
-    Ok(silent)
-}
-
-/// The third signature, for a NAV the feed cannot check at the moment.
+/// The third signature, for a NAV with a price that no feed gave.
 pub fn confirm_without_feed(e: &Env, caller: &Address, amount: i128) -> Result<(), Error> {
     people::only(e, caller, Role::Officer)?;
     let mut proposal = waiting(e, amount)?;
-    let mut book = store::book(e);
-    let silent = ask_again(e, &store::terms(e), &mut book, &mut proposal)?;
-    if !silent || proposal.officer_confirmed {
+    if !proposal.feed_silent || proposal.officer_confirmed {
         return Err(Error::ConfirmationNotNeeded);
     }
     proposal.officer_confirmed = true;
     store::save(e, &Key::Proposal, &proposal);
+    let mut book = store::book(e);
     let number = proposal.period;
     store::record(e, &mut book, caller, "nav_confirmed", number, None, None);
     Ok(())
@@ -177,33 +190,39 @@ pub fn reject(e: &Env, caller: &Address, reason: String) -> Result<(), Error> {
 pub fn approve(e: &Env, caller: &Address, amount: i128) -> Result<Nav, Error> {
     people::only(e, caller, Role::Reviewer)?;
     let mut nav = waiting(e, amount)?;
-    let terms = store::terms(e);
-    let mut book = store::book(e);
-    nav.feed_silent = ask_again(e, &terms, &mut book, &mut nav)?;
     if nav.feed_silent && !nav.officer_confirmed {
         return Err(Error::OfficerMustConfirm);
     }
+    let terms = store::terms(e);
+    let mut book = store::book(e);
+    let closing = store::closing(e).ok_or(Error::NoNavWaiting)?;
     for (i, line) in nav.lines.iter().enumerate() {
-        // A price signed without a feed is not remembered, or three people could walk it anywhere.
-        if line.units > 0 && line.feed_price > 0 {
-            feed::trust(&mut book, i as u32, line.feed_price);
+        let i = i as u32;
+        // Two people have now signed for the closing price, so the fund remembers it, unless it
+        // has heard a newer one since. A price that no feed gave is not remembered, or three
+        // people could walk it anywhere.
+        let remembered = book.seen.get_unchecked(i).trusted;
+        let is_newest = remembered == closing.prices.get_unchecked(i).trusted;
+        if line.units > 0 && line.feed_price > 0 && is_newest {
+            feed::trust(&mut book, i, line.feed_price);
         }
     }
 
     nav.approved_at = e.ledger().timestamp();
     store::remove(e, &Key::Proposal);
     store::save(e, &Key::Nav(nav.period), &nav);
-    // Investors may have left in kind since the proposal. Each took an exact slice, so a share
-    // is still worth the same, and the totals shrank with the number of shares.
+    // Investors may have left in kind since the period closed. Each took an exact slice, so a
+    // share is still worth the same, and the totals shrank with the number of shares.
     let left = |total: i128| match nav.shares {
         0 => total,
         shares => mul_div(e, total, book.shares, shares),
     };
-    let (fee, net_assets) = (left(nav.fee), left(nav.nav));
+    let (fee, net_assets, spent) = (left(nav.fee), left(nav.nav), left(closing.spent));
     book.fees_due += fee;
-    book.fees_until = nav.proposed_at;
+    book.fees_until = nav.closed_at;
     book.net_assets = net_assets;
-    book.spent = 0;
+    // What was spent after the close belongs to the period that is open now.
+    book.spent = (book.spent - spent).max(0);
     book.priced = nav.period;
     deal(e, &terms, &mut book, &nav);
     store::record(e, &mut book, caller, "nav_approved", nav.period, None, None);

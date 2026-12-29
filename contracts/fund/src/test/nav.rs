@@ -3,11 +3,17 @@ use soroban_sdk::symbol_short;
 use super::*;
 use crate::{refused, LivePrice, Purpose, Source};
 
-/// A fund that holds cash and gold, with its period closed.
-fn ready() -> World {
+/// A fund that holds cash and gold.
+fn invested() -> World {
     let w = World::new();
     w.holder(1_000);
     w.pay(Purpose::Buy(0), 400 * UNIT);
+    w
+}
+
+/// The same, with its period closed.
+fn ready() -> World {
+    let w = invested();
     w.close();
     w
 }
@@ -53,22 +59,163 @@ fn a_nav_needs_a_closed_period() {
     refused!(w.fund.try_propose_nav(admin, &fair), NothingToPrice);
 }
 
+/// There is one right price for a moment in the past, so there is no margin.
 #[test]
-fn a_price_far_from_the_feed_is_refused() {
+fn only_exactly_the_closing_price_is_accepted() {
     let w = ready();
     let admin = &w.roles.administrator;
-    for gold in [
-        GOLD * 105 / 100,
-        GOLD * 95 / 100,
-        GOLD + GOLD / 100 + 1,
-        GOLD - GOLD / 100 - 1,
-    ] {
+    for gold in [GOLD * 101 / 100, GOLD * 99 / 100, GOLD + 1, GOLD - 1] {
         refused!(
             w.fund.try_propose_nav(admin, &prices(&w, gold)),
-            PriceOutsideTolerance
+            NotTheClosingPrice
         );
     }
-    w.fund.propose_nav(admin, &prices(&w, GOLD + GOLD / 100));
+    let nav = w.fund.propose_nav(admin, &prices(&w, GOLD));
+    assert_eq!(nav.lines.get_unchecked(0).price, GOLD);
+}
+
+/// The administrator can take a week over it, as after the end of a month.
+#[test]
+fn the_nav_is_that_of_the_moment_the_period_closed() {
+    let w = invested();
+    let r = &w.roles;
+    w.close();
+    let closed_at = w.now();
+    let closing = w.fund.closing().unwrap();
+    assert_eq!((closing.period, closing.at), (2, closed_at));
+    assert_eq!(closing.prices.get_unchecked(0).price, GOLD);
+
+    // The market moves, the manager trades and pays, and a new investor puts money in.
+    w.pass(3 * DAY);
+    w.set_prices(GOLD * 12 / 10, EURO);
+    w.pay(Purpose::Sell(0), closing.units.get_unchecked(0) / 2);
+    w.pay(Purpose::Buy(1), 100 * UNIT);
+    w.pay(Purpose::Expense(w.payee.clone()), UNIT);
+    let ben = w.investor(500);
+    w.fund.subscribe(&ben, &(500 * UNIT));
+    w.pass(3 * DAY);
+    w.set_prices(GOLD * 13 / 10, EURO);
+    refused!(
+        w.fund
+            .try_propose_nav(&r.administrator, &prices(&w, GOLD * 13 / 10)),
+        NotTheClosingPrice
+    );
+    assert_eq!(w.fund.closing(), Some(closing.clone()));
+
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert_eq!((nav.closed_at, nav.proposed_at), (closed_at, w.now()));
+    assert_eq!((nav.cash, nav.shares), (closing.cash, closing.shares));
+    let line = nav.lines.get_unchecked(0);
+    assert_eq!(
+        (line.units, line.price),
+        (closing.units.get_unchecked(0), GOLD)
+    );
+    // Trades go on while the reviewer looks at it.
+    w.pay(Purpose::Buy(1), 10 * UNIT);
+    let approved = w.fund.approve_nav(&r.reviewer, &nav.nav);
+    assert_eq!((approved.nav, approved.fee), (nav.nav, nav.fee));
+    assert_eq!(w.fund.closing(), None, "nothing waits any more");
+
+    // The next one counts everything that has happened since.
+    w.close();
+    let later = w.fund.closing().unwrap();
+    assert_eq!(later.cash, w.book().cash);
+    assert_eq!(later.units, w.book().units);
+    assert_eq!(later.prices.get_unchecked(0).price, GOLD * 13 / 10);
+}
+
+/// What a holder of the fund's shares has does not depend on when the signatures arrive.
+#[test]
+fn the_time_of_the_signatures_changes_no_price() {
+    let nav_after = |days| {
+        let w = invested();
+        w.pass(30 * DAY);
+        w.close();
+        w.pass(days * DAY);
+        w.set_prices(GOLD * (100 + days as i128) / 100, EURO);
+        w.fund
+            .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
+        w.pass(days * DAY);
+        let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+        // The next fee starts where this one ended, so no day is paid twice or left out.
+        assert_eq!(w.book().fees_until, nav.closed_at);
+        (nav.nav, nav.fee, nav.share_price)
+    };
+    assert_eq!(nav_after(0), nav_after(6));
+}
+
+/// What is spent between the close and the approval counts for the period that is open then.
+/// It is neither forgotten nor counted twice.
+#[test]
+fn costs_after_the_close_belong_to_the_next_period() {
+    let w = World::new();
+    w.holder(1_000);
+    let expense = || Purpose::Expense(w.payee.clone());
+    w.pay(expense(), 6 * UNIT);
+    w.close();
+    assert_eq!(w.fund.closing().unwrap().spent, 6 * UNIT);
+    w.pay(expense(), 3 * UNIT);
+    // Until the NAV is approved, both count towards the limit of 1%.
+    let more = w.propose(expense(), 2 * UNIT);
+    let reviewer = &w.roles.reviewer;
+    refused!(w.fund.try_approve_payment(reviewer, &more), OverCostCap);
+    w.fund
+        .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
+    let nav = w.fund.approve_nav(reviewer, &w.waiting_nav());
+    assert_eq!(nav.nav, 994 * UNIT);
+    assert_eq!(w.book().spent, 3 * UNIT);
+    let over = w.propose(expense(), 7 * UNIT);
+    refused!(w.fund.try_approve_payment(reviewer, &over), OverCostCap);
+    w.pay(expense(), 6 * UNIT);
+}
+
+/// Somebody who leaves in kind between the close and the approval takes an exact slice, so a
+/// share of the others is worth what it was.
+#[test]
+fn leaving_in_kind_after_the_close_changes_no_share_price() {
+    let w = World::new();
+    let ada = w.holder(1_000);
+    w.holder(1_000);
+    w.pay(Purpose::Buy(0), 800 * UNIT);
+    // All the cash is spent, so her redemption has to wait.
+    w.pay(Purpose::Buy(1), 900 * UNIT);
+    w.pay(Purpose::Buy(1), w.book().cash.min(90 * UNIT));
+    let order = w.fund.redeem(&ada, &w.share.balance(&ada));
+    w.pass(91 * DAY);
+    w.close();
+    let closing = w.fund.closing().unwrap();
+    w.fund.leave_in_kind(&ada, &order, &vec![&w.e]);
+    let nav = w
+        .fund
+        .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
+    assert_eq!(nav.shares, closing.shares);
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
+    let book = w.book();
+    let price = crate::math::mul_div(&w.e, book.net_assets, UNIT, book.shares);
+    assert!((price - nav.share_price).abs() <= 1);
+    let next = w.price_period();
+    assert!((next.share_price - nav.share_price).abs() <= 1);
+}
+
+/// A period that nobody could ever price would lock its orders in.
+#[test]
+fn a_fund_that_is_worth_nothing_does_not_close() {
+    let mut plan = plan();
+    plan.terms.max_holding_bps = 10_000;
+    let w = plan.open();
+    let ada = w.holder(1_000);
+    w.pass(300 * DAY);
+    w.price_period(); // a fee is due now
+    w.pay(Purpose::Buy(0), w.book().cash);
+    let order = w.fund.redeem(&ada, &UNIT);
+    w.set_prices(1, EURO);
+    refused!(
+        w.fund.try_close_period(&w.roles.administrator),
+        NavNotPositive
+    );
+    w.fund.cancel(&ada, &order);
+    w.set_prices(GOLD, EURO);
+    w.price_period();
 }
 
 #[test]
@@ -86,11 +233,12 @@ fn prices_must_be_complete_and_positive() {
 
 #[test]
 fn the_fund_counts_its_own_units() {
-    let w = ready();
+    let w = invested();
     // Someone sends the fund dollars and gold to push the price up.
     let fund = &w.fund.address;
     StellarAssetClient::new(&w.e, &w.dollar.address).mint(fund, &(5_000 * UNIT));
     StellarAssetClient::new(&w.e, &w.gold.address).mint(fund, &(5 * UNIT));
+    w.close();
     let nav = w
         .fund
         .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
@@ -99,9 +247,10 @@ fn the_fund_counts_its_own_units() {
 
 #[test]
 fn a_silent_feed_needs_a_third_signature() {
-    let w = ready();
+    let w = invested();
     let r = &w.roles;
     w.feed.forget(&symbol_short!("XAU"));
+    w.close();
     let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert!(nav.feed_silent);
     refused!(
@@ -126,22 +275,34 @@ fn a_silent_feed_needs_a_third_signature() {
 
 #[test]
 fn an_old_price_or_a_broken_feed_counts_as_silent() {
+    let silent = |before_the_close: fn(&World)| {
+        let w = invested();
+        before_the_close(&w);
+        w.close();
+        w.fund
+            .propose_nav(&w.roles.administrator, &prices(&w, GOLD))
+            .feed_silent
+    };
+    assert!(!silent(|w| w.e.ledger().set_timestamp(w.now() + 900)));
+    assert!(silent(|w| w.e.ledger().set_timestamp(w.now() + 901)));
+    assert!(silent(|w| w.feed.break_down(&true)));
+    assert!(!silent(|w| {
+        w.feed.break_down(&true);
+        w.feed.break_down(&false);
+    }));
+}
+
+#[test]
+fn three_signatures_cannot_replace_a_closing_price() {
     let w = ready();
     let r = &w.roles;
-    w.e.ledger().set_timestamp(w.now() + 901);
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(nav.feed_silent);
-    w.fund.reject_nav(&r.reviewer, &w.text("Wait for the feed"));
-
-    w.pass(1);
     w.feed.break_down(&true);
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(nav.feed_silent);
-    w.fund.reject_nav(&r.reviewer, &w.text("Wait for the feed"));
-
-    w.feed.break_down(&false);
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(!nav.feed_silent);
+    refused!(
+        w.fund
+            .try_propose_nav(&r.administrator, &prices(&w, GOLD * 105 / 100)),
+        NotTheClosingPrice
+    );
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     refused!(
         w.fund
             .try_confirm_without_feed(&r.officer, &w.waiting_nav()),
@@ -150,35 +311,16 @@ fn an_old_price_or_a_broken_feed_counts_as_silent() {
 }
 
 #[test]
-fn a_live_feed_that_disagrees_blocks_even_three_signatures() {
+fn a_rejected_nav_can_be_proposed_again() {
     let w = ready();
     let r = &w.roles;
-    w.feed.break_down(&true);
-    w.fund
-        .propose_nav(&r.administrator, &prices(&w, GOLD * 105 / 100));
-    w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
-    w.feed.break_down(&false);
-    refused!(
-        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
-        PriceOutsideTolerance
-    );
-}
-
-#[test]
-fn a_price_that_moved_since_the_proposal_is_refused() {
-    let w = ready();
-    let r = &w.roles;
-    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    w.set_prices(GOLD * 102 / 100, EURO);
-    refused!(
-        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
-        PriceOutsideTolerance
-    );
+    let first = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     refused!(w.fund.try_reject_nav(&r.reviewer, &w.text("")), BadText);
-    w.fund.reject_nav(&r.reviewer, &w.text("Gold moved"));
+    w.fund.reject_nav(&r.reviewer, &w.text("Let me look again"));
     assert_eq!(w.fund.nav_waiting(), None);
-    w.fund
-        .propose_nav(&r.administrator, &prices(&w, GOLD * 102 / 100));
+    w.set_prices(GOLD * 102 / 100, EURO);
+    let again = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert_eq!(first, again);
     w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
 }
 
@@ -197,61 +339,73 @@ fn the_management_fee_builds_up_with_time() {
 
 #[test]
 fn the_record_keeps_both_prices() {
-    let w = ready();
-    let said = GOLD + GOLD / 200;
-    let admin = &w.roles.administrator;
-    w.fund.propose_nav(admin, &prices(&w, said));
-    let nav = w.fund.approve_nav(&w.roles.reviewer, &w.waiting_nav());
+    let w = invested();
+    let r = &w.roles;
+    let held = w.book().units.get_unchecked(0);
+    w.close();
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    let nav = w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
     assert_eq!(w.fund.nav_record(&2), Some(nav.clone()));
     let line = nav.lines.get_unchecked(0);
-    assert_eq!((line.price, line.feed_price), (said, GOLD));
-    assert_eq!(line.units, w.book().units.get_unchecked(0));
+    assert_eq!((line.price, line.feed_price), (GOLD, GOLD));
+    assert_eq!(line.units, held);
+
+    // Without a closing price, it shows that no feed gave this one.
+    w.feed.forget(&symbol_short!("XAU"));
+    w.close();
+    let said = GOLD + GOLD / 200;
+    w.fund.propose_nav(&r.administrator, &prices(&w, said));
+    w.fund.confirm_without_feed(&r.officer, &w.waiting_nav());
+    let nav = w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    let line = nav.lines.get_unchecked(0);
+    assert_eq!((line.price, line.feed_price), (said, 0));
 }
 
 #[test]
 fn a_signature_covers_one_amount_only() {
-    let w = ready();
+    let w = invested();
     let r = &w.roles;
-    let fair = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD)).nav;
+    // Only without a closing price can two proposals differ.
+    w.feed.break_down(&true);
+    w.close();
+    let first = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD)).nav;
     w.fund.reject_nav(&r.reviewer, &w.text("Check the cash"));
-    // Another proposal takes its place before the reviewer's old signature arrives.
+    // Another proposal takes its place before the old signatures arrive.
     w.fund
         .propose_nav(&r.administrator, &prices(&w, GOLD + GOLD / 100));
-    refused!(w.fund.try_approve_nav(&r.reviewer, &fair), NavChanged);
-    w.feed.break_down(&true);
+    refused!(w.fund.try_approve_nav(&r.reviewer, &first), NavChanged);
     refused!(
-        w.fund.try_confirm_without_feed(&r.officer, &fair),
+        w.fund.try_confirm_without_feed(&r.officer, &first),
         NavChanged
     );
 }
 
 #[test]
-fn a_feed_that_falls_silent_before_the_approval_needs_the_officer() {
+fn a_feed_that_falls_silent_after_the_close_changes_nothing() {
     let w = ready();
     let r = &w.roles;
+    w.feed.break_down(&true);
+    w.e.ledger().set_timestamp(w.now() + 3 * DAY);
     let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
     assert!(!nav.feed_silent);
-    w.e.ledger().set_timestamp(w.now() + 3 * DAY);
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
+}
+
+#[test]
+fn a_feed_that_is_back_after_the_close_does_not_give_the_closing_price() {
+    let w = invested();
+    let r = &w.roles;
+    w.feed.break_down(&true);
+    w.close();
+    w.feed.break_down(&false);
+    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    assert!(nav.feed_silent);
     refused!(
         w.fund.try_approve_nav(&r.reviewer, &nav.nav),
         OfficerMustConfirm
     );
     w.fund.confirm_without_feed(&r.officer, &nav.nav);
-    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
-    assert!(nav.feed_silent && nav.officer_confirmed);
-}
-
-#[test]
-fn a_feed_that_is_back_and_agrees_needs_no_officer() {
-    let w = ready();
-    let r = &w.roles;
-    w.feed.break_down(&true);
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(nav.feed_silent);
-    w.feed.break_down(&false);
-    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
-    assert!(!nav.feed_silent);
-    assert_eq!(nav.lines.get_unchecked(0).feed_price, GOLD);
+    w.fund.approve_nav(&r.reviewer, &nav.nav);
 }
 
 #[test]
@@ -298,6 +452,9 @@ fn the_largest_nav_fits_in_one_transaction() {
     w.pay(Purpose::Sell(0), w.book().units.get_unchecked(0) / 2);
     w.fund.redeem(&ada, &(UNIT / 10));
     w.close();
+    let used = w.e.cost_estimate().resources();
+    std::println!("closing it: {used:?}");
+    assert!(used.instructions < 40_000_000 && used.write_bytes < 40_000);
     w.fund.propose_nav(&r.administrator, &same);
     let amount = w.waiting_nav();
     let before = w.book().queue_from;
@@ -312,37 +469,30 @@ fn the_largest_nav_fits_in_one_transaction() {
 
 #[test]
 fn a_price_that_stands_still_too_long_counts_as_silent() {
-    let mut plan = plan();
-    plan.terms.price_max_still = 4 * DAY;
-    let w = plan.open();
-    w.holder(1_000);
-    w.pay(Purpose::Buy(0), 400 * UNIT);
-    let r = &w.roles;
-    // The feed repeats itself with a fresh time, as a broken one did on the test network.
-    w.pass(4 * DAY);
-    w.close();
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(!nav.feed_silent, "a long weekend is fine");
-    w.pass(1);
-    refused!(
-        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
-        OfficerMustConfirm
-    );
-    refused!(
-        w.fund
-            .try_approve_payment(&r.reviewer, &w.propose(Purpose::Buy(0), UNIT)),
-        NavIsWaiting
-    );
+    let close_after = |seconds, last: i128| {
+        let mut plan = plan();
+        plan.terms.price_max_still = 4 * DAY;
+        let w = plan.open();
+        w.holder(1_000);
+        w.pay(Purpose::Buy(0), 400 * UNIT);
+        // The feed repeats itself with a fresh time, as a broken one did on the test network.
+        w.pass(seconds);
+        w.set_prices(last, EURO);
+        w.close();
+        w.fund.closing().unwrap().prices.get_unchecked(0).price
+    };
+    assert_eq!(close_after(4 * DAY, GOLD), GOLD, "a long weekend is fine");
+    assert_eq!(close_after(4 * DAY + 1, GOLD), 0);
     // One small move shows that it is alive again.
-    w.set_prices(GOLD + 1, EURO);
-    assert!(!w.fund.approve_nav(&r.reviewer, &nav.nav).feed_silent);
+    assert_eq!(close_after(4 * DAY + 1, GOLD + 1), GOLD + 1);
 }
 
 #[test]
 fn without_a_feed_a_price_stays_near_the_last_one() {
-    let w = ready();
+    let w = invested();
     let r = &w.roles;
     w.feed.break_down(&true);
+    w.close();
     for far in [GOLD * 111 / 100, GOLD * 89 / 100, GOLD * 1_000] {
         refused!(
             w.fund.try_propose_nav(&r.administrator, &prices(&w, far)),
@@ -379,34 +529,53 @@ fn open_with_second_feed(mut plan: Plan) -> (World, TestFeedClient<'static>) {
     let w = plan.open();
     w.holder(1_000);
     w.pay(Purpose::Buy(0), 400 * UNIT);
-    w.close();
     (w, second)
+}
+
+/// Closes the period and says whether the NAV at this gold price would need the officer.
+fn needs_officer(w: &World, gold: i128) -> bool {
+    w.close();
+    w.fund
+        .propose_nav(&w.roles.administrator, &prices(w, gold))
+        .feed_silent
+}
+
+/// Has the waiting NAV signed by everybody it needs.
+fn sign(w: &World) {
+    let nav = w.fund.nav_waiting().unwrap();
+    if nav.feed_silent {
+        w.fund.confirm_without_feed(&w.roles.officer, &nav.nav);
+    }
+    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
 }
 
 #[test]
 fn two_feeds_that_disagree_count_as_none() {
     let (w, second) = with_second_feed();
     let r = &w.roles;
-    second.set(&symbol_short!("GOLD"), &(GOLD * 102 / 100));
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    assert!(nav.feed_silent);
+    let symbol = symbol_short!("GOLD");
+    second.set(&symbol, &(GOLD * 102 / 100));
+    assert!(needs_officer(&w, GOLD));
     refused!(
-        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
+        w.fund.try_approve_nav(&r.reviewer, &w.waiting_nav()),
         OfficerMustConfirm
     );
-    second.set(&symbol_short!("GOLD"), &(GOLD * 1_005 / 1_000));
-    let nav = w.fund.approve_nav(&r.reviewer, &nav.nav);
-    assert!(!nav.feed_silent);
-    assert_eq!(nav.lines.get_unchecked(0).feed_price, GOLD);
+    sign(&w);
+    // If they agree well enough, the first one gives the price, to the last digit.
+    let near = GOLD * 1_005 / 1_000;
+    second.set(&symbol, &near);
+    w.close();
+    let found = w.fund.closing().unwrap().prices.get_unchecked(0);
+    assert_eq!((found.price, found.answers), (GOLD, vec![&w.e, GOLD, near]));
+    refused!(
+        w.fund.try_propose_nav(&r.administrator, &prices(&w, near)),
+        NotTheClosingPrice
+    );
 }
 
 #[test]
 fn nothing_is_bought_while_two_feeds_disagree() {
     let (w, second) = with_second_feed();
-    let nav = w
-        .fund
-        .propose_nav(&w.roles.administrator, &prices(&w, GOLD));
-    w.fund.approve_nav(&w.roles.reviewer, &nav.nav);
     second.set(&symbol_short!("GOLD"), &(GOLD / 2));
     let number = w.propose(Purpose::Buy(0), 10 * UNIT);
     refused!(
@@ -421,9 +590,10 @@ fn a_second_feed_stands_in_for_the_first() {
     let r = &w.roles;
     w.feed.forget(&symbol_short!("XAU"));
     second.set(&symbol_short!("GOLD"), &(GOLD * 105 / 100));
+    w.close();
     refused!(
         w.fund.try_propose_nav(&r.administrator, &prices(&w, GOLD)),
-        PriceOutsideTolerance
+        NotTheClosingPrice
     );
     let nav = w
         .fund
@@ -457,28 +627,45 @@ fn one_feed_alone_cannot_move_the_price_far() {
     assert_eq!((price, answers.get_unchecked(0)), (0, 0));
     assert_eq!(answers.get_unchecked(1), GOLD * 130 / 100);
     // Now it is as if both were silent: the officer signs, and only for a price nearby.
-    let propose = |percent| {
-        w.fund
-            .try_propose_nav(&r.administrator, &prices(&w, GOLD * percent / 100))
-    };
-    refused!(propose(130), TooFarFromLastPrice);
-    let nav = propose(109).unwrap().unwrap();
-    assert!(nav.feed_silent);
+    w.close();
     refused!(
-        w.fund.try_approve_nav(&r.reviewer, &nav.nav),
-        OfficerMustConfirm
+        w.fund
+            .try_propose_nav(&r.administrator, &prices(&w, GOLD * 130 / 100)),
+        TooFarFromLastPrice
     );
-    w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+    let nav = w
+        .fund
+        .propose_nav(&r.administrator, &prices(&w, GOLD * 109 / 100));
+    assert!(nav.feed_silent);
+    sign(&w);
 
     // Nor in small steps. Without the other feed only an approved NAV moves the price it is
-    // compared with.
+    // compared with, and what three people signed without any feed moves nothing.
+    assert_eq!(set(118).price, 0);
     assert_eq!(set(109).price, GOLD * 109 / 100);
-    let nav = propose(109).unwrap().unwrap();
-    assert!(!nav.feed_silent);
+    assert!(!needs_officer(&w, GOLD * 109 / 100));
     assert_eq!(set(118).price, 0);
     set(109);
-    w.fund.approve_nav(&r.reviewer, &nav.nav);
+    sign(&w);
     assert_eq!(set(118).price, GOLD * 118 / 100);
+}
+
+/// The approval may come long after the close. By then the fund can know a newer price, and the
+/// old one must not take its place.
+#[test]
+fn an_approval_does_not_bring_an_old_price_back() {
+    let w = invested();
+    let r = &w.roles;
+    w.close();
+    for step in 1..=3 {
+        w.pass(DAY);
+        w.set_prices(GOLD * (100 + 8 * step) / 100, EURO);
+        w.fund.listen();
+    }
+    w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
+    w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+    w.feed.break_down(&true);
+    assert!(needs_officer(&w, GOLD * 124 / 100));
 }
 
 /// The limit counts from what the feeds said last, not from the last NAV months ago. Otherwise
@@ -488,13 +675,12 @@ fn a_slow_rise_is_no_jump_when_a_feed_falls_silent() {
     for feeds in [1, 2] {
         let (w, second) = match feeds {
             1 => {
-                let w = ready();
+                let w = invested();
                 let second = TestFeedClient::new(&w.e, &w.feed.address);
                 (w, second)
             }
             _ => with_second_feed(),
         };
-        let r = &w.roles;
         for day in 1..=12 {
             w.pass(DAY);
             let price = GOLD * (100 + day) / 100;
@@ -503,10 +689,8 @@ fn a_slow_rise_is_no_jump_when_a_feed_falls_silent() {
             assert_eq!(w.fund.listen().get_unchecked(0).price, price);
         }
         w.feed.forget(&symbol_short!("XAU"));
-        let nav = w
-            .fund
-            .propose_nav(&r.administrator, &prices(&w, GOLD * 112 / 100));
-        assert_eq!(nav.feed_silent, feeds == 1, "the second feed is enough");
+        let silent = needs_officer(&w, GOLD * 112 / 100);
+        assert_eq!(silent, feeds == 1, "the second feed is enough");
     }
 }
 
@@ -514,22 +698,17 @@ fn a_slow_rise_is_no_jump_when_a_feed_falls_silent() {
 #[test]
 fn a_jump_that_two_feeds_agree_on_is_remembered() {
     let (w, second) = with_second_feed();
-    let r = &w.roles;
     let price = GOLD * 115 / 100;
     w.set_prices(price, EURO);
     second.set(&symbol_short!("GOLD"), &price);
     w.fund.listen();
     second.break_down(&true);
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, price));
-    assert!(!nav.feed_silent);
+    assert!(!needs_officer(&w, price));
 }
 
 #[test]
 fn small_trades_on_one_feed_do_not_move_the_price_either() {
     let (w, second) = with_second_feed();
-    let r = &w.roles;
-    let nav = w.fund.propose_nav(&r.administrator, &prices(&w, GOLD));
-    w.fund.approve_nav(&r.reviewer, &nav.nav);
     let compared = || w.book().seen.get_unchecked(0).trusted;
     w.pay(Purpose::Buy(0), UNIT);
     assert_eq!(compared(), GOLD);
@@ -591,7 +770,7 @@ fn listening_every_day_finds_a_feed_that_stopped() {
         if listens {
             assert!(proposed.unwrap().unwrap().feed_silent, "the officer signs");
         } else {
-            refused!(proposed, PriceOutsideTolerance);
+            refused!(proposed, NotTheClosingPrice);
         }
     }
 }
@@ -622,20 +801,22 @@ fn two_feeds_that_both_stopped_count_as_none() {
     plan.terms.price_max_still = DAY;
     let (w, second) = open_with_second_feed(plan);
     let symbol = symbol_short!("GOLD");
-    let r = &w.roles;
-    let same = prices(&w, GOLD);
-    let propose = || w.fund.propose_nav(&r.administrator, &same).feed_silent;
-    let again = || w.fund.reject_nav(&r.reviewer, &w.text("Again"));
+    let silent = || {
+        let silent = needs_officer(&w, GOLD);
+        sign(&w);
+        silent
+    };
     w.pass(DAY + 1);
     second.set(&symbol, &GOLD);
-    assert!(propose(), "both have repeated one number for too long");
-    again();
-    // One that moves is enough, whichever it is.
-    second.set(&symbol, &(GOLD + 1));
-    assert!(!propose());
-    again();
+    assert!(silent(), "both have repeated one number for too long");
+    // One that moves is enough, whichever it is. The first one gives the price if it counts.
     w.set_prices(GOLD + 1, EURO);
-    assert!(!propose());
+    assert!(!needs_officer(&w, GOLD + 1));
+    sign(&w);
+    w.pass(DAY + 1);
+    w.set_prices(GOLD + 1, EURO);
+    second.set(&symbol, &(GOLD + 2));
+    assert!(!needs_officer(&w, GOLD + 2));
 }
 
 #[test]

@@ -183,7 +183,7 @@ impl Fund {
         people::unfreeze(&e, &officer, &wallet)
     }
 
-    /// Signs exactly this NAV as third person, when the price feed was silent.
+    /// Signs exactly this NAV as third person, when the price feed was silent at the close.
     pub fn confirm_without_feed(e: Env, officer: Address, nav: i128) -> Result<(), Error> {
         nav::confirm_without_feed(&e, &officer, nav)
     }
@@ -198,12 +198,14 @@ impl Fund {
 
     // ---- The administrator ----
 
-    /// Closes the open period and opens the next. Anyone may do this once its time is up.
+    /// Closes the open period and opens the next. The fund keeps what it holds and the feeds'
+    /// prices of this moment for the NAV. Anyone may do this once the period's time is up.
     pub fn close_period(e: Env, caller: Address) -> Result<u32, Error> {
         dealing::close_period(&e, &caller)
     }
 
-    /// Proposes the NAV of the closed period, with one price for each asset in the terms.
+    /// Proposes the NAV of the closed period, with one price for each asset in the terms. Each
+    /// has to be exactly the closing price.
     pub fn propose_nav(e: Env, administrator: Address, prices: Vec<i128>) -> Result<Nav, Error> {
         nav::propose(&e, &administrator, prices)
     }
@@ -305,6 +307,11 @@ impl Fund {
 
     pub fn statement(e: Env, wallet: Address) -> Statement {
         views::statement(&e, &wallet)
+    }
+
+    /// What the fund held, and at which prices, when the period that waits for its NAV closed.
+    pub fn closing(e: Env) -> Option<Closing> {
+        views::closing(&e)
     }
 
     /// The NAV waiting for approval.

@@ -5,6 +5,7 @@
 //! 3. Dollars left only through a countersigned payment, or to the investor they belong to.
 //! 4. What investors can still collect is covered by the money set aside for them.
 //! 5. Whatever investors left behind is still there and in the books, to the last unit.
+//! 6. Nothing that happens after a period closed changes what its NAV is worked out from.
 use std::vec::Vec as List;
 
 use super::*;
@@ -95,14 +96,16 @@ impl Game {
             4 => ok(fund.try_collect(&investor, &order)),
             5 => ok(fund.try_close_period(&self.caller(&r.administrator))),
             6 => {
-                let off = 98 + self.dice.roll(5) as i128;
-                let prices = vec![&self.w.e, self.gold * off / 100, EURO];
+                let prices = self.closing_prices();
                 ok(fund.try_propose_nav(&self.caller(&r.administrator), &prices))
             }
             7 => {
                 let who = self.caller(&r.reviewer);
-                // A proposal the market has left behind is sent back, or it would stay.
-                ok(fund.try_approve_nav(&who, &self.w.waiting_nav())) || {
+                let nav = self.w.waiting_nav();
+                if self.dice.roll(2) == 0 {
+                    let _ = fund.try_confirm_without_feed(&self.caller(&r.officer), &nav);
+                }
+                ok(fund.try_approve_nav(&who, &nav)) || {
                     let _ = fund.try_reject_nav(&who, &memo);
                     false
                 }
@@ -130,9 +133,11 @@ impl Game {
                 }
             }
             11 => {
+                let (gold, dollar) = (self.w.gold.address.clone(), self.w.dollar.address.clone());
                 let without = match self.dice.roll(4) {
-                    0 => vec![&self.w.e, self.w.gold.address.clone()],
-                    1 => vec![&self.w.e, self.w.dollar.address.clone()],
+                    0 => vec![&self.w.e, gold],
+                    1 => vec![&self.w.e, dollar],
+                    2 => vec![&self.w.e, gold, dollar],
                     _ => vec![&self.w.e],
                 };
                 ok(fund.try_leave_in_kind(&self.caller(&investor), &order, &without))
@@ -164,6 +169,26 @@ impl Game {
             }
         };
         self.done[kind] += went_through as u32;
+    }
+
+    /// The prices of the moment the period closed, or now and then something else.
+    fn closing_prices(&mut self) -> Vec<i128> {
+        let silent = [self.gold, EURO];
+        let mut prices = Vec::new(&self.w.e);
+        let closing = self.w.fund.closing();
+        for (asset, other) in silent.iter().enumerate() {
+            let found = closing
+                .as_ref()
+                .map(|c| c.prices.get_unchecked(asset as u32));
+            let right = match found {
+                Some(found) if found.price > 0 => found.price,
+                Some(found) if found.trusted > 0 => found.trusted,
+                _ => *other,
+            };
+            let off = if self.dice.roll(8) == 0 { 1 } else { 0 };
+            prices.push_back(right + off);
+        }
+        prices
     }
 
     /// Years go by in this game, so approvals run out and have to be renewed.
@@ -238,7 +263,8 @@ fn ok<T, C, E>(result: Result<Result<T, C>, E>) -> bool {
     matches!(result, Ok(Ok(_)))
 }
 
-fn play(seed: u64) {
+/// Plays one game to its end and says how often each kind of call went through.
+fn play(seed: u64) -> [u32; 15] {
     let mut game = Game::new(seed);
     for _ in 0..3_000 {
         let before = game.dollars();
@@ -247,9 +273,13 @@ fn play(seed: u64) {
         let own = |game: &Game| [2, 3, 4, 11, 13].map(|kind| game.done[kind]);
         let taken_back = own(&game);
         let priced = game.done[7];
+        let closing = game.w.fund.closing();
         let (left_before, rest_before) = (game.done[11], game.done[13]);
         game.turn();
         game.check();
+        if closing.is_some() && game.done[7] == priced {
+            assert_eq!(game.w.fund.closing(), closing, "a closed period changed");
+        }
         let left = game.done[11] > left_before;
         let rest = game.done[13] > rest_before;
         if game.done[7] > priced || game.done[4] > before_collecting || left || rest {
@@ -274,8 +304,15 @@ fn play(seed: u64) {
         }
     }
     std::println!("calls that went through: {:?}", game.done);
-    assert!(game.done.iter().all(|n| *n > 0), "unused: {:?}", game.done);
+    let done = game.done;
     leave(game);
+    done
+}
+
+/// A game in which every kind of call went through at least once.
+fn play_all(seed: u64) {
+    let done = play(seed);
+    assert!(done.iter().all(|n| *n > 0), "unused: {done:?}");
 }
 
 /// At the end everyone is unfrozen and leaves, and everyone gets their money.
@@ -286,6 +323,25 @@ fn leave(game: Game) {
     let r = &w.roles;
     let _ = w.fund.try_reject_nav(&r.reviewer, &w.text("Winding up"));
     w.set_prices(gold, EURO);
+    // A period may still wait for its NAV. Its prices are those of the day it closed.
+    let sign = |w: &World| {
+        let closing = w.fund.closing().unwrap();
+        let right = |i, now| match closing.prices.get_unchecked(i) {
+            found if found.price > 0 => found.price,
+            found if found.trusted > 0 => found.trusted,
+            _ => now,
+        };
+        let prices = vec![&w.e, right(0, gold), right(1, EURO)];
+        let nav = w.fund.propose_nav(&r.administrator, &prices);
+        if nav.feed_silent {
+            w.fund.confirm_without_feed(&r.officer, &nav.nav);
+        }
+        w.fund.approve_nav(&r.reviewer, &nav.nav);
+        nav.feed_silent
+    };
+    if w.fund.closing().is_some() {
+        sign(&w);
+    }
     for who in &investors {
         let _ = w.fund.try_unfreeze(&r.officer, who);
     }
@@ -296,12 +352,8 @@ fn leave(game: Game) {
         }
     }
     let next = |w: &World| {
-        let _ = w.fund.try_close_period(&r.administrator);
-        let nav = w
-            .fund
-            .propose_nav(&r.administrator, &vec![&w.e, gold, EURO]);
-        assert!(!nav.feed_silent);
-        w.fund.approve_nav(&r.reviewer, &w.waiting_nav());
+        w.close();
+        assert!(!sign(w));
     };
     let collect_all = |w: &World| {
         for who in &investors {
@@ -337,22 +389,32 @@ fn leave(game: Game) {
     w.check_promises();
 }
 
+/// More games than the everyday tests need: `cargo test many_random_games -- --ignored`.
+#[test]
+#[ignore]
+fn many_random_games() {
+    let first = std::env::var("SEED").map_or(100, |seed| seed.parse().unwrap());
+    for seed in first..first + 3 {
+        play(seed);
+    }
+}
+
 #[test]
 fn random_calls_1() {
-    play(1);
+    play_all(1);
 }
 
 #[test]
 fn random_calls_2() {
-    play(2);
+    play_all(2);
 }
 
 #[test]
 fn random_calls_3() {
-    play(3);
+    play_all(3);
 }
 
 #[test]
 fn random_calls_4() {
-    play(4);
+    play_all(4);
 }

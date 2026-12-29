@@ -49,7 +49,13 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
       assert.equal(await papers("Monthly and annual statements"), who === "Investor" ? 0 : 1, who);
       assert.equal(await papers("File for an auditor"), who === "Manager" ? 1 : 0, who);
     }
+    // Who tries to sign for somebody else on the screen with everybody does not follow to a person's own screen.
+    const others = page.locator("select[id$='-seat']");
+    await page.getByRole("button", { name: "Try as somebody else" }).first().click();
+    assert.equal(await others.count(), 1);
     await bar.getByRole("button", { name: "Investor" }).click();
+    assert.equal(await others.count(), 0);
+    assert.equal(await page.locator("#ask-seat").getAttribute("data-seat"), "investor");
   });
 
   await t.test("the page leads from person to person, up to the first NAV", async () => {

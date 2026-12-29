@@ -65,7 +65,9 @@ export function SignLine({ desk, role, verb, act, id, disabled, optional, childr
   const { house, people, busy, run } = desk;
   const others = SEATS.filter((name) => people[name] && name !== role && !(role === "investor" && name === "agent"));
   const here = Boolean(people[role]);
-  const [trying, setTrying] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  // Only the screen with everybody lets others try, so what was chosen there does not follow to a person's own screen.
+  const trying = wanted && desk.screen === EVERYBODY;
   const [chosen, setChosen] = useState(others[0]);
   const working = busy === id;
   const title = roleName(role).toLowerCase();
@@ -79,7 +81,7 @@ export function SignLine({ desk, role, verb, act, id, disabled, optional, childr
     run(id, seat, () => act(signer));
   };
   const change = desk.screen === EVERYBODY && others.length > 0 && (
-    <button type="button" class="as-link small" disabled={Boolean(busy)} onClick={() => setTrying(!trying)}>
+    <button type="button" class="as-link small" disabled={Boolean(busy)} onClick={() => setWanted(!trying)}>
       {trying ? `Back to the ${title}` : "Try as somebody else"}</button>
   );
   if (!here && !trying) {

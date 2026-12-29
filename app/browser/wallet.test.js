@@ -35,7 +35,7 @@ const standIn = ({ address, networkPassphrase }) => {
 
 test("a new wallet takes the investor's seat without paying a fee, and then signs for itself", { timeout: 8 * MINUTE }, async () => {
   const { page, errors } = await open();
-  const { press, sign } = visitor(page);
+  const { press, sign, settled } = visitor(page);
   await page.context().exposeFunction("signInWallet", signInWallet);
   await page.addInitScript(standIn, { address: key.publicKey(), networkPassphrase: Networks.TESTNET });
   await page.reload();
@@ -64,11 +64,12 @@ test("a new wallet takes the investor's seat without paying a fee, and then sign
   await page.locator("#screening input").fill("Ada Example");
   await sign("ask", "investor");
   await press("Let the agent check");
-  await press("Prove the name is on no sanctions list");
+  await page.getByText("Passed the sanctions check, name kept secret.").waitFor({ timeout: 2 * MINUTE }); // no window of the wallet for it
+  await settled();
   await sign("decide", "officer");
   await sign("subscribe", "investor");
   const alone = signed.slice(1);
-  assert.ok(alone.length >= 2);
+  assert.equal(alone.length, 2); // to be screened, and to subscribe
   assert.ok(alone.every(({ source }) => source === key.publicKey()));
   assert.deepEqual(errors, []);
 });

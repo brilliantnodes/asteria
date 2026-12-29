@@ -1,6 +1,6 @@
 // Clicks through the whole page in a real browser, against the test network: a practice fund
 // from its opening to an investor who leaves, with the wrong person signing on the way. Then a
-// stranger opens the same fund and has to see the same refusals. Takes about four minutes.
+// stranger opens the same fund and has to see the same refusals. Takes about five minutes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
@@ -22,7 +22,7 @@ async function sharesCounted(page) {
 
 test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE }, async (t) => {
   const { page, errors, requests } = await open();
-  const { press, sign, next } = visitor(page);
+  const { press, sign, next, settled } = visitor(page);
   const refusals = [];
   const refused = async (line, seat, why) => {
     const answer = await sign(line, seat);
@@ -43,24 +43,35 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await page.locator("#screening input").fill(NAME);
   });
 
-  await t.test("nobody is approved without the check and the proof", async () => {
+  await t.test("nobody is approved without the check, and a listed name not at all", async () => {
+    await page.getByRole("button", { name: "Orlan Vexley" }).click(); // on our own list of made-up names
     await sign("ask", "investor");
     await refused("too-soon", "officer", /has not screened/);
     await press("Let the agent check");
+    await page.getByText("this name cannot pass the sanctions check").waitFor({ timeout: 2 * MINUTE });
+    assert.match(await wordsIn(page.locator(".private")), /Recommendation: refuse/);
     await refused("decide", "officer", /has not been proved/);
-    await press("Prove the name is on no sanctions list");
+    await press("Refuse as the officer");
+  });
+
+  await t.test("one signature, and the browser sends the secret check by itself", async () => {
+    await page.locator("#screening input").fill(NAME);
+    await sign("ask", "investor");
+    await press("Let the agent check");
+    await page.getByText("Passed the sanctions check, name kept secret.").waitFor({ timeout: 2 * MINUTE });
+    await settled();
     await refused("decide", "agent", /Only the compliance officer/);
     await sign("decide", "officer");
     assert.match(await wordsIn(page.locator("#screening")), /is approved until/);
   });
 
-  await t.test("a price needs two people and has to be near the feed", async () => {
+  await t.test("a NAV needs two people", async () => {
     await sign("subscribe", "investor");
     await sign("close", "administrator");
     await page.locator("#propose-nav-seat").waitFor();
     await refused("propose-nav", "manager", /administrator/);
     await sign("propose-nav", "administrator");
-    // The first price is of an empty fund. The page has to say where the investor's money is.
+    // The first NAV is of an empty fund. The page has to say where the investor's money is.
     assert.match(await wordsIn(page.locator(".coming-in")), /New money comes in 500\.00 New shares for it at 10\.00 each 50 .*50 shares 500\.00/);
     await refused("approve-nav", "administrator", /Only the reviewer/);
     await sign("approve-nav", "reviewer");
@@ -70,7 +81,7 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
   await t.test("the contract note carries both signatures and leads to the ledger", async () => {
     await page.getByRole("button", { name: "Contract note" }).first().click();
     const paper = page.locator(".paper[open]");
-    assert.match(await wordsIn(paper), /Lantern Practice Fund.*Contract note 1.*Paid in 500\.00 TUSD.*Shares bought 50.*Administrator.*proposed the price.*Reviewer.*approved it/);
+    assert.match(await wordsIn(paper), /Lantern Practice Fund.*Contract note 1.*Paid in 500\.00 TUSD.*Shares bought 50.*Administrator.*proposed the NAV.*Reviewer.*approved it/);
     assert.equal(await paper.getByRole("link", { name: /^Transaction/ }).count(), 2);
     assert.match(await paper.getByRole("link", { name: "the transaction that dealt this order" }).getAttribute("href"), /\/tx\/[0-9a-f]{64}$/);
     const pages = (await page.pdf({ format: "A4" })).toString("latin1").match(/\/Type\s*\/Page\b/g);
@@ -78,10 +89,18 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await paper.getByRole("button", { name: "Close" }).click();
   });
 
-  await t.test("a payment needs two people and a payee in the terms", async () => {
-    await sign("propose-payment", "manager");
-    await refused("pay-1", "manager", /Only the reviewer/);
-    await sign("pay-1", "reviewer");
+  await t.test("the manager trades alone near the live price, and only with the reviewer away from it", async () => {
+    const price = page.locator("#trade-price");
+    const suggested = async () => {
+      await page.waitForFunction(() => document.querySelector("#trade-price")?.value, null, { timeout: MINUTE });
+      return Number(await price.inputValue());
+    };
+    await suggested();
+    assert.match(await sign("propose-payment", "manager"), /Transaction 1 is done.*The reviewer does not need to countersign/);
+    await price.fill((await suggested() * 1.015).toFixed(2));
+    assert.match(await sign("propose-payment", "manager"), /A reviewer needs to countersign the transaction/);
+    await refused("pay-2", "manager", /Only the reviewer/);
+    await sign("pay-2", "reviewer");
     await page.locator("#payments select").first().selectOption("friend");
     await refused("propose-payment", "manager", /not in the fund's terms/);
   });
@@ -94,7 +113,9 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     await sign("redeem", "investor");
     await sign("close", "administrator");
     await page.locator("#propose-nav-seat").waitFor();
+    await refused("wrong-nav", "administrator", /not exactly the closing price/); // 3% too high
     await sign("propose-nav", "administrator");
+    assert.match(await wordsIn(page.locator("#valuation .compared")), /Gold .*0\.00%/);
     await sign("approve-nav", "reviewer");
     await page.locator("button:enabled", { hasText: "Take it in kind" }).click({ timeout: 4 * MINUTE });
     await page.getByText(/You left with/).waitFor({ timeout: 2 * MINUTE });
@@ -124,7 +145,7 @@ test("a fund's whole life, clicked through in a browser", { timeout: 15 * MINUTE
     const other = await open(new URL(page.url()).hash);
     await other.page.locator(".record .was-refused").first().waitFor({ timeout: 2 * MINUTE });
     const shown = await other.page.locator(".record .was-refused").count();
-    assert.equal(shown, refusals.length + 1); // and the payment to the stranger
+    assert.equal(shown, refusals.length + 1); // and the transfer to the stranger
     assert.equal(await other.page.locator(".record .was-refused a").count(), shown);
     assert.match(await wordsIn(other.page.locator(".seal")), /it matches/);
     assert.deepEqual(other.errors, []);

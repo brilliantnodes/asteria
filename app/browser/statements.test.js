@@ -48,16 +48,39 @@ test("a visitor's statements and the auditor's file", { timeout: 5 * MINUTE }, a
     await other.locator(".paper .proof").waitFor();
   });
 
-  await t.test("the auditor's file holds everything", async () => {
+  await t.test("a paper saves itself as a PDF", async () => {
+    const saving = page.waitForEvent("download");
+    await paper.getByRole("button", { name: "Save as PDF" }).click();
+    const download = await saving;
+    assert.match(download.suggestedFilename(), /^lantern-eight-period-fund-statement-.*\.pdf$/);
+    assert.equal(readFileSync(await download.path()).subarray(0, 5).toString(), "%PDF-");
     await paper.getByRole("button", { name: "Close" }).click();
+  });
+
+  await t.test("the factsheet has the NAV, the size of the fund and what a reader has to know", async () => {
+    await page.getByRole("button", { name: "Fund Factsheet" }).click();
+    await paper.locator(".proof").waitFor();
+    assert.match(await wordsIn(paper), /Fund Factsheet, December 2026.*NAV per share.*Assets under management.*Past performance does not guarantee future results/);
+    await paper.getByRole("button", { name: "Close" }).click();
+  });
+
+  await t.test("the auditor's file holds everything", async () => {
+    await page.getByRole("button", { name: "File for an auditor" }).click();
+    const form = page.locator(".for-auditor");
+    const lastYear = new Date().getUTCFullYear() - 1;
+    // The fund is younger than a fiscal year, and the page says so instead of an empty file.
+    await form.getByLabel(`Fiscal year ${lastYear}`).check();
+    assert.match(await wordsIn(form), new RegExp(`no figures for ${lastYear}`));
+    assert.ok(await form.getByRole("button", { name: "Save the file (Excel)" }).isDisabled());
+    await form.getByLabel("Custom period").check();
     const saved = async (button) => {
       const saving = page.waitForEvent("download");
       await page.getByRole("button", { name: button }).click();
       const download = await saving;
       return [download.suggestedFilename(), readFileSync(await download.path())];
     };
-    const [name, workbook] = await saved("File for an auditor");
-    assert.equal(name, "lantern-eight-period-fund-audit.xlsx");
+    const [name, workbook] = await saved("Save the file (Excel)");
+    assert.match(name, /^lantern-eight-period-fund-audit-.*\.xlsx$/);
     assert.equal(workbook.subarray(0, 2).toString(), "PK"); // an Excel file is a zip of its sheets
 
     const file = readAuditFile((await saved("a copy for a computer"))[1].toString("utf8"));

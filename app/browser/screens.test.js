@@ -1,6 +1,7 @@
 // Goes from screen to screen, the way the page itself points: each person of a practice fund finds
-// their own work there and nobody else's. Takes about two minutes.
+// their own work there and nobody else's. Takes about three minutes.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MINUTE, open, visitor, wordsIn } from "./visitor.js";
 
@@ -49,69 +50,114 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await bar.getByRole("button", { name: "Investor" }).click();
   });
 
-  await t.test("the page leads from person to person, up to the first payment", async () => {
-    await onMap(/^Step 1 of 11: Investor/);
+  await t.test("the page leads from person to person, up to the first NAV", async () => {
+    await onMap(/^Step 1 of 10: Investor/);
     await act("Investor", "Ask to be screened");
-    await onMap(/^Step 2 of 11: Screening agent/);
+    await onMap(/^Step 2 of 10: Screening agent/);
     await act("Screening agent", "Let the agent check");
     await page.locator(".lists-used", { hasText: "same copy" }).waitFor({ timeout: MINUTE });
     assert.match(await wordsIn(page.locator(".lists-used")), /US Treasury.*UN Security Council/);
-    await act("Investor", "Prove the name is on no sanctions list");
-    assert.equal(await page.locator(".private").count(), 0); // the agent's file is for the officer
-    await onMap(/^Step 4 of 11: Compliance officer/);
+    // The investor's browser sends the secret check by itself, so the investor signs only once.
+    await page.locator(".next", { hasText: "The compliance officer decides on the wallet" }).waitFor({ timeout: 2 * MINUTE });
+    await onMap(/^Step 3 of 10: Compliance officer/);
     await act("Compliance officer", "Approve this wallet");
     await page.locator("#investors", { hasText: /Ada Example.*Approved.*2027/ }).waitFor({ timeout: MINUTE });
+    await page.locator(".next button.go").click();
+    assert.equal(await page.locator(".private").count(), 0); // the agent's file is for the officer
     await act("Investor", "Subscribe");
     await act("Administrator", /^Close period/);
     await page.locator("#propose-nav-seat").waitFor();
-    await act("Administrator", "Propose this NAV");
+    assert.match(await wordsIn(page.locator("#valuation")), /NAV per share .* 10\.00 When the reviewer signs New money comes in 50 new shares 500\.00/);
+    await act("Administrator", "Propose a NAV of 10.00 per share");
     await act("Reviewer", "Reject as the reviewer");
     await bar.getByRole("button", { name: "Administrator" }).click();
-    assert.match(await wordsIn(page.locator("#valuation .rejected")), /rejected your price\. Reason: “Please check the prices again”/);
+    assert.match(await wordsIn(page.locator("#valuation .rejected")), /rejected your NAV\. Reason: “/);
     await page.locator("#propose-nav-seat").waitFor();
-    await act("Administrator", "Propose this NAV");
-    await onMap(/^Step 8 of 11: Reviewer/);
-    await act("Reviewer", "Approve and deal");
-    await onMap(/^Step 9 of 11: Investor/);
+    await act("Administrator", "Propose a NAV of 10.00 per share");
+    await onMap(/^Step 7 of 10: Reviewer/);
+    await act("Reviewer", "Approve 10.00 per share, and deal");
+    await onMap(/^Step 8 of 10: Investor/);
     await act("Investor", /^Collect/);
-    await page.getByRole("button", { name: "Monthly or annual statement" }).click();
-    const paper = page.locator(".paper");
-    await paper.locator(".proof").waitFor();
-    assert.match(await wordsIn(paper), /Money put in 500\.00/);
-    assert.equal(await paper.getByLabel("Whose").count(), 0); // an investor sees no other statement than their own
-    await paper.getByRole("button", { name: "Close" }).click();
-    await act("Manager", "Propose");
-    await act("Reviewer", "Countersign and pay");
-    assert.match(await wordsIn(page.locator("#payments")), /Paid, got/);
-    assert.match(await next(), /The investor hands some shares in/);
-    await onMap(/^Step 5 of 11: Investor/); // the next period
-    assert.match(await wordsIn(page.locator(".cycle")), /now period 2/i);
-    await bar.getByRole("button", { name: "Investor" }).click();
-    await page.locator("#account", { hasText: /Money put in ?500\.00.*Profit so far ?0\.00.*Subscription.*Settled/ }).waitFor({ timeout: MINUTE });
-    const record = page.locator(".record");
-    assert.match(await wordsIn(record), /Your record.*Reviewer Approved the NAV/);
-    assert.equal(await record.locator("li", { hasText: /payment|Closed|Proposed|Rejected/ }).count(), 0);
-    await bar.getByRole("button", { name: "Administrator" }).click();
-    assert.match(await wordsIn(record), /The record.*Reviewer Countersigned a payment/);
-    await page.locator("#books .register", { hasText: /Ada Example.*500\.00.*50.*100\.0%.*Total/ }).waitFor({ timeout: MINUTE });
-    assert.match(await wordsIn(page.locator("#books .nav-history")), /10\.00 first 500\.00 0\.00 50 500\.00/);
-    await bar.getByRole("button", { name: "Manager" }).click();
-    await page.locator("#holdings", { hasText: /Gold ?0\.0\d+ oz.*Total.*All trades and payments.*Buy gold.*Payment 1: paid.*100\.00/ }).waitFor({ timeout: MINUTE });
-    await page.locator("#performance", { hasText: /NAV per share.*Now.*Today ?This month ?This year.*Gold.*Profit or loss.*Share price/ }).waitFor({ timeout: MINUTE });
-    await page.getByRole("slider", { name: "NAV per share" }).press("Home");
-    assert.match(await wordsIn(page.locator("#performance figcaption")), /10\.00 dollars Period 1,/);
+    await onMap(/^Step 9 of 10: Manager/);
   });
 
-  await t.test("the manager is warned when the reviewer rejects a payment, and why", async () => {
-    await page.locator("#payments").getByRole("button", { name: "Propose" }).click();
+  await t.test("the investor has a portfolio, and papers to save as PDF files", async () => {
+    await page.locator(".portfolio", { hasText: /500\.00 dollars.*50 shares at 10\.00.*You put in ?500\.00/ }).waitFor({ timeout: MINUTE });
+    for (const [button, words, pages] of [
+      ["Fund Factsheet", /Fund Factsheet, .*NAV per share 10\.00 dollars Assets under management 500\.00 .*Past performance does not guarantee future results.*Main risks/, 2],
+      ["Monthly or annual statement", /Statement, .*Money put in 500\.00/, 1],
+      ["Tax information", /Tax information .*not tax advice.*Form 8949/, 2],
+    ]) {
+      await page.getByRole("button", { name: button }).click();
+      const paper = page.locator(".paper");
+      await paper.locator(".proof").waitFor();
+      assert.match(await wordsIn(paper), words);
+      assert.equal(await paper.getByLabel("Whose").count(), 0); // an investor sees no other statement than their own
+      const [file] = await Promise.all([page.waitForEvent("download"), paper.getByRole("button", { name: "Save as PDF" }).click()]);
+      const bytes = readFileSync(await file.path()).toString("latin1");
+      assert.match(bytes, /^%PDF-/);
+      const count = bytes.match(/\/Type\s*\/Page\b/g).length;
+      assert.ok(count <= pages, `${button}: ${count} pages`);
+      await paper.getByRole("button", { name: "Close" }).click();
+    }
+  });
+
+  /** Proposes to buy gold for 60 dollars, this many percent above the page's own suggestion. */
+  const buyGold = async (above) => {
+    const price = page.locator("#trade-price");
+    await page.waitForFunction(() => document.querySelector("#trade-price")?.value, null, { timeout: MINUTE });
+    await page.locator("#payments form input").first().fill("60");
+    if (above) await price.fill((Number(await price.inputValue()) * (1 + above / 100)).toFixed(2));
+    await page.locator("#payments form button[type=submit]").first().click();
     await settled();
+    return wordsIn(page.locator("#payments"));
+  };
+
+  await t.test("a trade near the live price needs only the manager", async () => {
+    await page.locator(".next button.go").click();
+    assert.match(await buyGold(0), /Transaction 1 is done.*The reviewer does not need to countersign this transaction/);
+    assert.match(await buyGold(0.7), /Transaction 2 is done/);
+    await bar.getByRole("button", { name: "Reviewer" }).click();
+    const notice = page.getByRole("alert").filter({ hasText: "This transaction had a deviation of" });
+    assert.match(await wordsIn(notice), /a deviation of 0\.\d\d% from the live price at the time of the transaction\. Transaction 2: Buy gold/);
+    await notice.getByRole("button", { name: "I have seen it" }).click();
+    assert.equal(await notice.count(), 0);
+  });
+
+  await t.test("a trade far from it waits for the reviewer, and both of them read why", async () => {
+    await bar.getByRole("button", { name: "Manager" }).click();
+    assert.match(await buyGold(1.5), /A reviewer needs to countersign the transaction/);
+    assert.match(await wordsIn(page.locator(".notice")), /A reviewer needs to countersign the transaction\. Transaction 3: Buy gold .*1\.\d\d% above the live price/);
+    await onMap(/^Step 10 of 10: Reviewer/);
     await act("Reviewer", "Reject as the reviewer");
     assert.match(await wordsIn(bar), /Manager ?1 rejected/);
     await bar.getByRole("button", { name: "Manager" }).click();
     const warning = page.getByRole("alert").filter({ hasText: "rejected" });
-    assert.match(await wordsIn(warning), /Payment 2: Buy gold for 100\.00 dollars\. Reason: “Too much in one asset”/);
+    assert.match(await wordsIn(warning), /Transaction 3: Buy gold for 60\.00 dollars.*Reason: “The price is too far from the market”/);
     await warning.getByRole("button", { name: "I have seen it" }).click();
     assert.equal(await warning.count(), 0);
+    await buyGold(1.5);
+    await act("Reviewer", "Countersign and trade");
+    assert.match(await wordsIn(page.locator("#payments")), /Done, 0\.0\d+ oz came in ?signed by the manager and the reviewer/);
+  });
+
+  await t.test("each person reads what they need about the fund", async () => {
+    assert.match(await next(), /The investor hands some shares in/);
+    await onMap(/^Step 4 of 10: Investor/); // the next period
+    assert.match(await wordsIn(page.locator(".cycle")), /now period 2/i);
+    await bar.getByRole("button", { name: "Investor" }).click();
+    const record = page.locator(".record");
+    assert.match(await wordsIn(record), /Your record.*Reviewer Approved the NAV/);
+    assert.equal(await record.locator("li", { hasText: /transaction|Closed|Proposed|Rejected/ }).count(), 0);
+    await bar.getByRole("button", { name: "Administrator" }).click();
+    assert.match(await wordsIn(record), /The record.*Reviewer Countersigned a transaction/);
+    await page.locator("#books .register", { hasText: /Ada Example.*500\.00.*50.*100\.0%.*Total/ }).waitFor({ timeout: MINUTE });
+    assert.match(await wordsIn(page.locator("#books .nav-history")), /10\.00 first 500\.00 0\.00 50 500\.00/);
+    await bar.getByRole("button", { name: "Manager" }).click();
+    await page.locator("#holdings", { hasText: /Gold ?0\.\d+ oz.*Total.*Buy gold/ }).waitFor({ timeout: MINUTE });
+    await page.locator("#performance", { hasText: /NAV per share.*Now.*Today ?This month ?This year.*Gold.*Profit or loss/ }).waitFor({ timeout: MINUTE });
+    await page.getByRole("slider", { name: "NAV per share" }).press("Home");
+    assert.match(await wordsIn(page.locator("#performance figcaption")), /10\.00 dollars Period 1,/);
   });
 
   await t.test("a reload stays on the same screen", async () => {

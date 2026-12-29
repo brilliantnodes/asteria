@@ -72,9 +72,8 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
     await officer.page.getByText("This is not a note from this page").waitFor();
     await officer.page.locator(".note-in textarea").fill(report);
     await officer.page.getByText("Recommendation: approve").waitFor();
-    await turnOf(investor);
-    await investor.press("Prove the name is on no sanctions list");
-    await officer.page.locator(".next", { hasText: "decides on the wallet" }).waitFor({ timeout: MINUTE });
+    // The investor's own browser sends the secret check, without another signature.
+    await officer.page.locator(".next", { hasText: "decides on the wallet" }).waitFor({ timeout: 2 * MINUTE });
     await officer.sign("decide", "officer");
     await turnOf(investor);
   });
@@ -89,10 +88,14 @@ test("a fund run by people on different devices", { timeout: 15 * MINUTE }, asyn
     await reviewer.sign("approve-nav", "reviewer"); // with the fingerprint
     await turnOf(investor);
     await investor.press(/^Collect/);
+    // A price far from the live one, so the manager's signature is not enough.
+    const price = host.page.locator("#trade-price");
+    await host.page.waitForFunction(() => document.querySelector("#trade-price")?.value, null, { timeout: MINUTE });
+    await price.fill((Number(await price.inputValue()) * 1.015).toFixed(2));
     await host.sign("propose-payment", "manager");
     await turnOf(reviewer);
     await reviewer.sign("pay-1", "reviewer");
-    await host.page.getByText("Earlier payments").waitFor({ timeout: MINUTE });
+    await host.page.getByText("Earlier transactions").waitFor({ timeout: MINUTE });
   });
 
   await t.test("the host closes the page and comes back to the same seats", async () => {

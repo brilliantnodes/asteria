@@ -2,12 +2,12 @@
 
 | Command | What it does |
 | --- | --- |
-| `npm run long-run` | takes a new fund with three investors through eight periods, in about an hour |
+| `npm run long-run` | takes a new fund with three investors through eight periods, in about 35 minutes |
 | `npm run listen -- <fund>` | makes a fund ask its price feeds, so that it notices one that stopped. In a real fund somebody would do this every day. Anybody can, without a key to the fund |
 | `npm run lists` | fetches the newest OFAC and UN lists |
 | `npm run keep-alive` | pays for the shared contracts to stay on the ledger for almost half a year more. Anybody can |
 | `npm run deploy` | puts new shared contracts on the test network and rewrites `app/deployment.json`. Needed only after Stellar resets the test network |
-| `npm run test:page` | clicks through the web page in Chrome, on the test network, lets four browsers run one fund together, replaces a lost device, invests from a new wallet and reads the statements, in about eight minutes. `CHROME_PATH` names another browser |
+| `npm run test:page` | clicks through the web page in Chrome, on the test network, lets four browsers run one fund together, replaces a lost device, invests from a new wallet and reads the papers, in about ten minutes. `CHROME_PATH` names another browser |
 
 ## What the checks look at
 
@@ -25,12 +25,12 @@ The web page asks the ledger the same question, and shows no contract that runs 
 
 Without an address it takes the demo fund. The web page makes the same comparisons and warns when something differs.
 
-`npm run check-file -- <file>` checks the history that an auditor gets. On a fund's page, **File for an auditor (Excel)** saves it as a
-workbook to read, and **a copy for a computer** saves the file for this command. From the file alone:
+`npm run check-file -- <file>` checks the history that an auditor gets. On a fund's page, **File for an auditor** saves a year or any
+other days as an Excel workbook to read, and **a copy for a computer** saves the whole history for this command. From the file alone:
 
 - whether the steps give the seal in the file
-- whether every price follows from what the fund held, less the fee it owed
-- whether the orders and prices, played again from the first step, end at the fund's shares and net assets
+- whether every NAV follows from what the fund held at the prices of the close, less the fee it owed
+- whether the orders and NAVs, played again from the first step, end at the fund's shares and net assets
 
 Then it reads the fund again and compares. With `--offline` it stops before that, and cannot say whether the file is genuine. One such file is in
 [`app/test/files`](../app/test/files/eight-periods.json).

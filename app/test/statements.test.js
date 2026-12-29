@@ -19,7 +19,7 @@ function overYears() {
   const start = Date.UTC(2024, 10, 10) / 1000;
   const then = (at) => BigInt(start + Math.floor(((Number(at) - first) * 450 * DAY) / (last - first)));
   ledger.steps.forEach((step) => { step.at = then(step.at); });
-  ledger.navs.forEach((nav) => { nav.approved_at = then(nav.approved_at); });
+  ledger.navs.forEach((nav) => { for (const when of ["closed_at", "proposed_at", "approved_at"]) nav[when] = then(nav[when]); });
   return { ledger, now: start + 455 * DAY };
 }
 
@@ -71,10 +71,10 @@ test("the investors' statements add up to the fund's", () => {
     const whole = statementOf(accounts.get(FUND), span);
     const parts = investors.map((account) => statementOf(account, span));
     assert.equal(sum(parts.map(({ paidIn }) => paidIn)), whole.paidIn);
-    // Each holding is rounded down to a ten-millionth of a dollar.
+    // The price of a share is rounded to a ten-millionth of a dollar, so a holding is out by that for each share.
     for (const total of [whole.closing.value - sum(parts.map(({ closing }) => closing.value)),
       whole.paidOut - sum(parts.map(({ paidOut }) => paidOut))]) {
-      assert.ok(total >= -100n && total <= 100n, `${span.id}: ${total}`);
+      assert.ok(total >= -1_000n && total <= 1_000n, `${span.id}: ${total}`);
     }
   }
 });

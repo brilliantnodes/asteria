@@ -55,38 +55,51 @@ reviewers of the code found. The five that matter most are also in the [README](
 
 - Leaving in kind takes the waiting time in the terms: two minutes in the practice funds, months in a real one.
 - An investor who takes a slice in kind receives gold and euro tokens, not only dollars.
-- One price pays out at most 10% of the fund, but always at least ten dollars if the cash is there, so a very small fund can pay out more than a tenth.
-- An investor whose order nobody prices can take it back after seven days. By then they may have seen the price that
+- One NAV pays out at most 10% of the fund, but always at least ten dollars if the cash is there, so a very small fund can pay out more than a tenth.
+- An investor whose order nobody deals can take it back after seven days. By then they may have seen the NAV that
   is waiting for approval.
 - When a redemption is overdue the fund may not invest before it is paid. That rule looks at the oldest period only. If its
-  investor leaves in kind, the rule pauses until the next price, even if others are overdue too.
+  investor leaves in kind, the rule pauses until the next NAV, even if others are overdue too.
 - When everybody has left, a fund can still owe a fee for the time before. The next investor's money pays part of it.
-- The practice funds may close a period at once, so that nobody has to wait. A real fund sets a minimum, because
-  rushing through periods would get around the gate.
+- A real fund sets how long a period has to stay open, because rushing through periods would get around the gate.
 
-## Prices
+## NAV and prices
 
 - It counts one dollar token as one US dollar.
-- Gold and euro are test tokens from our own desk, which sells them at Reflector's live price.
+- Gold and euro are test tokens from our own desk, which sells them at Reflector's live price plus 0.05%, and buys them back at 0.05% less.
+- The NAV uses the prices of the moment in which the period closes. So whoever closes it picks that moment. The administrator
+  should always do it at the same time, for example at 23:59 UTC on the last working day of the month. The contract does not know working days. In a real
+  fund the terms should let nobody close early. The practice funds may close at once, so that nobody has to wait.
+- "The moment of the close" means the newest price that the feed has then. The contract takes one that is up to 15 minutes old.
+- The administrator and the reviewer have three days to sign. Until then they can see where the market goes, and could
+  decide not to sign. They cannot change a price. After three days the period has to be closed again at new prices.
+- The administrator can close a period again when a price was wrong or missing, or after the reviewer has rejected the NAV. Two people who agree
+  could use that to wait for a better price. Each time is in the public record, but nothing forbids it.
+- Money and trades between the close and the signature do not change the closed NAV. Somebody who leaves in kind in that time gets
+  their slice of what the fund owns at that moment.
 - Gold has only one feed on the test network. From 23 to 25 December 2026 that feed repeated one gold price, each
   time as if it were new. This is why the fund looks at movement too: a price that has stood still for a day no longer counts.
 - The fund counts that day from the moment it first hears the price. If nobody makes it listen between two
-  prices, a feed that stopped weeks ago looks alive once. `npm run listen -- <fund>` makes a fund ask.
+  closes, a feed that stopped weeks ago looks alive once. `npm run listen -- <fund>` makes a fund ask.
 - While one of the euro's two feeds is silent, the other one can move the price by up to 10% with each NAV, and the
   officer does not have to sign. This holds only while the fund owns euro, because a NAV remembers no price for
   an asset that the fund does not hold. For the very first trade one feed is enough.
 - If the market moves by more than 10% while a feed is silent, the fund accepts no honest price until the feed returns.
   Otherwise three people could walk the price anywhere. Investors can still take back an order that was not
-  priced, or leave in kind. The 10% counts from the last live price that both feeds agreed on or that a NAV
-  used. A trade sets it too, but not while one of two feeds is silent. Gold has one feed, so a jump of more
-  than 10% counts only once a NAV or a trade used it.
+  dealt, or leave in kind.
 - One wrong gold price can have the same effect. If the feed once reports a price between 9.1% and 10% too low while
-  the fund listens, the fund remembers it. Should the feed then fall silent before the next NAV or
-  trade, honest prices are refused until it returns.
+  the fund listens, the fund remembers it. Should the feed then fall silent, honest prices are refused until it returns.
 - A feed that fails does not stop the fund, but one that uses up all the computing a transaction may do
-  stops every NAV and trade until it is repaired. Leaving in kind still works, because it asks no feed.
-- The limit on trading costs compares each trade with the feeds. A manager and a reviewer who can also push the only
-  feed that is left could buy high and sell low without reaching it.
+  stops every close and trade until it is repaired. Leaving in kind still works, because it asks no feed.
+
+## Trades
+
+- Within 1% of the live price the manager needs nobody. A manager who works together with the desk could lose the fund a little on each
+  trade. All bills and trading losses together may not pass 1% of the fund in one period. Then every further one is refused, even with two signatures.
+- If the live price has jumped since the fund last looked, a trade needs the reviewer too, even close to that price.
+- The limit on trading costs compares each trade with the feeds. A manager who can also push the only feed that is left, or
+  trades while a feed is slow, could buy high and sell low without reaching it.
+- The notice above 0.5% is made by the web page. The deviation itself is on the ledger with every trade.
 
 ## The record of refused calls
 
@@ -100,13 +113,13 @@ reviewers of the code found. The five that matter most are also in the [README](
 
 ## Statements and the auditor's file
 
-- A statement counts what went through the fund: orders, prices, fees and expenses. Shares that one approved wallet
+- A statement counts what went through the fund: orders, NAVs, fees and expenses. Shares that one approved wallet
   sends to another directly are not in it. The statement warns when the wallet holds more or fewer shares today than
   its orders explain, and there is none for a wallet that handed in shares it got that way. If the same number came
   and went, nothing shows.
-- A redemption counts from the price that paid it, not from the day the investor collects the money. Months and years
+- A redemption counts from the NAV that paid it, not from the day the investor collects the money. Months and years
   are in UTC.
-- Values between two prices use the last price. An investor's part of the fee and the expenses is worked out from the
+- Values between two NAVs use the last one. An investor's part of the fee and the expenses is worked out from the
   shares held when they were charged.
 - On the page an investor finds only their own statement, and the fund's people can choose whose. That is tidiness, not
   secrecy: the ledger is public, so anybody who knows the fund can work out any wallet's statement. It shows the wallet,
@@ -116,13 +129,22 @@ reviewers of the code found. The five that matter most are also in the [README](
   the comparison with the ledger shows that a file is genuine, and `--offline` leaves that out.
 - The auditor's workbook is for reading, and anybody can edit a workbook. The check works on the computer's copy. Links to
   transactions are only in it as far as Stellar's nodes still know them, about seven days. The steps themselves stay.
-- Once the fund has gone on, the ledger has only its newer totals. The check then compares every step, price, order
-  and finished payment of the file, and says what it could not compare.
+- Once the fund has gone on, the ledger has only its newer totals. The check then compares every step, NAV, order
+  and finished transaction of the file, and says what it could not compare.
 - Anybody may ask to be screened, and the fund's history names them only once they are answered. The page finds such a
   wallet through the share it accepted, or for a week through the fund's announcements. An account that is a contract
   and has waited longer than that is not found. Then the history looks incomplete and there are no statements until
   the agent or the officer answers.
-- They are not tax documents, and no accountant has looked at their form.
+- **The tax paper is information, not tax advice**, and no accountant has looked at it. It uses "first in, first out", which the IRS takes when nobody
+  names the shares they sold ([IRS](https://www.irs.gov/faqs/capital-gains-losses-and-sale-of-home/stocks-options-splits-traders/stocks-options-splits-traders-1)). It does not know
+  the investor's country, status or other holdings. Depending on how a real fund is set up, a US investor may need other forms, which only the fund's
+  own tax adviser can prepare: Form 8621 for a foreign investment company, or a Schedule K-1 from a partnership.
+- Days on it are days in UTC, and all amounts are in test dollars.
+- **The factsheet follows the content standards of FINRA Rule 2210 and SEC Rule 482 as we read them.** No lawyer, FINRA or the SEC has
+  looked at it. FINRA's rules bind brokers in the United States, and this fund has none.
+- "Save as PDF" draws the paper again in the browser. It has been tested in Chrome only.
+- The dates of an auditor's file cut its tables, not its proof: the sums at the start and the end of the period are worked out from the
+  whole history. The fiscal year is the calendar year.
 
 ## Accounts and wallets
 

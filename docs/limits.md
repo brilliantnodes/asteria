@@ -20,7 +20,7 @@ reviewers of the code found. The five that matter most are also in the [README](
 - Whoever sees the link to a shared table can take a free seat. The link gives away no key, and everybody sees who sits where
   before the fund opens. The person who opens it keeps the seats that nobody took, and runs the screening agent. Their browser and
   the others' keep these keys until its data is cleared, so do not use a shared computer.
-- A shared fund has been tested with four browsers on one computer, one of them with a stand-in for a fingerprint reader. Real phones have not been tried yet.
+- A shared fund has been tested with four browsers on one computer, one of them with a stand-in for a fingerprint reader. It has not been tried with a real device for each person yet.
 - In a shared fund the investor's name and the agent's private file go from person to person as a note to copy. How they send it is up to them.
 
 ## Screening and names
@@ -156,5 +156,5 @@ reviewers of the code found. The five that matter most are also in the [README](
 - The web page remembers a passkey account in the browser that opened it. The contract would accept a second device anywhere, but the page has no way yet to
   open the account in another browser.
 - On some Windows PCs the browser offers only a phone or a security key, because Windows there cannot make the kind of key that Stellar checks.
-- The wallet button is written for Varial (formerly Freighter), and a real one has connected, asked to be screened, invested and collected its shares. Leaving has only been tested with a stand-in. A real fingerprint reader and Circle's
-  test USDC have not been tried either.
+- The wallet button is written for Varial (formerly Freighter), and a real one has connected, asked to be screened, invested and collected its shares. Leaving has only been tested with a stand-in.
+- An investor account has been opened and used with a real fingerprint. Circle's test USDC has only been tried with a stand-in.

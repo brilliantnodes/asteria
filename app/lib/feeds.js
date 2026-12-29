@@ -41,8 +41,18 @@ export async function pricesThatCount(terms, book) {
 
 const ONE_DOLLAR = 10n ** 14n; // in the feed's fourteen decimals
 
-/** What an administrator starts from: the live prices, or the last ones that the fund remembers. */
-export const toPropose = (found, book) => found.map(({ price }, i) => price ?? (book.seen[i].trusted || ONE_DOLLAR));
+/**
+ * The prices of the moment a period closed, which its NAV has to use. Where no feed counted then,
+ * it is the last price that the fund remembers.
+ */
+export const closingPrices = ({ prices }) => prices.map(({ price, trusted }) => price || trusted || ONE_DOLLAR);
+
+/**
+ * Whether the fund makes a trade at once, without the reviewer. The manager's price has to be near
+ * the live one, and the live one near the last that the fund remembers.
+ */
+export const isOrdinary = (terms, seen, price, live) => near(price, live, terms.tolerance_bps)
+  && seen.trusted > 0n && near(live, seen.trusted, terms.silent_move_bps);
 
 /** The price that counts for every asset. Says so if one is missing. */
 export async function livePrices(terms, book) {

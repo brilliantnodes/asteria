@@ -1,6 +1,6 @@
-// Every trade and payment since the fund opened, for its manager.
+// Every transaction since the fund opened, for its manager.
 import { tradesOf } from "../../lib/books.js";
-import { dollars, units, utcDay } from "../format.js";
+import { awayFrom, dollars, units, utcDay } from "../format.js";
 import { STATUS } from "./payments.jsx";
 import { NotRead, useHistory } from "./use-books.jsx";
 
@@ -16,7 +16,7 @@ export function Trades({ desk, view }) {
   const { found: trades, failed } = useHistory(desk, view, tradesOf);
   return (
     <>
-      <h3>All trades and payments</h3>
+      <h3>All transactions</h3>
       <NotRead found={trades} failed={failed} />
       {trades?.length === 0 && <p>None yet.</p>}
       {trades?.length > 0 && <List trades={trades} assets={view.assets} />}
@@ -26,14 +26,14 @@ export function Trades({ desk, view }) {
 
 const List = ({ trades, assets }) => (
   <>
-    <div class="scrolls" tabIndex={0} role="region" aria-label="All trades and payments">
+    <div class="scrolls" tabIndex={0} role="region" aria-label="All transactions">
       <table class="trades">
-        <thead><tr><th>Trade</th><th class="n">Amount</th><th class="n">Price</th><th class="n">Dollars</th></tr></thead>
+        <thead><tr><th>Transaction</th><th class="n">Amount</th><th class="n">Price</th><th class="n">Dollars</th></tr></thead>
         <tbody>
-          {trades.toReversed().map(({ number, tag, asset, status, at, units: many, price, money }) => (
+          {trades.toReversed().map(({ number, tag, asset, status, at, units: many, price, money, off }) => (
             <tr key={`${tag}-${number}-${asset}`}>
               <td>{WORDS[tag](assets[asset])}<br />
-                <span class="small">{utcDay(at)}<br />{tag === "InKind" ? `Order ${number}` : `Payment ${number}: ${STATUS[status].toLowerCase()}`}</span></td>
+                <span class="small">{utcDay(at)}<br />{tag === "InKind" ? `Order ${number}` : `Number ${number}: ${STATUS[status].toLowerCase()}`}{off !== undefined && off !== null && <><br />{awayFrom(off)}</>}</span></td>
               <td class="n">{many === null ? "–" : `${units(many)} ${assets[asset].unit}`}</td>
               <td class="n">{price === null ? "–" : dollars(price)}</td>
               <td class="n">{money === null ? "–" : dollars(money)}</td>
@@ -42,6 +42,7 @@ const List = ({ trades, assets }) => (
         </tbody>
       </table>
     </div>
-    <p class="small">Newest first. The price is what the fund really paid or got for one unit, with the dealer's margin.</p>
+    <p class="small">Newest first. The price is what the fund really paid or got for one unit, with the dealer's margin. The deviation is that of the manager's price
+      from the live price at that time.</p>
   </>
 );

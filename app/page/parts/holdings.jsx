@@ -37,9 +37,9 @@ export function Holdings({ desk, view }) {
       {!prices && <p class="small">Reading the live prices from Reflector…</p>}
       {prices?.includes(null) && <p class="small">Where no price stands, Reflector has none at the moment that counts.</p>}
       <p class="small">The manager may buy an asset up to {terms.max_holding_bps / 100}% of the fund. The total is at live prices, before
-        fees still to be charged. The share price changes only when a period is priced.</p>
+        fees still to be charged. The NAV per share changes only when a period gets its NAV.</p>
       {(book.waiting > 0n || book.owed > 0n) && (
-        <p class="small">Not counted here: {dollars(book.waiting)} dollars that wait for a price and {dollars(book.owed)} set aside for
+        <p class="small">Not counted here: {dollars(book.waiting)} dollars that wait for a NAV and {dollars(book.owed)} set aside for
           investors to collect. The manager can touch neither.</p>
       )}
       <Trades desk={desk} view={view} />

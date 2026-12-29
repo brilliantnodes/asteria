@@ -25,8 +25,8 @@ export function beginnings(now) {
 
 /** The last approved price before a moment, as a start. Null if the fund had none, so it began with nothing. */
 export function lastPriceBefore({ navs }, moment) {
-  const nav = navs.findLast(({ approved_at: at }) => Number(at) < moment);
-  return nav ? { at: Number(nav.approved_at), prices: nav.lines.map(priceIn), sharePrice: nav.share_price } : null;
+  const nav = navs.findLast(({ closed_at: at }) => Number(at) < moment);
+  return nav ? { at: Number(nav.closed_at), prices: nav.lines.map(priceIn), sharePrice: nav.share_price } : null;
 }
 const priceIn = ({ price, feed_price: live }) => price || live;
 
@@ -34,7 +34,7 @@ const priceIn = ({ price, feed_price: live }) => price || live;
 function feesUntil({ navs, book, terms }, gross, now) {
   const running = (gross > book.fees_due ? gross - book.fees_due : 0n) * BigInt(terms.fee_bps)
     * BigInt(Math.max(0, now - Number(book.fees_until))) / BigInt(10_000 * YEAR);
-  const marks = [...navs.map(({ proposed_at: at, fee }) => ({ at: Number(at), fee })), { at: now, fee: running }];
+  const marks = [...navs.map(({ closed_at: at, fee }) => ({ at: Number(at), fee })), { at: now, fee: running }];
   const earned = (moment) => sum(marks.map(({ at, fee }, i) => {
     const from = marks[i - 1]?.at ?? at;
     if (moment >= at) return fee;

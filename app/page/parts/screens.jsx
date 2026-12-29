@@ -8,12 +8,12 @@ export const EVERYBODY = "everybody";
 
 const ORDER = ["investor", "agent", "officer", "administrator", "reviewer", "manager"];
 const ABOUT = {
-  investor: "Asks to be screened, puts money in and takes it out. Has no say in prices or payments.",
+  investor: "Asks to be screened, puts money in and takes it out. Has no say in prices or trades.",
   agent: "A program, not a person. Compares a name with the sanctions lists and recommends. Cannot approve anybody.",
   officer: "Decides who may hold shares, and can freeze a wallet. Never handles the money.",
-  administrator: "Closes each period and proposes its price. Cannot approve that price.",
-  reviewer: "A person with the second key, who approves or rejects every price and every payment. Cannot propose either.",
-  manager: "Proposes what the fund buys, sells and pays. Cannot move any money alone.",
+  administrator: "Closes each period and proposes its NAV. Cannot approve that NAV.",
+  reviewer: "A person with the second key, who approves or rejects every NAV, every bill and every trade away from the live price. Cannot propose any.",
+  manager: "Buys and sells for the fund. Near the live price alone, and otherwise only with the reviewer. Cannot pay anybody alone.",
   [EVERYBODY]: "The whole fund on one page. On most lines you can also let the wrong person sign, and see the fund refuse.",
 };
 
@@ -40,7 +40,7 @@ export function useScreen({ address, house, people, applicant }) {
 export const isFor = ({ screen }, ...roles) => screen === EVERYBODY || roles.includes(screen);
 
 export function ScreenBar({ desk, turn }) {
-  const { screen, screens, open } = desk;
+  const { screen, screens, open, notices: { rejected, off } } = desk;
   return (
     <nav class="screens" id="screens" aria-label="Whose screen you see">
       <p class="screens-title">{desk.house.shared ? "Your screens" : "You play every person here. Whose screen do you want to see?"}</p>
@@ -49,7 +49,8 @@ export function ScreenBar({ desk, turn }) {
           <button key={name} type="button" data-seat={name} aria-pressed={name === screen} onClick={() => open(name)}>
             {name === EVERYBODY ? "Everybody" : roleName(name)}
             {name === turn && <span class="turn">next</span>}
-            {name === "manager" && desk.rejected.length > 0 && <span class="turn is-bad">{desk.rejected.length} rejected</span>}
+            {name === "manager" && rejected.length > 0 && <span class="turn is-bad">{rejected.length} rejected</span>}
+            {name === "reviewer" && off.length > 0 && <span class="turn">{off.length} to look at</span>}
           </button>
         ))}
       </p>

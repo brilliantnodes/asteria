@@ -85,7 +85,7 @@ async function reasonOf(fund, { at, who, hash, call, result }) {
   if (call.token) {
     const { value: [operation] } = xdr.TransactionResult.fromXDR(result, "base64").result;
     const name = operation?.tr?.paymentResult?.type;
-    return name ? { at, who, hash, why: `Stellar itself stopped this payment of a share: ${name}.` } : null;
+    return name ? { at, who, hash, why: `Stellar itself stopped this transfer of a share: ${name}.` } : null;
   }
   const { status, diagnosticEventsXdr: events = [] } = await ask(() => node.getTransaction(hash));
   if (status === "NOT_FOUND" || events.length === 0) {

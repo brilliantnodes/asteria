@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { missingBuilds, readBuilds } from "./lib/builds.js";
 import { callAsset, LiveContract, uploadCode } from "./lib/contract.js";
+import { DESK_MARGIN_BPS } from "./lib/house.js";
 import {
   act, Asset, byAddress, fundWithTestXlm, hex, idOf, latestLedger, NETWORK, Operation, personWithKey,
 } from "./lib/network.js";
@@ -15,7 +16,6 @@ const REFLECTOR = "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W";
 // Reflector's other feed follows crypto exchanges. It knows the euro as Circle's EURC.
 const REFLECTOR_EXCHANGES = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const CIRCLE = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
-const SPREAD_BPS = 10;
 
 const missing = missingBuilds();
 if (missing.length > 0) throw new Error(`Build the contracts first (see the README). Missing: ${missing.join(", ")}.`);
@@ -44,7 +44,7 @@ const desk = await LiveContract.create(builder, hashes.desk, {
   feed: REFLECTOR,
   dollars: [idOf(dollar), idOf(usdc)],
   assets: byAddress([[idOf(gold), "XAU"], [idOf(euro), "EUR"]]),
-  spread_bps: SPREAD_BPS,
+  margin_bps: DESK_MARGIN_BPS,
 });
 for (const asset of [dollar, gold, euro]) await callAsset(mint, idOf(asset), "set_admin", desk.address);
 await act(mint, Operation.setOptions({ masterWeight: 0 }));

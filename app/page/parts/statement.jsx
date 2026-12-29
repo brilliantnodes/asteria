@@ -1,13 +1,14 @@
 // A statement for a month, a year or a dealing period, worked out from the ledger when it is
 // opened. Its code opens the same statement again, so whoever holds the paper can check it.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import {
-  FUND, movedOutside, play, readAsked, spanAsked, statementOf,
+  FUND, movedOutside, readAsked, spanAsked, statementOf, unsignedIn,
 } from "../../lib/statements.js";
 import { aYear, change, cost, dollars, sharePrice, short, units, utcDay, utcMoment } from "../format.js";
 import { Code, isLocal } from "./code.jsx";
 import { sliceOf } from "./dealing.jsx";
 import { Paper } from "./papers.jsx";
+import { useReading } from "./use-reading.jsx";
 
 /** `asked` is the end of a statement's link: whose statement, and perhaps which one and up to when. */
 export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
@@ -17,21 +18,7 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
     const named = readAsked(asked);
     return own && named?.who !== own ? { who: own } : named;
   });
-  const [books, setBooks] = useState(null);
-  const [problem, setProblem] = useState(null);
-
-  // A new step changes the figures, so they are read again.
-  useEffect(() => {
-    let latest = true;
-    desk.readLedger().then((ledger) => {
-      const readAt = Math.max(Math.floor(Date.now() / 1000), Number(ledger.steps.at(-1).at));
-      return { ledger, accounts: play(ledger), readAt };
-    }).then(
-      (found) => { if (latest) { setBooks(found); setProblem(null); } },
-      (error) => { if (latest) setProblem(error.message); },
-    );
-    return () => { latest = false; };
-  }, [view.book.steps, view.sealMatches]);
+  const { books, problem } = useReading(desk, view);
   const found = useMemo(() => wanted && books && spanAsked(books.ledger, wanted, books.readAt), [wanted, books]);
 
   if (wanted && !books) {
@@ -49,12 +36,21 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
   const { who } = wanted;
   const { spans, end, chosen, span } = found;
   const holder = accounts.get(who);
+  const unsigned = unsignedIn(ledger, span);
   // Another choice is worked out from the same reading, up to the moment of that reading.
   const choose = (change) => setWanted({ who, id: chosen.id, ...change });
   const link = `${location.href.split("#")[0]}#/fund/${fund.address}/statement/${who}/${chosen.id}${chosen.unfinished ? `@${end}` : ""}`;
 
   return (
-    <Paper title={`Statement, ${inTitle(chosen.name)}`} fund={fund} close={close}>
+    <Paper title={`Statement, ${inTitle(chosen.name)}`} fund={fund} close={close} proof={(
+      <>
+        <Code text={link} label="This statement as a code to scan" />
+        <p class="small">Nobody typed these figures. This page worked them out from the {ledger.steps.length} steps on
+          Stellar's ledger, and they agree with the contract's own totals. <a href={link}>Open this statement</a> or
+          scan the code to work it out again. {isLocal() && "The page runs on your own computer now, so the code works only there. "}Days
+          and months are in UTC.</p>
+      </>
+    )}>
       <div class="statement-choice no-print">
         {!own && <label class="field">Whose
           <select value={who} onChange={(e) => choose({ who: e.currentTarget.value })}>
@@ -75,17 +71,12 @@ export function StatementPaper({ asked, desk, view, fund, nameOf, close }) {
       {problem && <p class="problem" role="alert">The fund could not be read again, so this is what it said at {utcMoment(books.readAt)}. {problem}</p>}
       <p>{who === FUND ? "The whole fund, all investors together" : `Investor ${short(who)}`}<br />
         {chosen.unfinished ? `${utcDay(span.from)} up to ${utcMoment(end)}` : dates(chosen)}</p>
+      {unsigned && <p class="problem">The fund closed a period on {utcMoment(unsigned)}, and nobody has signed its NAV yet. Until then
+        the figures after that moment can still change.</p>}
       {view.doubts.length > 0 && <p class="problem"><b>Look twice.</b> Whoever opened this fund chose other terms. {view.doubts.join(" ")}</p>}
       {holder
         ? <Figures holder={holder} span={span} ledger={ledger} who={who} deployment={desk.deployment} />
         : <p>This wallet has placed no order in this fund, so it has no statement yet.</p>}
-      <div class="proof">
-        <Code text={link} label="This statement as a code to scan" />
-        <p class="small">Nobody typed these figures. This page worked them out from the {ledger.steps.length} steps on
-          Stellar's ledger, and they agree with the contract's own totals. <a href={link}>Open this statement</a> or
-          scan the code to work it out again. {isLocal() && "The page runs on your own computer now, so the code works only there. "}Days
-          and months are in UTC.</p>
-      </div>
     </Paper>
   );
 }
@@ -120,12 +111,12 @@ function Figures({ holder, span, ledger, who, deployment }) {
         <div><dt>{whole ? "Net assets at the start" : "Value at the start"}</dt><dd>{dollars(it.opening.value)}</dd></div>
         <div><dt>Money put in</dt><dd>{dollars(it.paidIn)}</dd></div>
         <div><dt>Money taken out</dt><dd>{dollars(-it.paidOut)}</dd></div>
-        <div><dt>Gain or loss after costs, up to the last price</dt><dd>{dollars(it.gain)}</dd></div>
+        <div><dt>Gain or loss after costs, up to the last NAV</dt><dd>{dollars(it.gain)}</dd></div>
         <div class="total"><dt>{whole ? "Net assets at the end" : "Value at the end"}</dt><dd>{dollars(it.closing.value)} dollars</dd></div>
       </dl>
       <dl>
-        <div><dt>Shares, start and end</dt><dd>{units(it.opening.shares)} → {units(it.closing.shares)}</dd></div>
-        {it.change !== null && <div><dt>Price of a share, start and end</dt><dd>{sharePrice(it.firstPrice)} → {sharePrice(it.lastPrice)} ({change(it.change)})</dd></div>}
+        <div><dt>Shares, start and end</dt><dd>{units(it.opening.shares)} to {units(it.closing.shares)}</dd></div>
+        {it.change !== null && <div><dt>NAV per share, start and end</dt><dd>{sharePrice(it.firstPrice)} to {sharePrice(it.lastPrice)} ({change(it.change)})</dd></div>}
         <div><dt>{whole ? "Management fee" : "Part of the management fee"}, {aYear(ledger.terms.fee_bps)}</dt><dd>{cost(it.fees)}</dd></div>
         <div><dt>{whole ? "Expenses" : "Part of the expenses"}</dt><dd>{cost(it.expenses)}</dd></div>
       </dl>
@@ -133,7 +124,7 @@ function Figures({ holder, span, ledger, who, deployment }) {
       {it.lines.length > 0 && (
         <table>
           <caption>What happened</caption>
-          <thead><tr><th>Date</th><th>Order</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Dollars</th></tr></thead>
+          <thead><tr><th>Date</th><th>Order</th><th class="n">Shares</th><th class="n">NAV per share</th><th class="n">Dollars</th></tr></thead>
           <tbody>
             {it.lines.map((line) => (
               <tr key={`${line.at} ${line.what} ${line.number}`}>
@@ -146,8 +137,8 @@ function Figures({ holder, span, ledger, who, deployment }) {
           </tbody>
         </table>
       )}
-      {it.lines.some(({ what }) => what === "in_kind") && <p class="small">What was taken in kind is counted at the last price of a share.</p>}
-      {it.waiting > 0n && <p class="small">Another {dollars(it.waiting)} dollars waited for the next price at the end. They were not in the fund yet.</p>}
+      {it.lines.some(({ what }) => what === "in_kind") && <p class="small">What was taken in kind is counted at the last NAV per share.</p>}
+      {it.waiting > 0n && <p class="small">Another {dollars(it.waiting)} dollars waited for the next NAV at the end. They were not in the fund yet.</p>}
     </>
   );
 }

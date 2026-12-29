@@ -19,7 +19,7 @@ function dealt(note, lines) {
 export function booksOf(ledger) {
   const accounts = play(ledger);
   const fund = accounts.get(FUND);
-  const ends = ledger.navs.map(({ approved_at: at }) => Number(at));
+  const ends = ledger.navs.map(({ closed_at: at }) => Number(at));
 
   // Each line stands after the period's orders. An exit in kind counts in the period it happened in.
   const periods = ledger.navs.map((nav, i) => {
@@ -47,17 +47,23 @@ export function booksOf(ledger) {
 
 const PROPOSED = 0;
 
+/** How far a price is from the live one, in hundredths of a percent. Minus means below it. */
+export const deviation = (price, live) => (live > 0n ? Number(((price - live) * 1_000_000n) / live) / 100 : null);
+
 /**
  * Everything that changed what the fund owns, apart from investors' dollars, oldest first: trades, fees,
  * bills, and assets that left with an investor who took a slice in kind.
  */
 export function tradesOf(ledger) {
-  const signed = ledger.payments.map(({ purpose: { tag, values = [] }, amount, received, status, proposed_at, finished_at }, i) => {
+  const signed = ledger.payments.map((payment, i) => {
+    const { purpose: { tag, values = [] }, amount, received, status, proposed_at, finished_at, live_price: live } = payment;
+    const isTrade = tag === "Buy" || tag === "Sell";
     const paid = received > 0n;
     const [units, money] = tag === "Buy" ? [paid ? received : null, amount]
       : tag === "Sell" ? [amount, paid ? received : null] : [null, amount];
     return {
-      number: i + 1, tag, status, units, money, asset: tag === "Buy" || tag === "Sell" ? values[0] : null,
+      number: i + 1, tag, status, units, money, asset: isTrade ? values[0] : null,
+      asked: isTrade ? values[1] : null, live: isTrade ? live : null, off: isTrade ? deviation(values[1], live) : null,
       at: Number(status === PROPOSED ? proposed_at : finished_at),
       price: paid ? (money * UNIT) / units : null,
     };

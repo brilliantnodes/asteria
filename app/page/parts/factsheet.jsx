@@ -2,8 +2,10 @@ import { flawsOf, offersLeft } from "../../lib/inspect.js";
 import { contractPage } from "../../lib/network.js";
 import { dollars, roleName, sharePrice, short, units, when } from "../format.js";
 import { Engraving } from "./masthead.jsx";
+import { Rules } from "./rules.jsx";
 import { OnLedger } from "./signature.jsx";
 
+/** The fund at a glance. The factsheet for a month is a paper of its own. */
 export function Factsheet({ desk, view }) {
   const { counted } = desk;
   const { sheet, book, reserves, navs, terms } = view;
@@ -20,9 +22,9 @@ export function Factsheet({ desk, view }) {
     <section class="factsheet" aria-labelledby="factsheet-title">
       <div class="certificate">
         <Engraving />
-        <h2 id="factsheet-title">Factsheet</h2>
+        <h2 id="factsheet-title">The fund today</h2>
         <p class="price"><span>{sharePrice(sheet.share_price)}</span> dollars a share</p>
-        <p class="small">{latest?.approved_at ? `Period ${latest.period}, approved ${when(latest.approved_at)}` : "The first price, set in the terms"}</p>
+        <p class="small">{latest?.approved_at ? `The NAV of period ${latest.period}, closed ${when(latest.closed_at)}` : "The first price, set in the terms"}</p>
       </div>
       <dl>
         <div><dt>Net assets</dt><dd>{dollars(book.net_assets)}</dd></div>
@@ -52,20 +54,12 @@ export function Factsheet({ desk, view }) {
         </div>
       )}
       {(book.waiting > 0n || book.owed > 0n) && (
-        <p class="small">Of the dollars, {dollars(book.waiting)} wait for a price and {dollars(book.owed)} are
+        <p class="small">Of the dollars, {dollars(book.waiting)} wait for a NAV and {dollars(book.owed)} are
           set aside for investors to collect. The manager can touch neither.</p>
       )}
 
       <h3>Rules in the terms</h3>
-      <ul class="rules">
-        <li>Prices within {terms.tolerance_bps / 100}% of Reflector. Where there is a second feed, both have to agree</li>
-        <li>A price that has not moved for {span(terms.price_max_still)} counts as silent. Then the officer signs too, and prices stay within {terms.silent_move_bps / 100}% of the last ones</li>
-        <li>One NAV pays out {terms.gate_bps / 100}% of the fund at most. After {terms.gate_max_wait} periods of waiting, only the cash in the fund sets the limit</li>
-        <li>Shares that have waited {span(terms.exit_after)} can be taken in kind, with the investor's signature alone</li>
-        {terms.name_check && <li>An investor's name stays private. A proof shows that it is on none of the {terms.required_lists.length} lists</li>}
-        <li>No asset above {terms.max_holding_bps / 100}% of the fund when it is bought</li>
-        <li>Expenses and trading losses together under {terms.cost_cap_bps / 100}% a period</li>
-      </ul>
+      <Rules terms={terms} />
     </section>
   );
 }
@@ -90,12 +84,6 @@ function CountedShares({ counted, inBooks }) {
   );
 }
 
-const span = (seconds) => {
-  const [size, word] = seconds >= 86_400n ? [86_400n, "day"] : [60n, "minute"];
-  const count = Number(seconds / size);
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-};
-
 function PriceLine({ navs }) {
   const prices = navs.map((nav) => Number(nav.share_price));
   const [low, high] = [Math.min(...prices), Math.max(...prices)];
@@ -107,16 +95,16 @@ function PriceLine({ navs }) {
   const last = points.at(-1);
   return (
     <figure class="price-line">
-      <svg viewBox="0 0 280 62" role="img" aria-label={`Share price over ${prices.length} periods, from ${sharePrice(prices[0])} to ${sharePrice(prices.at(-1))}`}>
+      <svg viewBox="0 0 280 62" role="img" aria-label={`NAV per share over ${prices.length} periods, from ${sharePrice(prices[0])} to ${sharePrice(prices.at(-1))}`}>
         <polyline points={points.map((point) => point.join(",")).join(" ")} />
         <circle cx={last[0]} cy={last[1]} r="3.5" />
       </svg>
-      <figcaption>Price of a share, periods {navs[0].period} to {navs.at(-1).period}</figcaption>
+      <figcaption>NAV per share, periods {navs[0].period} to {navs.at(-1).period}</figcaption>
     </figure>
   );
 }
 
-/** Whether a step is an investor's own business: what they did, what was done for them, and every approved price. */
+/** Whether a step is an investor's own business: what they did, what was done for them, and every approved NAV. */
 export const concerns = (investor, { who, wallet, what }) => who === investor || wallet === investor || what === "nav_approved";
 
 /** Every step from the contract, with the refused calls in between. An investor sees only what concerns them. */
@@ -130,7 +118,7 @@ export function Record({ desk, view, seats, nameOf, stepName }) {
   const lines = [
     ...shown.map((step) => ({
       at: Number(step.at), key: `s${step.place}`, place: step.place,
-      by: step.who, who: nameOf(step.who), text: stepName(step.what), note: step.note, hash: hashes.get(step.place),
+      by: step.who, who: nameOf(step.who), text: stepName(step, view.roles), note: step.note, hash: hashes.get(step.place),
     })),
     ...desk.log.filter((entry) => entry.refusal && (!own || entry.who === roleName("investor"))).map((entry, i) => ({
       at: entry.at, key: `r${i}`, by: entry.who, who: entry.who, text: entry.refusal.why, hash: entry.hash, refused: true,
@@ -140,7 +128,7 @@ export function Record({ desk, view, seats, nameOf, stepName }) {
   return (
     <section class="record" aria-labelledby="record-title">
       <h2 id="record-title">{own ? "Your record" : "The record"}</h2>
-      {own && <p>What you did, what was decided about you, and every approved price.</p>}
+      {own && <p>What you did, what was decided about you, and every approved NAV.</p>}
       <p class={sealMatches ? "seal" : "seal broken"}>
         {sealMatches
           ? own ? "Read back from the contract. This page checked the seal of the fund's whole record, and it matches: none of your steps is missing or changed."

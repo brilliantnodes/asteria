@@ -5,7 +5,7 @@ import { isComplete, sealOf } from "./history.js";
 import { hex, unhex, xdr } from "./network.js";
 import { play } from "./statements.js";
 
-const KIND = "asteria-audit-1";
+const KIND = "asteria-audit-2";
 const PLACES = "Amounts of money, shares and assets have 7 decimals: 12500000n is 1.25. Prices from the feeds have 14. Times are seconds since 1970, UTC.";
 
 const LOOKS_LIKE_ANOTHER = /^(-?\d+n|0x([0-9a-f]{2})*)$|^'/;
@@ -68,13 +68,13 @@ export function checksOf(file) {
   return [
     [steps.every(({ raw, shown }) => textOf(shown) === textOf(scValToNative(raw))), "the steps read as the ledger keeps them"],
     [isComplete(steps, book), `its ${steps.length} steps give the seal that is in the file`],
-    [navs.length === book.priced && payments.length === book.payments, `${navs.length} prices and ${payments.length} payments, as many as the fund counts`],
+    [navs.length === book.priced && payments.length === book.payments, `${navs.length} NAVs and ${payments.length} transactions, as many as the fund counts`],
     [agrees(), "played again from the first step, they give the fund's shares, net assets and every redemption"],
   ];
 }
 
 const [LIVE, IN_KIND] = [0, 4]; // how an order stands
-const PROPOSED = 0; // a payment that nobody has answered yet
+const PROPOSED = 0; // a transaction that nobody has answered yet
 const proposalOf = ({ purpose, amount, memo, proposed_at: at }) => ({ purpose, amount, memo, at });
 
 /** What cannot change any more in an order that stood at `status`: how it was placed, and then how it ended. */
@@ -99,19 +99,19 @@ export function comparedWith(file, now) {
   const checks = [
     [sealOf(now.steps.slice(0, steps.length)) === sealOf(steps), `the first ${steps.length} steps there are the ${steps.length} steps in the file`],
     [file.name === now.terms.name && same("terms"), "the fund's name and terms are the ones in the file"],
-    [each(navs, now.navs, (nav) => nav), "every price is the one in the file"],
+    [each(navs, now.navs, (nav) => nav), "every NAV is the one in the file"],
   ];
   if (gone <= 0) {
     return [
       ...checks,
-      [gone === 0 && same("book", "payments", "notes"), "every order, payment and total is the one in the file"],
+      [gone === 0 && same("book", "payments", "notes"), "every order, transaction and total is the one in the file"],
       [same("balances"), same("balances") ? "every wallet holds the shares that the file says"
         : "a wallet holds other shares than the file says. Either it sent or received some directly since then, or the file was changed"],
     ];
   }
   return [
     ...checks,
-    [each(payments, now.payments, (one, inFile) => (inFile.status === PROPOSED ? proposalOf(one) : one)), "every payment is the one in the file"],
+    [each(payments, now.payments, (one, inFile) => (inFile.status === PROPOSED ? proposalOf(one) : one)), "every transaction is the one in the file"],
     [each(notes, now.notes, (one, inFile) => fixedIn(one, inFile.order.status)), "every order is the one in the file"],
     [undefined, `The fund has gone on for ${gone} ${gone === 1 ? "step" : "steps"} since. The ledger keeps only today's totals, so the file's own totals and balances, and what its open orders had earned, are not compared.`],
   ];

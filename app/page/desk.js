@@ -118,10 +118,11 @@ export function useDesk(address) {
     if (house) keep(house, { log, name, report });
   }, [house, people, log, name, report]);
 
-  /** Runs one action, shows what came of it, and reads the fund again. */
-  const run = async (id, seat, task) => {
+  /** Runs one action, shows what came of it, and reads the fund again. What the page does by itself
+   * runs `alongside`, and leaves the answer to the last signature where it is. */
+  const run = async (id, seat, task, { alongside = false } = {}) => {
     setBusy(id);
-    setAnswers({});
+    setAnswers((before) => (alongside ? before : {}));
     let answer;
     try {
       answer = await task();
@@ -142,7 +143,7 @@ export function useDesk(address) {
     } catch {
       // The action itself is done. The next refresh will show it.
     }
-    setAnswers({ [id]: answer ?? {} });
+    setAnswers((before) => ({ ...(alongside && before), [id]: answer ?? {} }));
     setBusy(null);
   };
 
@@ -186,27 +187,27 @@ export function useDesk(address) {
     return history.current.reading;
   };
 
-  const save = (blob, ending) => {
+  const save = (blob, ending, period = "") => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `${view.sheet.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-audit.${ending}`;
+    link.download = `${`${view.sheet.name} audit ${period}`.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${ending}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     return link.download;
   };
 
-  /** Everything the ledger keeps about the fund, as a workbook that a person can read. */
-  const saveWorkbook = () => run("audit", "visitor", async () => {
+  /** What the ledger keeps about the fund in one period, as a workbook that a person can read. */
+  const saveWorkbook = (span) => run("audit", "visitor", async () => {
     const ledger = await readWhole();
     // The server that lists transactions can be down. The history is whole without it, and the file says what it lacks.
     const found = await readTransactions(contract.current, { ...ledger, roles: view.roles }).catch(() => null);
     const own = log.filter(({ refusal, place }) => !refusal && place).map(({ place, hash }) => [place, hash]);
     const { workbookOf } = await import("./workbook.js");
     const name = save(await workbookOf({
-      ledger, roles: view.roles, assets: view.assets, currency: currencyOf(ledger.terms, deployment), readAt: seconds(),
+      ledger, span, roles: view.roles, assets: view.assets, currency: currencyOf(ledger.terms, deployment), readAt: seconds(),
       fund: { address, name: view.sheet.name, code: deployment.code.fund },
       transactions: { links: new Map([...own, ...(found?.links ?? [])]), refusals: found?.refusals ?? null },
-    }), "xlsx");
+    }), "xlsx", span.name);
     return { text: `Saved as ${name}. It opens in Excel.${found ? "" : " Stellar's list of transactions does not answer now, so links to transactions and the refused calls are missing. Save it again later to have them."}` };
   });
 

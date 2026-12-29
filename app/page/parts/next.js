@@ -58,32 +58,32 @@ export function nextStep(desk, { sheet, waitingNav, payments, book, terms, steps
   if (file.asked_at > 0n) {
     if (file.screened_at === 0n) {
       return agentOff
-        ? step(4, "screening", "The compliance officer", "decides without the agent")
+        ? step(3, "screening", "The compliance officer", "decides without the agent")
         : step(2, "screening", "The screening agent", "checks the request");
     }
     // Only the investor's own device knows the name. On the others the proof is still to come.
     const provable = name ? !name.listed && isComparable(name.name) : house.shared;
     return !isProved(file, terms, lists) && provable
-      ? step(3, "screening", "The investor", "proves the name is on no list")
-      : step(4, "screening", "The compliance officer", "decides on the wallet");
+      ? { ...step(2, "screening", "The investor's browser", "finishes the secret sanctions check"), seat: "investor", byItself: true }
+      : step(3, "screening", "The compliance officer", "decides on the wallet");
   }
-  if (file.standing === 3) return step(4, "safety", "The compliance officer", "lifts the freeze");
+  if (file.standing === 3) return step(3, "safety", "The compliance officer", "lifts the freeze");
   const notes = (statement?.notes ?? []).filter(({ order }) => order.status !== CANCELLED);
-  if (waitingNav) return step(8, "valuation", "The reviewer", "signs the price");
-  if (sheet.to_price > 0) return step(7, "valuation", "The administrator", "proposes the price");
-  if (notes.some((note) => note.to_collect > 0n)) return step(9, "dealing", "The investor", "collects");
+  if (waitingNav) return step(7, "valuation", "The reviewer", "approves the NAV");
+  if (sheet.to_price > 0) return step(6, "valuation", "The administrator", "proposes the NAV");
+  if (notes.some((note) => note.to_collect > 0n)) return step(8, "dealing", "The investor", "collects");
   if (hasEnded(file) && !notes.some(({ order }) => order.status === 0)) {
-    return step(5, "screening", "The investor", "asks to be screened again, or hands in shares");
+    return step(4, "screening", "The investor", "asks to be screened again, or hands in shares");
   }
-  if (notes.length === 0) return step(5, "dealing", "The investor", "puts money in");
+  if (notes.length === 0) return step(4, "dealing", "The investor", "puts money in");
   if (notes.some(({ order }) => order.status === 0 && order.period === book.open_period)) {
-    return step(6, "valuation", "The administrator", "closes the period");
+    return step(5, "valuation", "The administrator", "closes the period");
   }
-  if (payments.some(({ status }) => status === 0)) return step(11, "payments", "The reviewer", "countersigns a payment");
-  if (payments.length === 0) return step(10, "payments", "The manager", "proposes an investment");
-  if (!notes.some(({ order }) => order.kind === 1)) return step(5, "dealing", "The investor", "hands some shares in");
+  if (payments.some(({ status }) => status === 0)) return step(10, "payments", "The reviewer", "countersigns a transaction");
+  if (payments.length === 0) return step(9, "payments", "The manager", "makes the first investment");
+  if (!notes.some(({ order }) => order.kind === 1)) return step(4, "dealing", "The investor", "hands some shares in");
   if (notes.some((note) => note.priced && leavesAt(note, terms))) {
-    return step(5, "dealing", "The investor", "takes the shares behind the gate in kind");
+    return step(4, "dealing", "The investor", "takes the shares behind the gate in kind");
   }
-  return { ...step(5, "safety", "You", "try to break something"), over: true };
+  return { ...step(4, "safety", "You", "try to break something"), over: true };
 }

@@ -1,5 +1,5 @@
-// The life of a fund as a map: from the first question about an investor to a trade that two people
-// signed, and round again every period. An arrow travels to the step that comes next.
+// The life of a fund as a map: from the first question about an investor to the trades with its
+// money, and round again every period. An arrow travels to the step that comes next.
 import { useEffect, useRef } from "preact/hooks";
 import { roleName } from "../format.js";
 import { Engraving } from "./masthead.jsx";
@@ -7,19 +7,18 @@ import { Engraving } from "./masthead.jsx";
 /** `path` leads from the step before to this one. `side` is where the words stand, `drop` how far below the dot. */
 const STEPS = [
   { seat: "investor", does: "asks to invest", at: [22, 38], side: "left", drop: 29 },
-  { seat: "agent", does: "checks sanctions lists", at: [312, 38], side: "right", drop: 29, path: "M22 38H312" },
-  { seat: "investor", does: "proves a clean name", at: [312, 112], side: "right", drop: 29, path: "M312 38Q338 38 338 64V86Q338 112 312 112" },
-  { seat: "officer", does: "approves (KYC)", at: [48, 112], side: "left", drop: 29, path: "M312 112H48" },
-  { seat: "investor", does: "pays in or cashes out", at: [48, 224], side: "left", drop: 29, path: "M48 112Q22 112 22 138V198Q22 224 48 224" },
-  { seat: "administrator", does: "closes the period", at: [312, 224], side: "right", drop: 29, path: "M48 224H312" },
-  { seat: "administrator", does: "proposes the price", at: [338, 327], side: "right", drop: -3, path: "M312 224Q338 224 338 250V327" },
-  { seat: "reviewer", does: "approves the price", at: [312, 430], side: "right", drop: -34, path: "M338 327V404Q338 430 312 430" },
-  { seat: "investor", does: "collects shares or cash", at: [48, 430], side: "left", drop: -34, path: "M312 430H48" },
-  { seat: "manager", does: "proposes a trade", at: [22, 356], side: "left", drop: -3, path: "M48 430Q22 430 22 404V356" },
-  { seat: "reviewer", does: "approves the trade", at: [22, 298], side: "left", drop: -3, path: "M22 356V298" },
+  { seat: "agent", does: "checks sanctions lists,", also: "name kept secret", at: [312, 38], side: "right", drop: 29, path: "M22 38H312" },
+  { seat: "officer", does: "approves (KYC)", at: [48, 122], side: "left", drop: 29, path: "M312 38Q338 38 338 64V96Q338 122 312 122H48" },
+  { seat: "investor", does: "pays in or cashes out", at: [48, 234], side: "left", drop: 29, path: "M48 122Q22 122 22 148V208Q22 234 48 234" },
+  { seat: "administrator", does: "closes the period", at: [312, 234], side: "right", drop: 29, path: "M48 234H312" },
+  { seat: "administrator", does: "proposes the NAV", at: [338, 337], side: "right", drop: -3, path: "M312 234Q338 234 338 260V337" },
+  { seat: "reviewer", does: "approves the NAV", at: [312, 440], side: "right", drop: -34, path: "M338 337V414Q338 440 312 440" },
+  { seat: "investor", does: "collects shares or cash", at: [48, 440], side: "left", drop: -34, path: "M312 440H48" },
+  { seat: "manager", does: "trades near the live price", at: [22, 366], side: "left", drop: -3, path: "M48 440Q22 440 22 414V366" },
+  { seat: "reviewer", does: "signs any other transaction", at: [22, 308], side: "left", drop: -3, path: "M22 366V308" },
 ];
-const AGAIN = "M22 298V250Q22 224 48 224"; // from the last step back to the first of the next period
-const [FIRST_OF_PERIOD, LAST] = [5, STEPS.length];
+const AGAIN = "M22 308V260Q22 234 48 234"; // from the last step back to the first of the next period
+const [FIRST_OF_PERIOD, LAST] = [4, STEPS.length];
 
 /** The way from one step to another, for steps that follow each other. Anything else starts one step back. */
 function wayTo(from, to, again) {
@@ -85,32 +84,34 @@ const NODES = STEPS.map((step, i) => ({ ...step, number: i + 1, x: step.side ===
 
 /** `next` is what the fund waits for, and `book` counts its periods. */
 export function Cycle({ next: { stage, over }, book }) {
-  const period = Number(book.open_period) - (stage > 6 ? 1 : 0);
+  const period = Number(book.open_period) - (stage > FIRST_OF_PERIOD + 1 ? 1 : 0);
   const again = period > 1;
   const [line, arrow] = useArrow(stage, again);
   const isDone = (number) => number < stage || (over && number > stage);
-  const { seat, does } = STEPS[stage - 1];
+  const { seat, does, also } = STEPS[stage - 1];
+  const now = also ? `${does} ${also}` : does;
   return (
     <section class="cycle" aria-labelledby="cycle-title">
       <Engraving />
       <h2 id="cycle-title">Where the fund stands</h2>
       <p class="cycle-now">{over
         ? "One whole cycle is done. The next order starts it again."
-        : <>Step {stage} of {LAST}: <b data-seat={seat}>{roleName(seat)}</b> {does}</>}</p>
-      <svg viewBox="0 0 360 446" role="img" aria-label={`Step ${stage} of ${LAST}: ${roleName(seat)} ${does}`}>
+        : <>Step {stage} of {LAST}: <b data-seat={seat}>{roleName(seat)}</b> {now}</>}</p>
+      <svg viewBox="0 0 360 456" role="img" aria-label={`Step ${stage} of ${LAST}: ${roleName(seat)} ${now}`}>
         <g class="track">
           {STEPS.map(({ path }, i) => path && <path key={path} d={path} class={isDone(i + 1) || i + 1 === stage ? "is-done" : ""} />)}
           <path d={AGAIN} class={again && (stage === FIRST_OF_PERIOD || over) ? "is-done" : ""} />
         </g>
         <text class="cycle-part" x="180" y="18">KYC AND SANCTIONS SCREENING</text>
-        <text class="cycle-part" x="180" y="204">{`EVERY PERIOD, NOW PERIOD ${period}`}</text>
-        {NODES.map(({ number, seat: who, does: what, at: [x, y], x: words, drop, side }) => (
+        <text class="cycle-part" x="180" y="214">{`EVERY PERIOD, NOW PERIOD ${period}`}</text>
+        {NODES.map(({ number, seat: who, does: what, also: more, at: [x, y], x: words, drop, side }) => (
           <g key={number} data-seat={who} class={`stop is-${side} ${number === stage ? "is-now" : isDone(number) ? "is-done" : ""}`}>
             {number === stage && <circle class="ripple" cx={x} cy={y} r="11" />}
             <circle class="dot" cx={x} cy={y} r="7" />
             {isDone(number) && <path class="tick" d={`M${x - 3} ${y}l2.2 2.4l4 -4.6`} />}
             <text x={words} y={y + drop}>{roleName(who)}</text>
             <text class="does" x={words} y={y + drop + 16}>{what}</text>
+            {more && <text class="does" x={words} y={y + drop + 31}>{more}</text>}
           </g>
         ))}
         <path ref={line} fill="none" />

@@ -21,7 +21,7 @@ export function Safety({ desk, view }) {
     const { name, hash } = await refusedPayment(people.investor, {
       to: stranger.address, asset: house.share, amount: "1",
     });
-    return { refusal: { why: `Stellar itself stopped this payment: ${name}.`, hash } };
+    return { refusal: { why: `Stellar itself stopped this transfer: ${name}.`, hash } };
   };
   return (
     <>

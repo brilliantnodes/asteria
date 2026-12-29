@@ -1,14 +1,28 @@
+// The price of a period: the administrator closes it and proposes the NAV, the reviewer signs it.
+// Its prices are those of the moment of the close, whatever the market does later.
 import { useEffect, useState } from "preact/hooks";
-import { pricesThatCount, toPropose } from "../../lib/feeds.js";
-import { UNIT } from "../../lib/network.js";
-import { cost, dollars, feedDollars, sharePrice, units, when } from "../format.js";
+import { deviation } from "../../lib/books.js";
+import { closingPrices } from "../../lib/feeds.js";
+import { isTooOld, navOf, ordersAt } from "../../lib/nav.js";
+import { dollars, feedDollars, lessCost, off, seconds, sharePrice, units, utcMoment, when } from "../format.js";
 import { Reject } from "./reject.jsx";
 import { Elsewhere, isFor } from "./screens.jsx";
 import { Answer, Signed, SignLine } from "./signature.jsx";
 
+const Reflector = () => <a href="https://reflector.network" target="_blank" rel="noreferrer">Reflector</a>;
+
 export function Valuation({ desk, view }) {
+  if (view.waitingNav) return <WaitingNav desk={desk} view={view} />;
+  if (view.sheet.to_price > 0) {
+    return isFor(desk, "administrator")
+      ? <ToPropose desk={desk} view={view} />
+      : <Elsewhere desk={desk} role="administrator" what={`propose the NAV of period ${view.sheet.to_price}`} />;
+  }
+  return <ToClose desk={desk} view={view} />;
+}
+
+function ToClose({ desk, view: { sheet, book, assets, terms } }) {
   const { house } = desk;
-  const { sheet, book, waitingNav, assets } = view;
   const ask = async () => {
     const answer = await house.attempt(desk.people.company, "listen", {});
     const said = ({ price }, i) => {
@@ -18,24 +32,21 @@ export function Valuation({ desk, view }) {
     };
     return answer.refusal ? answer : { ...answer, text: `The fund read these live prices: ${answer.value.map(said).join(", ")}.` };
   };
-  if (waitingNav) return <WaitingNav desk={desk} view={view} />;
-  if (sheet.to_price > 0) {
-    return isFor(desk, "administrator")
-      ? <><SentBack steps={view.steps} /><Proposal desk={desk} view={view} period={sheet.to_price} /></>
-      : <Elsewhere desk={desk} role="administrator" what={`propose the price of period ${sheet.to_price}`} />;
-  }
   return (
     <>
       <SignLine desk={desk} id="close" role="administrator" verb={`Close period ${book.open_period}`}
         act={(person) => house.attempt(person, "close_period", { caller: person.address })}>
-        <p>Orders are taken all through a period and dealt together, at one price that nobody
-          knows yet. Closing period {book.open_period} opens period {book.open_period + 1} at once. Only the
-          administrator can close it early. After {Number(view.terms.period) / 60} minutes anybody may, so a fund cannot stand still.</p>
+        <p>A period is usually a month. The administrator closes it at the end, for example on the last working day at 23:59 UTC.
+          Here you do not have to wait.</p>
+        <p>In that moment the fund writes down what it owns, and Reflector's prices. The NAV comes from them, even if it is signed
+          days later. All orders of the period are dealt at that NAV.</p>
+        <p class="small">Period {book.open_period + 1} opens at once. If the administrator never comes, anybody may close this period
+          soon after {utcMoment(sheet.ends_at)}.</p>
       </SignLine>
       <Answer desk={desk} id="approve-nav" />
       {isFor(desk, "administrator") && <div class="sign-form">
         <p>A price feed can stop and go on repeating its last number. The fund notices only when it
-          reads the feed, so between two prices anybody may make it look.</p>
+          reads the feed, so between two closes anybody may make it look.</p>
         <button type="button" class="quiet" disabled={Boolean(desk.busy)} onClick={() => desk.run("listen", "company", ask)}>
           Read the live prices now
         </button>
@@ -45,107 +56,117 @@ export function Valuation({ desk, view }) {
   );
 }
 
-/** Tells the administrator that the reviewer rejected the last price, until there is a new one. */
-function SentBack({ steps }) {
-  const last = steps.findLast(({ what }) => what.startsWith("nav_"));
-  if (last?.what !== "nav_rejected") return null;
-  return <div class="rejected" role="alert"><p><b>The reviewer rejected your price.</b> Reason: “{last.note}” Propose it again below.</p></div>;
-}
-
-function Proposal({ desk, view: { terms, book, assets, orders }, period }) {
+function ToPropose({ desk, view }) {
   const { house } = desk;
-  const [feed, setFeed] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const [off, setOff] = useState(0);
-  const ask = () => {
-    setFailed(false);
-    pricesThatCount(terms, book).then(setFeed, () => setFailed(true));
-  };
-  useEffect(ask, [period]);
-  if (failed) {
-    return <p class="problem">The test network did not answer. <button type="button" class="quiet" onClick={ask}>Try again</button></p>;
-  }
-  if (!feed) return <p>Reading the live prices from Reflector…</p>;
-  const prices = toPropose(feed, book).map((price) => (price * BigInt(1000 + off * 10)) / 1000n);
-  const far = Math.abs(off) > terms.tolerance_bps / 100;
-  const holds = book.units.some((held) => held > 0n);
+  const { closing, terms, orders, steps } = view;
+  const prices = closingPrices(closing);
+  const nav = navOf(closing, view, prices);
+  const old = isTooOld(closing, terms, seconds());
+  const silent = view.assets.filter((_, i) => closing.units[i] > 0n && closing.prices[i].price === 0n);
+  const first = closing.shares === 0n && nav.nav === 0n;
+  const holds = closing.units.some((held) => held > 0n);
+  const rejected = lastNavStep(steps)?.what === "nav_rejected";
   return (
-    <SignLine desk={desk} id="propose-nav" role="administrator" verb="Propose this NAV"
-      act={(person) => house.attempt(person, "propose_nav", { administrator: person.address, prices })}>
-      <p>Period {period} is closed and needs its price. The administrator says what the assets are
-        worth, and the fund compares that with Reflector's live prices.
-        {orders?.subscribed > 0n && ` The ${dollars(orders.subscribed)} dollars of new orders are not in this price. They come in once the reviewer has signed it.`}</p>
-      <table>
-        <thead><tr><th>Asset</th><th>Held</th><th class="n">Reflector says</th><th class="n">Administrator says</th></tr></thead>
-        <tbody>
-          {assets.map((asset, i) => (
-            <tr key={asset.symbol}>
-              <td>{asset.name}</td><td>{units(book.units[i])}</td>
-              <td class="n"><FeedSays heard={feed[i]} /></td>
-              <td class={`n ${far && holds ? "off" : ""}`}>{feedDollars(prices[i])}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p class="small"><a href="https://reflector.network" target="_blank" rel="noreferrer">Reflector</a> is an independent service that
-        publishes live market prices on Stellar. It is not one of the fund's people, so it keeps the administrator honest.</p>
-      <label class="field">Bend the prices by {off > 0 ? "+" : ""}{off}%
-        <input type="range" min="-5" max="5" step="1" value={off}
-          onInput={(e) => setOff(Number(e.currentTarget.value))} />
-        <small>{holds
-          ? `More than ${terms.tolerance_bps / 100}% away from the feed is refused, whoever signs.`
-          : "The fund holds no assets yet, so prices change nothing this time."}</small>
-      </label>
-    </SignLine>
+    <>
+      {rejected && <div class="rejected" role="alert"><p><b>The reviewer rejected your NAV.</b> Reason: “{lastNavStep(steps).note}”</p></div>}
+      {!old && (
+        <SignLine desk={desk} id="propose-nav" role="administrator" verb={`Propose a NAV of ${sharePrice(nav.share_price)} per share`}
+          act={(person) => house.attempt(person, "propose_nav", { administrator: person.address, prices })}>
+          <p>{first
+            ? `Period ${closing.period} is closed. The fund owns nothing yet, so its first shares cost what the terms say.`
+            : <>Period {closing.period} closed on {utcMoment(closing.at)}. The prices are <Reflector />'s prices of that moment.</>}</p>
+          <Worked nav={nav} view={view} first={first} orders={orders && ordersAt(nav, orders, terms)} />
+          {silent.length > 0 && <p class="problem">Reflector had no price for {silent.map(({ inText }) => inText).join(" and ")} when the
+            period closed, so the last one that the fund remembers stands in. The compliance officer has to sign this NAV too.</p>}
+        </SignLine>
+      )}
+      {(old || rejected || silent.length > 0) && <CloseAgain desk={desk} closing={closing} old={old} terms={terms} />}
+      <Answer desk={desk} id="close-again" />
+      {!old && holds && silent.length === 0 && <WrongPrices desk={desk} prices={prices} />}
+    </>
   );
 }
 
-/** What the feeds say about one asset, and why it may not count. */
-function FeedSays({ heard: { price, answers: [first, second], frozen, agreed, tooFar } }) {
-  const aside = (text) => <small class="aside">{text}</small>;
-  if (price === null) {
-    return (
-      <>
-        silent
-        {!agreed && aside("its two feeds disagree")}
-        {frozen && aside("the price has not moved for too long")}
-        {tooFar && aside("the other feed alone may not move the price this far")}
-      </>
-    );
-  }
+const lastNavStep = (steps) => steps.findLast(({ what }) => what.startsWith("nav_") || what.startsWith("closed_") || what === "period_closed");
+
+/** From what the fund owns to the price of a share, and on to what the orders bring. */
+function Worked({ nav, view: { assets, terms }, first, orders }) {
+  const held = nav.lines.map((line, i) => ({ ...line, ...assets[i] })).filter((line) => line.units > 0n);
   return (
-    <>
-      {feedDollars(price)}
-      {second && aside(first ? `second feed ${feedDollars(second)}` : "from the second feed")}
-    </>
+    <table class="worked">
+      <tbody>
+        {!first && <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>}
+        {held.map(({ symbol, name, unit, units: many, price, value }) => (
+          <tr key={symbol}><td>{name}</td><td class="n small">{units(many)} {unit} at {feedDollars(price)}</td><td class="n">{dollars(value)}</td></tr>
+        ))}
+        {!first && <tr><td>Management fee owed</td><td /><td class="n">{lessCost(nav.fees_due)}</td></tr>}
+        <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
+        <tr class="nav-line"><td>NAV per share</td><td class="n small">{first ? "the first price, fixed in the terms" : "net assets ÷ shares"}</td>
+          <td class="n">{sharePrice(nav.share_price)}</td></tr>
+      </tbody>
+      {orders && (orders.money > 0n || orders.leaving > 0n) && (
+        <tbody>
+          <tr><th colSpan={3} scope="rowgroup">When the reviewer signs</th></tr>
+          {orders.money > 0n && <tr><td>New money comes in</td><td class="n small">{units(orders.issued)} new shares</td><td class="n">{dollars(orders.money)}</td></tr>}
+          {orders.leaving > 0n && <tr><td>Shares handed in</td><td class="n small">{units(orders.leaving)} shares, paid as far as the gate allows</td><td class="n">{dollars(orders.worth)}</td></tr>}
+          {orders.leaving === 0n && <tr class="total"><td>Net assets then</td><td class="n small">{units(nav.shares + orders.issued)} shares</td><td class="n">{dollars(nav.nav + orders.money)}</td></tr>}
+        </tbody>
+      )}
+    </table>
+  );
+}
+
+/** The way out when the prices of a close cannot be used. */
+const CloseAgain = ({ desk, closing, old, terms }) => (
+  <SignLine desk={desk} id="close-again" role="administrator" verb={`Close period ${closing.period} again`} optional={!old}
+    act={(person) => desk.house.attempt(person, "close_again", { administrator: person.address })}>
+    {old
+      ? <p>Period {closing.period} closed on {utcMoment(closing.at)}, and nobody signed its NAV within {Number(terms.sign_within) / 86_400} days.
+        Those prices are too old now. Close the period again, at the prices of this moment.</p>
+      : <p>Were the prices of the close wrong or missing? Then close the period again, at the prices of this moment. The orders stay
+        as they are, and the record shows that it was done.</p>}
+  </SignLine>
+);
+
+/** A try that has to fail, for whoever wants to see the fund refuse it. */
+function WrongPrices({ desk, prices }) {
+  const [wrong, setWrong] = useState(3);
+  const bent = prices.map((price) => (price * BigInt(1000 + wrong * 10)) / 1000n);
+  return (
+    <div class="optional-test">
+      <SignLine desk={desk} id="wrong-nav" role="administrator" optional verb="Try to propose this NAV" disabled={wrong === 0}
+        act={(person) => desk.house.attempt(person, "propose_nav", { administrator: person.address, prices: bent })}>
+        <h3>Optional test: a NAV with wrong prices</h3>
+        <p>This is just a test. It shows what happens when the administrator proposes a NAV with prices that deviate from Reflector's
+          prices of the close. The fund refuses it, however small the deviation is.</p>
+        <label class="field">Prices {wrong === 0 ? "exactly right" : `${Math.abs(wrong)}% too ${wrong > 0 ? "high" : "low"}`}
+          <input type="range" min="-5" max="5" step="1" value={wrong} onInput={(e) => setWrong(Number(e.currentTarget.value))} />
+        </label>
+      </SignLine>
+    </div>
   );
 }
 
 function WaitingNav({ desk, view }) {
   const { house, people } = desk;
-  const { waitingNav: nav, orders, roles, terms, book } = view;
-  // The fund asks the feed again at every signature, so the page keeps asking too: the feed can
-  // fall silent, or come back, while a NAV waits.
-  const [silent, setSilent] = useState(nav.feed_silent);
-  useEffect(() => {
-    pricesThatCount(terms, book).then(
-      (found) => setSilent(found.some(({ price }, i) => price === null && nav.lines[i].units > 0n)),
-      () => {},
-    );
-  }, [view]);
+  const { waitingNav: nav, orders, roles, terms, closing } = view;
+  const [, tick] = useState(0);
+  useEffect(() => { const timer = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(timer); }, []);
+  if (closing && isTooOld(closing, terms, seconds())) return <><CloseAgain desk={desk} closing={closing} old terms={terms} /><Answer desk={desk} id="close-again" /></>;
   return (
     <>
-      <NavTable nav={nav} />
-      {orders?.subscribed > 0n && <ComingIn nav={nav} subscribed={orders.subscribed} firstPrice={terms.first_price} />}
+      <NavTable nav={nav} assets={view.assets} />
+      {orders?.subscribed > 0n && <ComingIn nav={nav} orders={ordersAt(nav, orders, terms)} />}
+      <Compared nav={nav} assets={view.assets} />
       <Signed role="administrator" address={roles.administrator} note={`proposed ${when(nav.proposed_at)}`} />
-      {silent && !nav.officer_confirmed && (
+      {nav.feed_silent && !nav.officer_confirmed && (
         <SignLine desk={desk} id="confirm" role="officer" verb="Confirm without the feed"
           act={(person) => house.attempt(person, "confirm_without_feed", { officer: person.address, nav: nav.nav })}>
-          <p>No price feed can check this NAV at the moment, so it needs a third signature. The prices
+          <p>Reflector had no price when this period closed, so this NAV needs a third signature. The prices
             still have to stay within {terms.silent_move_bps / 100}% of the last ones the fund remembers.</p>
         </SignLine>
       )}
-      <SignLine desk={desk} id="approve-nav" role="reviewer" verb="Approve and deal"
+      <SignLine desk={desk} id="approve-nav" role="reviewer" verb={`Approve ${sharePrice(nav.share_price)} per share, and deal`}
         act={(person) => house.attempt(person, "approve_nav", { reviewer: person.address, nav: nav.nav })}>
         <p>The second key. The reviewer signs net assets of exactly {dollars(nav.nav)} dollars, and every order of
           period {nav.period} is dealt in the same transaction.</p>
@@ -159,40 +180,63 @@ function WaitingNav({ desk, view }) {
   );
 }
 
-/** What the reviewer's signature brings into the fund. The contract rounds shares down, and so does this. */
-function ComingIn({ nav, subscribed, firstPrice }) {
-  const first = nav.shares === 0n;
-  const shares = first ? (subscribed * UNIT) / firstPrice : (subscribed * nav.shares) / nav.nav;
+/** The administrator's prices next to those that the fund itself read when the period closed. */
+function Compared({ nav, assets }) {
+  const held = nav.lines.map((line, i) => ({ ...line, ...assets[i] })).filter((line) => line.units > 0n);
+  if (held.length === 0) return <p>The fund owns no gold or euro yet, so there are no prices to compare with Reflector.</p>;
+  const same = held.every(({ price, feed_price: feed }) => price === feed);
   return (
     <>
-      <p><b>{first && nav.nav === 0n ? "Why is everything zero?" : "Where is the new money?"}</b> The price is worked out before the
-        new money comes in, so that nobody's order can change it. {first && "This is the fund's first price, so it owns nothing yet."}</p>
+      <table class="compared">
+        <caption>Are the prices right?</caption>
+        <thead><tr><th>Asset</th><th class="n">Administrator</th><th class="n">Reflector at the close</th><th class="n">Difference</th></tr></thead>
+        <tbody>
+          {held.map(({ symbol, name, price, feed_price: feed }) => (
+            <tr key={symbol}><td>{name}</td><td class="n">{feedDollars(price)}</td><td class="n">{feed > 0n ? feedDollars(feed) : "no price"}</td>
+              <td class={`n ${price === feed ? "" : "off"}`}>{feed > 0n ? off(deviation(price, feed)) : "–"}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="small"><Reflector /> is an independent service that publishes market prices on Stellar. The fund read these prices itself on{" "}
+        {utcMoment(nav.closed_at)}, when the period closed. {same ? "There is no deviation." : "Where it had none, the administrator's price needs your eye."}</p>
+    </>
+  );
+}
+
+/** What the reviewer's signature brings into the fund. */
+function ComingIn({ nav, orders }) {
+  const first = nav.shares === 0n;
+  return (
+    <>
+      <p><b>{first && nav.nav === 0n ? "Why are the net assets zero?" : "Where is the new money?"}</b> The NAV is worked out before the
+        new money comes in, so that nobody's order can change it. {first && "The fund owns nothing yet, so the terms set the first NAV per share."}</p>
       <table class="coming-in">
         <caption>When the reviewer signs</caption>
         <tbody>
-          <tr><td>New money comes in</td><td /><td class="n">{dollars(subscribed)}</td></tr>
-          <tr><td>New shares for it</td><td class="n small">at {sharePrice(first ? firstPrice : nav.share_price)} each</td><td class="n">{units(shares)}</td></tr>
-          <tr class="total"><td>Net assets with the new money</td><td class="n small">{units(nav.shares + shares)} shares</td><td class="n">{dollars(nav.nav + subscribed)}</td></tr>
+          <tr><td>New money comes in</td><td /><td class="n">{dollars(orders.money)}</td></tr>
+          <tr><td>New shares for it</td><td class="n small">at {sharePrice(nav.share_price)} each</td><td class="n">{units(orders.issued)}</td></tr>
+          <tr class="total"><td>Net assets with the new money</td><td class="n small">{units(nav.shares + orders.issued)} shares</td><td class="n">{dollars(nav.nav + orders.money)}</td></tr>
         </tbody>
       </table>
     </>
   );
 }
 
-export const NavTable = ({ nav }) => (
-  <table>
-    <caption>Net asset value, period {nav.period}, before its orders</caption>
+export const NavTable = ({ nav, assets }) => (
+  <table class="worked">
+    <caption>Net asset value of period {nav.period}, closed on {utcMoment(nav.closed_at)}</caption>
     <tbody>
       <tr><td>Cash</td><td /><td class="n">{dollars(nav.cash)}</td></tr>
-      {nav.lines.filter((line) => line.units > 0n).map((line) => (
+      {nav.lines.map((line, i) => line.units > 0n && (
         <tr key={line.symbol}>
-          <td>{units(line.units)} {line.symbol}</td>
-          <td class="n small">at {feedDollars(line.price)}, feed {line.feed_price > 0n ? feedDollars(line.feed_price) : "silent"}</td>
+          <td>{assets[i].name}</td>
+          <td class="n small">{units(line.units)} {assets[i].unit} at {feedDollars(line.price)}</td>
           <td class="n">{dollars(line.value)}</td>
         </tr>
       ))}
-      <tr><td>Less the management fee owed</td><td /><td class="n">{cost(nav.fees_due)}</td></tr>
+      <tr><td>Management fee owed</td><td /><td class="n">{lessCost(nav.fees_due)}</td></tr>
       <tr class="total"><td>Net assets</td><td class="n small">{units(nav.shares)} shares</td><td class="n">{dollars(nav.nav)}</td></tr>
+      <tr class="nav-line"><td>NAV per share</td><td class="n small">{nav.shares > 0n ? "before the orders of the period" : "the first price, fixed in the terms"}</td><td class="n">{sharePrice(nav.share_price)}</td></tr>
     </tbody>
   </table>
 );

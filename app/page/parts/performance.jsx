@@ -13,7 +13,7 @@ export function Performance({ desk, view }) {
   const live = useLivePrices(view.terms, view.book);
   if (!found) return <NotRead found={found} failed={failed} />;
   const { ledger, midnight } = found;
-  if (ledger.navs.length === 0) return <p>The first period has no price yet. The graph and the results begin with it.</p>;
+  if (ledger.navs.length === 0) return <p>The first period has no NAV yet. The graph and the results begin with it.</p>;
 
   // While the feed has no price that counts, the last one that the fund remembers stands in.
   const missing = live ? view.assets.filter((_, i) => live[i] === null && ledger.book.units[i] > 0n) : [];
@@ -32,14 +32,14 @@ export function Performance({ desk, view }) {
       {results ? <Results results={results} assets={view.assets} /> : <p>Reading the live prices from Reflector…</p>}
       {missing.length > 0 && <p class="small">Reflector has no price that counts for {missing.map(({ inText }) => inText).join(" and ")} at the
         moment, so the last one that the fund remembers is used.</p>}
-      <p class="small">In dollars, at live prices. Today begins at midnight UTC. A month and a year begin with the last approved price before
+      <p class="small">In dollars, at live prices. Today begins at midnight UTC. A month and a year begin with the last NAV before
         them{starts.some(([, start]) => !start) && `, or with the fund's own start on ${utcDay(ledger.steps[0].at)}`}. Costs are the management fee and the bills.
         The last line is the change of one share's value.</p>
     </>
   );
 }
 
-/** What the fund's assets were worth when today began. Without the feed's word, the last approved price. */
+/** What the fund's assets were worth when today began. Without the feed's word, the prices of the last NAV. */
 async function atMidnight(ledger) {
   const { day } = beginnings(seconds());
   if (!lastPriceBefore(ledger, day)) return null;
@@ -61,7 +61,7 @@ const Results = ({ results, assets }) => (
         ))}
         <tr><td>Costs</td>{results.map(({ name, costs }) => <td key={name} class="n">{signed(-costs)}</td>)}</tr>
         <tr class="total"><td>Profit or loss</td>{results.map(({ name, total }) => <td key={name} class="n">{signed(total)}</td>)}</tr>
-        <tr><td>Share price</td>{results.map(({ name, change: part }) => <td key={name} class="n">{part === null ? "–" : change(part)}</td>)}</tr>
+        <tr><td>NAV per share</td>{results.map(({ name, change: part }) => <td key={name} class="n">{part === null ? "–" : change(part)}</td>)}</tr>
       </tbody>
     </table>
   </div>

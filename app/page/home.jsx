@@ -13,9 +13,9 @@ import { FUND_NAME, PRACTICE_LISTS } from "./practice.js";
 import { keep, keepPlace, ownFunds } from "./session.js";
 
 const SEATS = [
-  ["manager", "proposes investments and payments", "pay anyone alone"],
-  ["administrator", "closes the period and proposes the price", "approve that price"],
-  ["reviewer", "signs every price and every payment as the second person", "start one"],
+  ["manager", "buys and sells near the live price, and proposes everything else", "pay anyone alone"],
+  ["administrator", "closes the period and proposes the NAV", "approve that NAV"],
+  ["reviewer", "signs every NAV, every bill and every trade away from the live price, as the second person", "start one"],
   ["officer", "decides which wallets may hold shares", "touch money"],
   ["agent", "checks each request against sanctions lists", "approve anybody"],
 ];
@@ -26,10 +26,11 @@ export function Home() {
       <Masthead title={<p class="fund-name">An investment fund whose rules are code</p>}>
         <div class="opening">
           <div>
-            <h1>No one moves the money alone.</h1>
+            <h1>No one can take the money alone.</h1>
             <p class="lead">In a small fund, the same person can often set the price, approve it and send the
-              money. Investors find out later. {NAME} is a fund whose rules are a Stellar contract: every
-              price and every payment needs two people, and the ledger refuses anything less.</p>
+              money. Investors find out later. {NAME} is a fund whose rules are a Stellar contract. Every NAV and
+              every bill needs two people. The manager trades alone only near the live market price. The ledger refuses
+              everything else.</p>
             <OpenFund />
           </div>
           <Example />
@@ -52,11 +53,15 @@ export function Home() {
           <dl class="promises">
             <div><dt>A way out that needs nobody</dt><dd>If the people vanish or the price feed dies, you hand your shares in,
               wait out the time in the terms, sign alone, and take your exact slice of the cash, gold and euro.</dd></div>
-            <div><dt>Your name stays yours</dt><dd>The ledger gets a sealed name, and a proof made in your browser that it is on
-              neither the OFAC nor the UN list. Nobody can read the name from it.</dd></div>
+            <div><dt>Your name stays secret</dt><dd>The ledger gets only the result, “not on any list”, with a mathematical proof
+              that your browser makes. It never gets the name.</dd></div>
             <div><dt>No wallet needed</dt><dd>Your fingerprint, face or screen lock can open an account and sign for it.</dd></div>
+            <div><dt>Nobody can bend the NAV</dt><dd>The fund itself writes down the market prices at the moment when a period closes. A NAV with any
+              other price is refused, however small the difference is.</dd></div>
             <div><dt>Prices are checked twice</dt><dd>The euro has two Reflector feeds with different sources, and they
               must agree. A price that stands still for a day no longer counts.</dd></div>
+            <div><dt>Papers that prove themselves</dt><dd>Statements, factsheets and tax figures are worked out from the ledger. The code
+              on each paper opens the same figures again.</dd></div>
           </dl>
         </section>
 
@@ -77,7 +82,7 @@ export function Home() {
   );
 }
 
-/** A payment from a real run, with the refused signature between the two good ones. */
+/** A transaction from a real run, with the refused signature between the two good ones. */
 const Example = () => (
   <figure class="slip example">
     <figcaption>{example.payment}</figcaption>
@@ -92,7 +97,7 @@ const Example = () => (
     <div class="stamp"><strong>Refused</strong><p>The manager signed for the reviewer. The ledger kept the attempt.</p></div>
     <div class="sign-line signed">
       <span class="sign-role">Reviewer</span><span class="ink"><Scribble address={example.reviewer.address} /></span>
-      <OnLedger hash={example.reviewer.paid}>paid</OnLedger>
+      <OnLedger hash={example.reviewer.paid}>traded</OnLedger>
     </div>
     <p class="small">From a <a href={`#/fund/${example.fund}`}>fund that already ran</a>. Each link opens the transaction.</p>
   </figure>

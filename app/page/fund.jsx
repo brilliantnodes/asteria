@@ -4,6 +4,7 @@ import { SEATS } from "../lib/house.js";
 import { NO_READER, passkeysWork } from "../lib/passkey.js";
 import { FUND } from "../lib/statements.js";
 import { useDesk } from "./desk.js";
+import { useProof } from "./proof.js";
 import { inSentence, roleName, short, stepName } from "./format.js";
 import { jump } from "./jump.js";
 import { WALLET_PAGE } from "./wallet.js";
@@ -27,29 +28,33 @@ import { Books } from "./parts/books.jsx";
 import { Holdings } from "./parts/holdings.jsx";
 import { Investors } from "./parts/investors.jsx";
 import { StatementPaper } from "./parts/statement.jsx";
-import { Rejected, useRejected } from "./parts/rejected.jsx";
+import { FactsheetPaper } from "./parts/factsheet-paper.jsx";
+import { TaxPaper } from "./parts/tax-paper.jsx";
+import { Portfolio } from "./parts/portfolio.jsx";
+import { ForManager, ForReviewer, useNotices } from "./parts/notices.jsx";
 import { NavTable, Valuation } from "./parts/valuation.jsx";
 
 const SEATS_BY_NAME = [...SEATS, "investor"];
 const SECTIONS = {
   screening: { title: "Screening", roles: ["investor", "agent", "officer"], whose: "The investor, the screening agent and the compliance officer", about: "Only wallets that a person approved can hold a share.", Part: Screening },
   investors: { title: "Investors", roles: ["officer"], whose: "Only the fund's own people: the compliance officer", about: "Everybody who asked to be screened, and where they stand.", Part: Investors },
-  dealing: { title: "Dealing", roles: ["investor"], whose: "The investor", about: "Everyone who comes or goes in a period gets the same price.", Part: Dealing },
-  account: { title: "Your account", roles: ["investor"], whose: "The investor", about: "Everything you put in and took out, and your profit or loss.", Part: Account },
-  valuation: { title: "Pricing", roles: ["administrator", "reviewer"], whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the net asset value, another approves it.", Part: Valuation },
-  books: { title: "The fund's books", roles: ["administrator"], whose: "Only the fund's own people: the administrator", about: "The price of every period, and who holds what.", Part: Books },
+  dealing: { title: "Dealing", roles: ["investor"], whose: "The investor", about: "Everyone who comes or goes in a period gets the same NAV.", Part: Dealing },
+  account: { title: "Your subscriptions and redemptions", roles: ["investor"], whose: "The investor", about: "All of them since you came in, with what each was worth.", Part: Account },
+  valuation: { title: "Pricing", roles: ["administrator", "reviewer"], whose: "Only the fund's own people: administrator and reviewer", about: "One person proposes the NAV, another approves it.", Part: Valuation },
+  books: { title: "The fund's books", roles: ["administrator"], whose: "Only the fund's own people: the administrator", about: "The NAV of every period, and who holds what.", Part: Books },
   performance: { title: "Performance", roles: ["manager"], whose: "Only the fund's own people: the manager", about: "The NAV over time, and the profit or loss today, this month and this year.", Part: Performance },
   holdings: { title: "What the fund owns", roles: ["manager"], whose: "Only the fund's own people: the manager", about: "Every asset of the fund, at live prices.", Part: Holdings },
-  payments: { title: "Payments", roles: ["manager", "reviewer"], whose: "Only the fund's own people: manager and reviewer", about: "The manager proposes. Nothing moves until the reviewer signs too.", Part: Payments },
+  payments: { title: "Transactions", roles: ["manager", "reviewer"], whose: "Only the fund's own people: manager and reviewer", about: "Near the live price the manager trades alone. Everything else needs the reviewer too.", Part: Payments },
   safety: { title: "Try to break it", roles: ["investor", "officer"], whose: "The investor and the compliance officer", about: "Go around the fund, freeze a wallet, or let everybody disappear.", Part: Safety },
 };
 
-export function Fund({ address, asked }) {
+/** `paper` is the kind of paper that the link asks for, if any, and `asked` says which one. */
+export function Fund({ address, paper: linked, asked }) {
   const whole = useDesk(address);
-  const desk = { ...whole, ...useScreen(whole), ...useRejected(whole) };
+  const desk = { ...whole, ...useScreen(whole), ...useNotices(whole), ...useProof(whole) };
   const { view, house, problem, people } = desk;
-  const [paper, setPaper] = useState(asked ? { statement: asked } : null);
-  useEffect(() => { if (asked) setPaper({ statement: asked }); }, [asked]);
+  const [paper, setPaper] = useState(linked ? { kind: linked, asked } : null);
+  useEffect(() => { if (linked) setPaper({ kind: linked, asked }); }, [linked, asked]);
   if (problem) {
     return (
       <>
@@ -66,6 +71,7 @@ export function Fund({ address, asked }) {
 
   const fund = { name: view.sheet.name, address };
   const next = house && nextStep(desk, view);
+  const onPaper = { desk, view, fund, close: () => setPaper(null) };
   const seats = [...Object.entries(view.roles), ...(desk.applicant ? [["investor", desk.applicant]] : [])];
   const nameOf = (who) => {
     const seat = seats.find(([, holder]) => holder === who);
@@ -93,13 +99,14 @@ export function Fund({ address, asked }) {
         {next && (
           <div class="next" role="status">
             <span><NextLine desk={desk} next={next} /></span>
-            <Latest desk={desk} steps={view.steps} />
+            <Latest desk={desk} steps={view.steps} roles={view.roles} />
           </div>
         )}
 
-        {house && isFor(desk, "manager") && <Rejected desk={desk} view={view} />}
+        {house && isFor(desk, "manager") && <ForManager desk={desk} view={view} />}
+        {house && isFor(desk, "reviewer") && <ForReviewer desk={desk} view={view} />}
 
-        <Documents desk={desk} investor={people.investor?.address} whole={FUND} show={(statement) => setPaper({ statement })} />
+        <Documents desk={desk} view={view} investor={people.investor?.address} show={(kind, which) => setPaper({ kind, asked: which })} />
 
         <div class="work">
           {house
@@ -109,7 +116,7 @@ export function Fund({ address, asked }) {
                 <h2 id={`${id}-title`}>{title}</h2>
                 <p class="about">{about}</p>
                 {canShow(id, desk)
-                  ? <Part desk={desk} view={view} showNote={(note) => setPaper({ note })} />
+                  ? <Part desk={desk} view={view} showNote={(note) => setPaper({ kind: "note", note })} />
                   : <NotYet id={id} desk={desk} />}
               </section>
             ))
@@ -119,26 +126,29 @@ export function Fund({ address, asked }) {
 
         <div class="side">
           {next && <Cycle next={next} book={view.book} />}
-          <Factsheet desk={desk} view={view} />
+          {house && desk.screen === "investor" ? <Portfolio desk={desk} view={view} /> : <Factsheet desk={desk} view={view} />}
           <Record desk={desk} view={view} seats={seats} nameOf={nameOf} stepName={stepName} />
         </div>
 
-        {paper?.note && <ContractNote note={paper.note} desk={desk} view={view} fund={fund} currency={house.currency} close={() => setPaper(null)} />}
-        {paper?.statement && <StatementPaper key={paper.statement} asked={paper.statement} desk={desk} view={view} fund={fund} nameOf={nameOf} close={() => setPaper(null)} />}
+        {paper?.kind === "note" && <ContractNote note={paper.note} currency={house.currency} {...onPaper} />}
+        {paper?.kind === "statement" && <StatementPaper key={paper.asked} asked={paper.asked ?? FUND} nameOf={nameOf} {...onPaper} />}
+        {paper?.kind === "factsheet" && <FactsheetPaper key={paper.asked} asked={paper.asked} {...onPaper} />}
+        {paper?.kind === "tax" && <TaxPaper key={paper.asked} asked={paper.asked} {...onPaper} />}
       </main>
     </>
   );
 }
 
 /** What comes next, with the way to the place where it is done. */
-function NextLine({ desk, next: { who, what, section, seat = "investor" } }) {
+function NextLine({ desk, next: { who, what, section, seat = "investor", byItself } }) {
   const { house, people, screen, screens } = desk;
   const here = screen === EVERYBODY || screen === seat;
   return (
     <>
       <b>Next:</b> {who} {here ? <a href={`#${section}`} onClick={(e) => jump(e, section)}>{what}</a> : what}.
-      {house.shared && people[seat] && <strong> Your turn.</strong>}
-      {!here && screens.includes(seat) && (
+      {byItself && " It takes a few seconds."}
+      {house.shared && people[seat] && !byItself && <strong> Your turn.</strong>}
+      {!here && !byItself && screens.includes(seat) && (
         <> <button type="button" class="go" onClick={() => desk.open(seat, section)}>Open the {roleName(seat).toLowerCase()}'s screen</button></>
       )}
     </>
@@ -152,7 +162,7 @@ const mySeats = ({ people }) => {
 
 const forStaff = (id) => ["investors", "valuation", "books", "performance", "holdings", "payments"].includes(id);
 
-/** Prices and payments are for the fund's own people. An investor's orders are for their own device. */
+/** Prices and transactions are for the fund's own people. An investor's orders are for their own device. */
 const canShow = (id, { people, applicant, file }) => (forStaff(id)
   ? SEATS.some((seat) => people[seat])
   : Boolean(["dealing", "account"].includes(id) ? people.investor : applicant && (people.investor || file)));
@@ -173,25 +183,25 @@ function NotYet({ id, desk }) {
   return id === "screening" ? <SeatInvestor desk={desk} /> : <p class="small">First choose who invests, under Screening.</p>;
 }
 
-/** What a visitor without a seat can read: how the fund did, every payment and every price, newest first. */
+/** What a visitor without a seat can read: how the fund did, every transaction and every NAV, newest first. */
 const Papers = ({ view }) => (
   <>
     {view.navs.length > 1 && (
       <section class="sheet">
-        <NavChart points={view.navs.map(({ period, approved_at: at, share_price: price }) => ({ name: `Period ${period}`, at, price }))} />
+        <NavChart points={view.navs.map(({ period, closed_at: at, share_price: price }) => ({ name: `Period ${period}`, at, price }))} />
       </section>
     )}
     {view.payments.length > 0 && (
       <section class="sheet">
-        <PaymentTable title="Payments" payments={view.payments} assets={view.assets} />
+        <PaymentTable title="Transactions" payments={view.payments} assets={view.assets} steps={view.steps} />
       </section>
     )}
-    {view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} /></section>)}
+    {view.navs.toReversed().map((nav) => <section class="sheet" key={nav.period}><NavTable nav={nav} assets={view.assets} /></section>)}
   </>
 );
 
 /** What just happened, for when the line that was signed is no longer there. */
-function Latest({ desk, steps }) {
+function Latest({ desk, steps, roles }) {
   if (desk.busy) return <span class="writing">Waiting for the ledger…</span>;
   const last = desk.log.at(-1);
   if (!last) return null;
@@ -200,7 +210,7 @@ function Latest({ desk, steps }) {
   if (desk.screen === "investor" && !(last.refusal || !step ? last.who === roleName("investor") : concerns(desk.applicant, step))) return null;
   return (
     <span class={last.refusal ? "was-refused" : ""}>
-      {last.who}: {last.refusal ? "refused" : inSentence(last.did ?? stepName(step?.what))} <OnLedger hash={last.hash}>ledger</OnLedger>
+      {last.who}: {last.refusal ? "refused" : inSentence(last.did ?? stepName(step, roles))} <OnLedger hash={last.hash}>ledger</OnLedger>
     </span>
   );
 }

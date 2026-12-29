@@ -32,14 +32,14 @@ export function Dealing({ desk, view, showNote }) {
           unit={house.currency} act={(person, amount) =>
             house.attempt(person, "subscribe", { investor: person.address, amount })}>
           <small>Your wallet has {dollars(desk.money)} {house.currency === "TUSD" ? "test dollars" : house.currency}.</small>
-          <small>What you put in is kept apart from the fund's money until period {open} has its price. Then it buys your shares at
-            that price.</small>
+          <small>What you put in is kept apart from the fund's money until period {open} has its NAV. Then it buys your shares at
+            that NAV.</small>
         </AmountForm>
         <AmountForm desk={desk} id="redeem" label="Take money out" verb="Hand in shares" start="10"
           unit="shares" act={(person, shares) =>
             house.attempt(person, "redeem", { investor: person.address, shares })}>
           <small>Your wallet has {units(statement?.shares ?? 0n)} shares.</small>
-          <small>Shares you hand in are paid at the price of period {open}, or at a later one if many leave at the same time.</small>
+          <small>Shares you hand in are paid at the NAV of period {open}, or at a later one if many leave at the same time.</small>
         </AmountForm>
       </div>
       <Orders desk={desk} terms={view.terms} open={open} notes={statement?.notes ?? []} showNote={showNote} />
@@ -59,7 +59,7 @@ const STATUS = ["", "Settled", "Cancelled", "Taken back", "Taken in kind"];
 export function stateOf(note, open) {
   if (note.order.status !== 0) return STATUS[note.order.status];
   if (note.order.period === open) return "In the open period";
-  if (!note.priced) return "Waiting for the price";
+  if (!note.priced) return "Waiting for the NAV";
   if (note.still_waiting > 0n) return `${units(note.still_waiting)} shares behind the gate`;
   return "Ready to collect";
 }

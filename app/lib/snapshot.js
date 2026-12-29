@@ -10,11 +10,11 @@ const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (
  * people only once somebody has answered them, so one who has just asked must be known here.
  */
 export async function readFund(fund, investor, lastAsked = false) {
-  const [sheet, terms, reserves, waitingNav] = await Promise.all(
-    ["factsheet", "terms", "reserves", "nav_waiting"].map((name) => fund.read(name)),
+  const [sheet, terms, reserves, waitingNav, closing] = await Promise.all(
+    ["factsheet", "terms", "reserves", "nav_waiting", "closing"].map((name) => fund.read(name)),
   );
   const { book, roles } = sheet;
-  const closed = waitingNav?.period ?? sheet.to_price; // zero if every closed period has its price
+  const closed = sheet.to_price; // zero if every closed period has its price
   const [navs, payments, steps, orders] = await Promise.all([
     Promise.all(range(Math.max(1, book.priced - 11), book.priced)
       .map((period) => fund.read("nav_record", { period }))),
@@ -29,7 +29,7 @@ export async function readFund(fund, investor, lastAsked = false) {
     ["wallet", "statement"].map((name) => applicant && fund.read(name, { wallet: applicant })),
   );
   return {
-    sheet, terms, reserves, waitingNav, orders, navs, payments, steps, applicant, file, statement,
+    sheet, terms, reserves, waitingNav, closing, orders, navs, payments, steps, applicant, file, statement,
     book, roles, sealMatches: isComplete(steps, book),
   };
 }

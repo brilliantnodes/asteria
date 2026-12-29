@@ -12,6 +12,8 @@ import {
 /** The seats at the table. The agent's key works only through the agent account. */
 export const SEATS = ["manager", "administrator", "reviewer", "officer", "agent"];
 const OTHERS = ["issuer", "company", "auditor"];
+/** What the test desk keeps of each trade, in hundredths of a percent. */
+export const DESK_MARGIN_BPS = 5;
 const DAY = 86_400n;
 const LEDGERS_IN_A_DAY = 17_280;
 
@@ -24,8 +26,8 @@ export const practiceTerms = (deployment) => ({
   required_lists: ["OFAC", "UN"],
   first_price: 10n * UNIT,
   min_subscription: 10n * UNIT,
-  period: 600n,
-  min_period: 0n, // practice cannot wait; a real fund would
+  period: 30n * DAY,
+  min_period: 0n, // practice cannot wait for the end of the month; a real fund would
   tolerance_bps: 100,
   price_max_age: 900n,
   price_max_still: DAY,
@@ -38,6 +40,7 @@ export const practiceTerms = (deployment) => ({
   cost_cap_bps: 100,
   fee_bps: 100,
   max_approval: 365n * DAY,
+  sign_within: 3n * DAY,
   stall: 7n * DAY,
   key_notice: 600n,
 });

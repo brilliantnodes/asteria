@@ -23,10 +23,10 @@ const Signatory = ({ step, role, did, hash }) => (
   </div>
 );
 
-/** The administrator and the reviewer of one price. `hashOf` finds the transaction of a step. */
+/** The administrator and the reviewer of one NAV. `hashOf` finds the transaction of a step. */
 export const Signatories = ({ proposed, approved, hashOf }) => (
   <div class="signatories">
-    <Signatory step={proposed} role="administrator" did="proposed the price on" hash={hashOf(proposed.place)} />
+    <Signatory step={proposed} role="administrator" did="proposed the NAV on" hash={hashOf(proposed.place)} />
     <Signatory step={approved} role="reviewer" did="approved it on" hash={hashOf(approved.place)} />
   </div>
 );

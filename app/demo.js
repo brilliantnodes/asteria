@@ -2,7 +2,7 @@
 // last payment, with live gold and euro prices from Reflector. Every step prints its
 // transaction, including the calls that are refused.
 import { readFileSync } from "node:fs";
-import { livePrices } from "./lib/feeds.js";
+import { closingPrices, livePrices } from "./lib/feeds.js";
 import { isComplete, readHistory } from "./lib/history.js";
 import { openHouse, practiceTerms } from "./lib/house.js";
 import { newSecret } from "./lib/name-proof.js";
@@ -116,12 +116,11 @@ const [adaOrder, benOrder] = await Promise.all([[Ada, 600n], [Ben, 400n]].map(([
 async function closeAndPrice({ tryCheating = false } = {}) {
   await does("the administrator closes the period", administrator, "close_period",
     { caller: administrator.address });
-  const { book: before } = await fund.read("factsheet");
-  const prices = await livePrices(await fund.read("terms"), before);
+  const prices = closingPrices(await fund.read("closing"));
   const proposal = (list) => ({ administrator: administrator.address, prices: list });
   if (tryCheating) {
-    await cannot("a gold price 5% above Reflector", administrator, "propose_nav",
-      proposal([(prices[0] * 105n) / 100n, prices[1]]));
+    await cannot("a gold price 0.1% above the one of the close", administrator, "propose_nav",
+      proposal([(prices[0] * 1001n) / 1000n, prices[1]]));
   }
   const { nav } = await does((said) => (said.shares === 0n
     ? "the administrator proposes the first NAV, at the fund's first price"
@@ -153,11 +152,16 @@ const countersign = (payment) => does(
     : "the reviewer countersigns, and it is paid"),
   reviewer, "approve_payment", { reviewer: reviewer.address, payment },
 );
-const buyGold = await propose("buy gold for 400 dollars", { tag: "Buy", values: [0] }, 400n * UNIT);
-await cannot("the manager countersigns their own payment", manager, "approve_payment",
-  { reviewer: manager.address, payment: buyGold });
-await countersign(buyGold);
-await countersign(await propose("buy euro for 200 dollars", { tag: "Buy", values: [1] }, 200n * UNIT));
+const live = await livePrices(await fund.read("terms"), (await fund.read("factsheet")).book);
+/** A trade at a price so many hundredths of a percent above or below the live one. */
+const at = (asset, off) => [asset, (live[asset] * BigInt(10_000 + off)) / 10_000n];
+const received = async (number) => units((await fund.read("payment", { number })).received);
+const gold = await propose("buy gold for 400 dollars, 0.2% above the live price", { tag: "Buy", values: at(0, 20) }, 400n * UNIT);
+console.log(`           The fund did it at once, and ${await received(gold)} ounces arrived. It needs no reviewer so near the live price.`);
+const dearEuro = await propose("buy euro for 200 dollars, 1.5% above the live price", { tag: "Buy", values: at(1, 150) }, 200n * UNIT);
+await cannot("the manager countersigns their own transaction", manager, "approve_payment",
+  { reviewer: manager.address, payment: dearEuro });
+await countersign(dearEuro);
 await cannot("the manager proposes a payment to Mallory", manager, "propose_payment", {
   manager: manager.address, purpose: { tag: "Expense", values: [Mallory.address] },
   amount: 100n * UNIT, memo: "consulting",

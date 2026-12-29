@@ -8,10 +8,10 @@ import { Foot } from "./parts/masthead.jsx";
 import { Table } from "./table.jsx";
 import { whenWaiting } from "./wallet.js";
 
-/** What the address bar asks for: a fund, perhaps with a statement, a table where people take their seats, or the start. */
+/** What the address bar asks for: a fund, perhaps with one of its papers, a table where people take their seats, or the start. */
 const placeInAddressBar = () => {
-  const [, kind, address, statement] = /^#\/(fund|table)\/([^/]+)(?:\/statement\/(.+))?$/.exec(location.hash) ?? [];
-  return { kind, address, statement };
+  const [, kind, address, paper, asked] = /^#\/(fund|table)\/([^/]+)(?:\/(statement|factsheet|tax)(?:\/(.+))?)?$/.exec(location.hash) ?? [];
+  return { kind, address, paper, asked };
 };
 
 /** Stays in sight while the visitor's wallet waits for them. */
@@ -28,7 +28,7 @@ function WalletWaits() {
 }
 
 function App() {
-  const [{ kind, address, statement }, setPlace] = useState(placeInAddressBar);
+  const [{ kind, address, paper, asked }, setPlace] = useState(placeInAddressBar);
   useEffect(() => {
     const follow = () => {
       setPlace(placeInAddressBar());
@@ -39,7 +39,7 @@ function App() {
   }, []);
   return (
     <>
-      {kind === "fund" && <Fund key={address} address={address} asked={statement} />}
+      {kind === "fund" && <Fund key={address} address={address} paper={paper} asked={asked} />}
       {kind === "table" && <Table key={address} address={address} />}
       {!kind && <Home />}
       <WalletWaits />

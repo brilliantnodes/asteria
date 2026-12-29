@@ -17,9 +17,9 @@ import { connectWallet, NEW_TO_VARIAL } from "./wallet.js";
 
 const LOOKS = { soon: 4_000, late: 15_000 };
 const DOES = {
-  manager: "proposes investments and payments",
-  administrator: "closes the period and proposes the price",
-  reviewer: "signs every price and payment as the second person",
+  manager: "buys and sells near the live price, and proposes everything else",
+  administrator: "closes the period and proposes the NAV",
+  reviewer: "signs every NAV, every bill and every trade away from the live price, as the second person",
   officer: "decides which wallets may hold shares",
   investor: "puts money in, and can leave alone",
 };

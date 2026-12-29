@@ -4,13 +4,17 @@
 // fund's life is played again here, step by step and with the contract's own rounding, and
 // everybody's holding is written down after each step. At the end the totals must be the
 // contract's own. If they are not, there is no statement.
+//
+// A price speaks of the moment its period closed, not of the moment somebody signed it. So on
+// paper everything it settles has the date of the close: the shares bought and sold, their price
+// and the fee.
 import { readFund } from "./snapshot.js";
 import { isAddress, UNIT } from "./network.js";
 
 const FEED_UNIT = 10n ** 14n;
 
 const REDEEM = 1;
-const PAID = 1; // a payment that both people signed
+const PAID = 1; // a payment that was made
 const MOST_PERIODS_PAID = 24; // by one NAV
 const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 const part = (amount, bps) => (amount * BigInt(bps)) / 10_000n;
@@ -39,13 +43,14 @@ export async function readLedger(fund, investor) {
 async function readRest(fund, { book, terms, steps }) {
   const asked = steps.filter(({ what }) => what === "subscribed" || what === "redemption_asked");
   const wallets = [...new Set(asked.map(({ wallet }) => wallet))];
-  const [navs, payments, notes, balances] = await Promise.all([
+  const [closing, navs, payments, notes, balances] = await Promise.all([
+    fund.read("closing"),
     Promise.all(range(1, book.priced).map((period) => fund.read("nav_record", { period }))),
     Promise.all(range(1, book.payments).map((number) => fund.read("payment", { number }))),
     Promise.all(asked.map(({ wallet, number }) => fund.read("note", { investor: wallet, order: number }))),
     Promise.all(wallets.map(async (wallet) => [wallet, (await fund.read("statement", { wallet })).shares])),
   ]);
-  return { book, terms, steps, navs, payments, notes, balances: Object.fromEntries(balances) };
+  return { book, terms, steps, closing, navs, payments, notes, balances: Object.fromEntries(balances) };
 }
 
 /** Everybody's holding over the fund's whole life. The fund itself is under `FUND`. */
@@ -54,8 +59,10 @@ export function play({ book, terms, steps, navs, payments, notes }) {
   const orders = new Map(notes.map((note) => [`${note.investor} ${note.number}`, note]));
   const accounts = new Map([[FUND, newAccount()]]);
   const periods = new Map();
+  const events = []; // what gave the shares a price or changed their number, for the second half
   let placed = 0;
-  const fund = { shares: 0n, worth: 0n, price: terms.first_price, queueFrom: 1, takenSinceProposal: { cash: 0n, shares: 0n } };
+  // `left` is how many shares left in kind since the last close, and `cash` how the cash changed.
+  const fund = { shares: 0n, worth: 0n, queueFrom: 1, closedBy: 0, left: 0n, cash: 0n };
   const account = (who) => {
     if (!accounts.has(who)) accounts.set(who, newAccount());
     return accounts.get(who);
@@ -65,17 +72,6 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     return periods.get(number);
   };
   const wait = (who, at, money) => [who, FUND].forEach((one) => account(one).waits.push({ at, money }));
-  const investors = () => [...accounts].filter(([who]) => who !== FUND).map(([, held]) => held);
-  const writeDown = (at) => {
-    investors().forEach((held) => held.points.push({
-      at, shares: held.shares, price: fund.price, value: (held.shares * fund.price) / UNIT,
-    }));
-    accounts.get(FUND).points.push({ at, shares: fund.shares, price: fund.price, value: fund.worth });
-  };
-  const move = (who, line) => {
-    account(who).lines.push(line);
-    account(who).shares += line.shares;
-  };
 
   const ordered = ({ at, wallet, number }) => {
     const note = orders.get(`${wallet} ${number}`);
@@ -101,7 +97,7 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     }
   };
 
-  const leftInKind = ({ at, wallet, number }) => {
+  const leftInKind = ({ at, wallet, number, place }) => {
     const note = orders.get(`${wallet} ${number}`);
     const [slice] = note.order.in_kind;
     const its = period(note.order.period);
@@ -111,32 +107,24 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     its.redeemed -= done;
     its.paid -= earned;
     its.orders = its.orders.filter((other) => other !== note);
-    const worth = (fund.worth * slice.shares) / fund.shares;
-    fund.worth -= worth;
+    fund.worth -= (fund.worth * slice.shares) / fund.shares;
     fund.shares -= slice.shares;
-    fund.takenSinceProposal.cash += slice.cash;
-    fund.takenSinceProposal.shares += slice.shares;
-    const line = { at, what: "in_kind", number, shares: -slice.shares, price: fund.price, slice };
-    const before = (account(wallet).shares * fund.price) / UNIT;
-    const after = ((account(wallet).shares - slice.shares) * fund.price) / UNIT;
-    move(wallet, { ...line, money: before - after });
-    move(FUND, { ...line, number: 0, money: worth });
-    writeDown(at);
+    fund.left += slice.shares;
+    fund.cash -= slice.cash;
+    events.push({ place, at, exit: { wallet, number, slice } });
   };
 
-  const approved = ({ at, number }) => {
+  const closed = ({ place }) => Object.assign(fund, { closedBy: place, left: 0n, cash: 0n });
+
+  const approved = ({ number }) => {
     const nav = navs[number - 1];
+    const at = Number(nav.closed_at);
     const its = period(number);
-    if (nav.shares !== fund.shares + fund.takenSinceProposal.shares || !addsUp(nav, terms)) throw disagreement();
-    // Whoever holds shares now has borne the fee of the time since the last price.
-    const charge = (held) => (nav.shares > 0n ? (nav.fee * held.shares) / nav.shares : 0n);
-    investors().forEach((held) => held.costs.push({ at, what: "fee", money: charge(held) }));
-    const left = (total) => (nav.shares > 0n ? (total * fund.shares) / nav.shares : total);
-    accounts.get(FUND).costs.push({ at, what: "fee", money: left(nav.fee) });
-    fund.price = nav.share_price;
-    fund.worth = left(nav.nav);
+    if (nav.shares !== fund.shares + fund.left || !addsUp(nav, terms)) throw disagreement();
+    const lines = [];
+    fund.worth = nav.shares > 0n ? (nav.nav * fund.shares) / nav.shares : nav.nav;
     const gate = larger(part(fund.worth, terms.gate_bps), terms.gate_floor);
-    let cash = nav.cash - fund.takenSinceProposal.cash;
+    let cash = nav.cash + fund.cash;
 
     let issued = 0n;
     if (its.subscribed > 0n) {
@@ -148,24 +136,23 @@ export function play({ book, terms, steps, navs, payments, notes }) {
       const buyers = its.orders.filter(({ order }) => order.kind !== REDEEM);
       if (!fairlyShared(issued, its.subscribed, buyers)) throw disagreement();
       buyers.forEach(({ investor, number: order, order: { amount }, due }) => {
-        move(investor, { at, what: "bought", number: order, period: number, shares: due, money: amount, price: nav.share_price });
+        lines.push({ who: investor, what: "bought", number: order, shares: due, money: amount });
         wait(investor, at, -amount);
       });
-      move(FUND, { at, what: "bought", number: 0, period: number, shares: issued, money: its.subscribed, price: nav.share_price });
+      lines.push({ who: FUND, what: "bought", number: 0, shares: issued, money: its.subscribed });
     }
 
     const paid = payRedemptions(nav, gate, cash);
+    lines.push(...paid.lines);
     fund.worth -= paid.money;
     fund.shares += issued - paid.shares;
-    if (paid.shares > 0n) {
-      move(FUND, { at, what: "sold", number: 0, period: number, shares: -paid.shares, money: paid.money, price: nav.share_price });
-    }
-    writeDown(at);
+    if (paid.shares > 0n) lines.push({ who: FUND, what: "sold", number: 0, shares: -paid.shares, money: paid.money });
+    events.push({ place: fund.closedBy, at, nav, lines });
   };
 
   /** Oldest period first, as far as the gate and the cash allow. */
   function payRedemptions(nav, gate, cash) {
-    const all = { shares: 0n, money: 0n };
+    const all = { shares: 0n, money: 0n, lines: [] };
     const last = Math.min(nav.period, fund.queueFrom + MOST_PERIODS_PAID - 1);
     for (; fund.queueFrom <= last; fund.queueFrom++) {
       const its = period(fund.queueFrom);
@@ -181,9 +168,7 @@ export function play({ book, terms, steps, navs, payments, notes }) {
       its.orders.filter(({ order }) => order.kind === REDEEM).forEach(({ investor, number, order: { amount } }) => {
         const mine = (total) => (total * amount) / its.redeeming;
         const line = { shares: mine(before.redeemed) - mine(its.redeemed), money: mine(its.paid) - mine(before.paid) };
-        if (line.shares < 0n) {
-          move(investor, { at: Number(nav.approved_at), what: "sold", number, period: nav.period, price: nav.share_price, ...line });
-        }
+        if (line.shares < 0n) all.lines.push({ who: investor, what: "sold", number, ...line });
       });
       cash -= money;
       gate = larger(gate - money, 0n);
@@ -194,13 +179,11 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     return all;
   }
 
-  const spent = ({ at, number }) => {
-    const { purpose, amount, status } = payments[number - 1];
-    if (purpose.tag !== "Expense" || status !== PAID) return;
-    investors().forEach((held) => held.costs.push({
-      at, what: "expense", money: fund.shares > 0n ? (amount * held.shares) / fund.shares : 0n,
-    }));
-    accounts.get(FUND).costs.push({ at, what: "expense", money: amount });
+  const paid = ({ at, number, place }) => {
+    const { purpose: { tag }, amount, received, status } = payments[number - 1];
+    if (status !== PAID) return;
+    fund.cash += tag === "Sell" ? received : -amount;
+    if (tag === "Expense") events.push({ place, at, bill: amount });
   };
 
   const plays = {
@@ -209,14 +192,66 @@ export function play({ book, terms, steps, navs, payments, notes }) {
     order_cancelled: takenBack,
     order_reclaimed: takenBack,
     left_in_kind: leftInKind,
-    nav_proposed: () => { fund.takenSinceProposal = { cash: 0n, shares: 0n }; },
+    period_closed: closed,
+    closed_again: closed,
     nav_approved: approved,
-    payment_made: spent,
+    payment_made: paid,
   };
   for (const step of steps) plays[step.what]?.({ ...step, at: Number(step.at) });
   if (placed !== notes.length || orders.size !== notes.length) throw disagreement();
   check(book, fund, periods);
+  writeDown(accounts, events, terms);
+  if (accounts.get(FUND).shares !== fund.shares) throw disagreement();
   return accounts;
+}
+
+/**
+ * The second half: everybody's holding after each event, in the order in which the events count.
+ * Somebody can leave in kind, or a bill can be paid, between a close and the signature under its
+ * price. That comes after the close, so it counts at the new price and for the new holders.
+ */
+function writeDown(accounts, events, terms) {
+  const whole = accounts.get(FUND);
+  const investors = [...accounts].filter(([who]) => who !== FUND).map(([, held]) => held);
+  let [price, worth] = [terms.first_price, 0n];
+  const move = (held, line) => {
+    held.lines.push(line);
+    held.shares += line.shares;
+  };
+  const charge = (at, what, total) => {
+    investors.forEach((held) => held.costs.push({
+      at, what, money: whole.shares > 0n ? (total * held.shares) / whole.shares : 0n,
+    }));
+    whole.costs.push({ at, what, money: total });
+  };
+  const priced = ({ at, nav, lines }) => {
+    charge(at, "fee", nav.fee);
+    [price, worth] = [nav.share_price, nav.nav];
+    lines.forEach(({ who, ...line }) => {
+      move(accounts.get(who), { at, period: nav.period, price, ...line });
+      if (who === FUND) worth += line.what === "bought" ? line.money : -line.money;
+    });
+  };
+  const exited = ({ at, exit: { wallet, number, slice } }) => {
+    const held = accounts.get(wallet);
+    const line = { at, what: "in_kind", shares: -slice.shares, price, slice };
+    const [before, after] = [held.shares, held.shares - slice.shares].map((shares) => (shares * price) / UNIT);
+    move(held, { ...line, number, money: before - after });
+    const money = (worth * slice.shares) / whole.shares;
+    worth -= money;
+    move(whole, { ...line, number: 0, money });
+  };
+  for (const event of events.sort((a, b) => a.place - b.place)) {
+    if (event.bill) {
+      charge(event.at, "expense", event.bill);
+      continue;
+    }
+    (event.nav ? priced : exited)(event);
+    investors.forEach((held) => held.points.push({
+      at: event.at, shares: held.shares, price, value: (held.shares * price) / UNIT,
+    }));
+    whole.points.push({ at: event.at, shares: whole.shares, price, value: worth });
+  }
 }
 
 const newAccount = () => ({ shares: 0n, points: [], lines: [], costs: [], waits: [] });
@@ -242,7 +277,8 @@ const disagreement = () =>
 
 /** A price record on its own: what the fund held, less the fee it owed, gives the price of a share. */
 const addsUp = ({ cash, lines, fees_due: owed, nav, shares, share_price: price }, terms) =>
-  lines.every((line) => line.value === (line.units * line.price) / FEED_UNIT)
+  lines.every((line) => line.value === (line.units * line.price) / FEED_UNIT
+    && (line.units === 0n || line.feed_price === 0n || line.price === line.feed_price))
   && nav === lines.reduce((total, { value }) => total + value, cash) - owed
   && price === (shares > 0n ? (nav * UNIT) / shares : terms.first_price);
 
@@ -311,12 +347,22 @@ export function spansOf({ steps, navs }, now) {
       ...span(`${year}`, `Year ${year}`, monthStart(year, 0), monthStart(year + 1, 0)),
       months: months.filter((month) => month.year === year),
     }));
-  // A period's own statement starts after the price before it, and ends with its own price.
+  // A period's own statement starts after the close before it, and ends with its own.
   const periods = navs.map((nav, i) => span(
     `period-${nav.period}`, `Dealing period ${nav.period}`,
-    i > 0 ? Number(navs[i - 1].approved_at) + 1 : Number(steps[0].at), Number(nav.approved_at) + 1,
+    i > 0 ? Number(navs[i - 1].closed_at) + 1 : Number(steps[0].at), Number(nav.closed_at) + 1,
   ));
   return { months: months.reverse(), years: years.reverse(), periods: periods.reverse() };
+}
+
+/**
+ * When the last close of a span was, if nobody has signed its price yet. Then the figures can
+ * still change: the price will count from that moment on.
+ */
+export function unsignedIn({ closing, book }, { from, to }) {
+  const waits = closing && closing.period > book.priced;
+  const at = waits ? Number(closing.at) : null;
+  return at !== null && at >= from && at < to ? at : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-// The administrator's books: the price of every period, and the register of investors.
+// The administrator's books: the NAV of every period, and the register of investors.
 import { shareOfAll } from "../../lib/books.js";
 import { change, dollars, sharePrice, short, units, utcDay } from "../format.js";
 import { nameFor } from "./investors.jsx";
@@ -19,10 +19,10 @@ export function Books({ desk, view }) {
 const Prices = ({ periods }) => (
   <>
     <h3>NAV history</h3>
-    {periods.length === 0 ? <p>No period has been priced yet.</p> : (
+    {periods.length === 0 ? <p>No period has a NAV yet.</p> : (
       <div class="scrolls" tabIndex={0} role="region" aria-label="NAV history">
         <table class="nav-history">
-          <thead><tr><th>Period</th><th class="n">Share price</th><th class="n">Came in</th><th class="n">Went out</th><th class="n">Shares</th><th class="n">Net assets</th></tr></thead>
+          <thead><tr><th>Period</th><th class="n">NAV per share</th><th class="n">Came in</th><th class="n">Went out</th><th class="n">Shares</th><th class="n">Net assets</th></tr></thead>
           <tbody>
             {periods.toReversed().map((line) => (
               <tr key={line.period}>
@@ -38,7 +38,7 @@ const Prices = ({ periods }) => (
         </table>
       </div>
     )}
-    <p class="small">One line for each period, after its orders. A fund that is priced every month has one line a month. Amounts are in dollars.</p>
+    <p class="small">One line for each period, after its orders. A fund with a NAV every month has one line a month. Amounts are in dollars.</p>
   </>
 );
 
@@ -68,6 +68,6 @@ const Register = ({ investors, shares, value, desk }) => (
         </table>
       </div>
     )}
-    <p class="small">At the latest share price, with shares that wait to be collected. Money that waits for a price is not the fund's yet.</p>
+    <p class="small">At the last NAV per share, with shares that wait to be collected. Money that waits for a NAV is not the fund's yet.</p>
   </>
 );

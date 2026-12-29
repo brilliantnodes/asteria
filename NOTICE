@@ -6,6 +6,10 @@ The code in this repository is licensed under the Apache License, Version 2.0 (s
 The licence does not cover the name Asteria, the logo, the pictures, the video, or the texts that
 describe the project (README.md and the docs folder). All rights in those are reserved.
 
+The papers are set in Archivo, copyright 2020 The Archivo Project Authors, under the SIL Open Font
+License 1.1. app/page/fonts has three cuts of it, made from the package @fontsource-variable/archivo.
+PDF files are made with jsPDF, under the MIT License.
+
 The Stellar logo in app/page/parts/stellar-logo.jsx is a trademark of the Stellar Development
 Foundation, shown under its brand policy (https://stellar.org/brand-policy). This is independent
 software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.

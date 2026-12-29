@@ -4,7 +4,7 @@ import { newSecret } from "../../lib/name-proof.js";
 import { isComparable, screen } from "../../lib/screening.js";
 import { fingerprint, hex } from "../../lib/network.js";
 import { day, short, utcDay, when } from "../format.js";
-import { proveName, sealName } from "../prover.js";
+import { sealName } from "../prover.js";
 import { hasEnded, isProved } from "./next.js";
 import { ReceiveNote, SendNote } from "./private-note.jsx";
 import { Elsewhere, isFor } from "./screens.jsx";
@@ -20,7 +20,7 @@ export function Screening({ desk, view }) {
   const asked = file && file.asked_at > 0n;
   const screened = asked && file.screened_at > 0n;
   const ended = hasEnded(file);
-  const proved = screened && isProved(file, view.terms, lists);
+  const proved = asked && isProved(file, view.terms, lists);
   const decision = (signer, approve) => house.attempt(signer, "decide", {
     officer: signer.address,
     wallet: applicant,
@@ -51,6 +51,7 @@ export function Screening({ desk, view }) {
       {asked && !person && people.agent && house.shared && !screened && isFor(desk, "agent") && <ReceiveName desk={desk} file={file} />}
       {asked && !person && !house.shared && <p>Only the tab that asked knows the name behind this seal{screened ? "." : ", so the agent cannot check it. Ask again from here."}</p>}
       {mayAsk && <AskForm desk={desk} />}
+      {asked && <SecretCheck desk={desk} proved={proved} file={file} person={person} />}
       {asked && !screened && person && people.agent && <AgentCheck desk={desk} file={file} person={person} />}
       {asked && !screened && desk.agentOff && (house.shared ? people.officer : person) && <WithoutTheAgent desk={desk} file={file} />}
       {screened && (
@@ -62,14 +63,13 @@ export function Screening({ desk, view }) {
             <SendNote what={{ report: desk.report }}>Send the private file to the compliance officer.</SendNote>
           )}
           {house.shared && people.officer && !desk.report && isFor(desk, "officer") && <ReceiveReport desk={desk} file={file} />}
-          <NameProof desk={desk} view={view} file={file} person={person} />
           <SignLine desk={desk} id="decide" role="officer" optional={!proved}
             verb={proved ? "Approve this wallet" : "Try to approve without the proof"} act={(signer) => decision(signer, true)}>
             {proved
               ? <p>The agent has only recommended. The officer decides, for one year at most, and signs
                 the fingerprint of the file above.</p>
-              : <p><b>Optional: see the fund refuse.</b> The proof that the name is on no list is still missing.
-                Until the investor has made it, the fund does not let the officer approve.</p>}
+              : <p><b>Optional: see the fund refuse.</b> The investor has not passed the secret sanctions check.
+                Until then the fund does not let the officer approve.</p>}
           </SignLine>
           {people.officer && isFor(desk, "officer") && <button type="button" class="quiet" disabled={Boolean(desk.busy)}
             onClick={() => desk.run("refuse", "officer", () => decision(people.officer, false))}>
@@ -109,18 +109,31 @@ function AskForm({ desk }) {
   };
   const readable = isComparable(name);
   return (
+    <>
     <SignLine desk={desk} id="ask" role="investor" verb="Ask to be screened" disabled={!readable} act={ask}>
       <label class="field">The investor's name
         <input value={name} maxLength={60} required onInput={(e) => setName(e.currentTarget.value)} />
-        <small>The name stays on this device for now. The ledger gets only a seal, a code that nobody can turn
-          back into the name. Try <button type="button" class="as-link"
+        <small>To see somebody fail, try <button type="button" class="as-link"
           onClick={() => setName("Orlan Vexley")}>Orlan Vexley</button>, who is on our list of made-up names.</small>
         {name.trim() && !readable && <small class="problem">Please write it in Latin letters, as in a passport.
           The sanctions lists do, and no other name could be compared with them.</small>}
       </label>
     </SignLine>
+    {isFor(desk, "investor") && <SecretName />}
+    </>
   );
 }
+
+/** Why the fund can check a name that it never hears. */
+const SecretName = () => (
+  <div class="secret-name">
+    <p><b>Your name stays secret.</b> Your browser compares it with the sanctions lists. The blockchain gets only the
+      result, “not on any list”, with a mathematical proof that it is true. It never gets the name.</p>
+    <p>It is like a letter from your bank that says “this client has enough money” and does not show the balance. This is
+      called a zero-knowledge proof.</p>
+    <p class="small">Only two others hear the name, in private: the fund's screening agent and its compliance officer.</p>
+  </div>
+);
 
 const OFFICIAL = {
   OFAC: "https://sanctionslist.ofac.treas.gov/Home/SdnList",
@@ -253,43 +266,35 @@ function WithoutTheAgent({ desk, file }) {
   );
 }
 
-function NameProof({ desk, view, file, person }) {
-  const { house, people, lists } = desk;
-  if (isProved(file, view.terms, lists)) {
-    return <p class="done">Proved: the name behind the seal is on none of the {file.cleared.length} lists.
-      The contract checked that itself, and still does not know the name.</p>;
+/** Where the secret check stands. The investor's browser makes it and sends it without another signature. */
+function SecretCheck({ desk, proved, file, person }) {
+  const { people, busy, answers, proof } = desk;
+  if (proved) {
+    return <p class="done">Passed the sanctions check, name kept secret. The contract checked the proof itself: the name is on none
+      of the {file.cleared.length} lists.</p>;
   }
-  if (!isFor(desk, "investor")) {
-    return (person ? isComparable(person.name) && !person.listed : house.shared)
-      && <Elsewhere desk={desk} role="investor" what="prove that the name is on no list" />;
+  if (!person || !people.investor) {
+    return desk.house.shared && <p class="elsewhere">The investor's own browser sends the secret sanctions check by itself, once the agent has
+      posted the lists.</p>;
   }
-  if (!person || !people.investor) return house.shared && <p>The investor still has to prove, on their own device, that the name is on none of the lists.</p>;
   if (!isComparable(person.name)) {
-    return <p class="problem">A proof about this name would say nothing, because the lists are written in
+    return <p class="problem">A check of this name would say nothing, because the lists are written in
       Latin letters. The investor should ask again with the name as a passport spells it.</p>;
   }
-  const work = async () => {
-    const proofs = await proveName(person, lists.length);
-    const listed = proofs.indexOf(null);
-    if (listed >= 0) {
-      const { name } = await loadLists().then((known) => known[listed]);
-      desk.setName({ ...person, listed: name });
-      return { text: `${person.name} is on the ${name} list, so there is no proof to make.` };
-    }
-    return house.sendProofs(people.investor, new Map(proofs.map((proof, i) => [lists[i], proof])));
-  };
-  return (
-    <div class="sign-form">
-      <p>The fund lives on a public ledger, so it must not know the name <b>{person.name}</b>. It still has to
-        know that this name is on no sanctions list. So the investor's browser compares the name with the lists
-        and makes a proof. <b>The fund gets the proof, never the name.</b></p>
-      <p class="small">Like a card that says “over 18” and shows no birthday. The technique is called a zero-knowledge proof.</p>
-      <button type="button" disabled={Boolean(desk.busy)} onClick={() => desk.run("prove", "investor", work)}>
-        {desk.busy === "prove" ? "Making the proofs, about ten seconds…" : "Prove the name is on no sanctions list"}
-      </button>
-      <Answer desk={desk} id="prove" />
-    </div>
-  );
+  if (person.listed) {
+    return <p class="problem">{person.name} is on the {person.listed} list, so this name cannot pass the sanctions check.</p>;
+  }
+  if (answers.prove && !busy && proof.ready) {
+    return (
+      <div class="sign-form">
+        <Answer desk={desk} id="prove" />
+        <button type="button" onClick={proof.again}>Send the secret check again</button>
+      </div>
+    );
+  }
+  return <p class="writing">{proof.ready
+    ? "The investor's browser is sending the secret sanctions check…"
+    : "The investor's browser is preparing the secret sanctions check. It goes to the fund by itself, once the agent has posted the lists."}</p>;
 }
 
 const SHOWN = 3;
@@ -315,7 +320,7 @@ function PrivateFile({ desk, file }) {
       {findings.length > SHOWN && <p>And {findings.length - SHOWN} more.</p>}
       <p class="small">{lists.filter(({ published }) => published)
         .map(({ name, published }) => `${name} list of ${published}`).join(", ")}</p>
-      <p class="small">Only the officer sees this. The ledger gets the file's fingerprint
+      <p class="small">Only the agent and the officer see this. The ledger gets the file's fingerprint
         {" "}<code>{short(hex(file.evidence))}</code>{matches ? ", and it matches" : ""}. A public
         finding could warn the person who was checked. The file also holds the secret number, so
         nobody can guess the name from the fingerprint.</p>

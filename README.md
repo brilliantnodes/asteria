@@ -26,7 +26,7 @@ It also protects the investor from the fund:
 <img src="docs/refused.png" width="657" alt="A transaction to buy gold. The manager signed it, then tried to sign for the reviewer too. The page shows the word Refused, the reason, and a link to the refusal on the ledger.">
 
 **Try it:** [asteria.brilliantnodes.com](https://asteria.brilliantnodes.com/) opens a practice fund in about half a minute.
-**Watch it:** [a three-minute film](https://youtu.be/zzZBfiTxmTs). It shows the version before this one, where the reviewer signed every trade. Now a trade within 1% of the live price needs only the manager.
+**Watch it:** [a film of three and a half minutes](https://youtu.be/co0PYOGqHto), with subtitles.
 
 Everything here runs on Stellar's test network with money that is worth nothing.
 

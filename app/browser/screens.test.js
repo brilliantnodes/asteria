@@ -69,7 +69,8 @@ test("each person has a screen of their own", { timeout: 8 * MINUTE }, async (t)
     await page.locator(".next", { hasText: "The compliance officer decides on the wallet" }).waitFor({ timeout: 2 * MINUTE });
     await onMap(/^Step 3 of 10: Compliance officer/);
     await act("Compliance officer", "Approve this wallet");
-    await page.locator("#investors", { hasText: /Ada Example.*Approved.*2027/ }).waitFor({ timeout: MINUTE });
+    const inAYear = new Date(Date.now() + (365 * 24 - 1) * 60 * MINUTE).getUTCFullYear();
+    await page.locator("#investors", { hasText: new RegExp(`Ada Example.*Approved.*${inAYear}`) }).waitFor({ timeout: MINUTE });
     await page.locator(".next button.go").click();
     assert.equal(await page.locator(".private").count(), 0); // the agent's file is for the officer
     await act("Investor", "Subscribe");

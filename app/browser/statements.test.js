@@ -15,6 +15,7 @@ test("a visitor's statements and factsheet", { timeout: 5 * MINUTE }, async (t) 
   await t.test("a month and a year, for the fund and for an investor", async () => {
     await page.getByRole("button", { name: "Monthly and annual statements" }).click();
     await paper.locator(".proof").waitFor();
+    await choose(1, "2026-12"); // the month in which this fund ran
     assert.match(await wordsIn(paper), /The whole fund, all investors together/);
     // This fund ran for less than an hour, so a year's fee came to a tenth of a cent.
     assert.match(await wordsIn(paper), /Management fee, 1% a year under 0\.01/);
@@ -59,6 +60,7 @@ test("a visitor's statements and factsheet", { timeout: 5 * MINUTE }, async (t) 
   await t.test("the factsheet has the NAV, the size of the fund and what a reader has to know", async () => {
     await page.getByRole("button", { name: "Fund Factsheet" }).click();
     await paper.locator(".proof").waitFor();
+    await choose(0, "2026-12");
     assert.match(await wordsIn(paper), /Fund Factsheet, December 2026.*NAV per share.*Assets under management.*Past performance does not guarantee future results/);
     await paper.getByRole("button", { name: "Close" }).click();
   });
